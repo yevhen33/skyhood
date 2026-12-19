@@ -12,7 +12,7 @@ metadata:
 
 ## How this app uses Supabase
 
-Supabase is planned, not connected yet: accounts (#73), admin (#75), chat (#76). Check for `supabase/` and `@supabase/supabase-js` first. Don't add them as part of unrelated work.
+The local database exists (`supabase/`, hand-written SQL migrations: Option B below). The app isn't connected yet: accounts (#73), admin (#75), chat (#76). Check for `@supabase/supabase-js` first. Don't add them as part of unrelated work.
 
 - **Client-rendered SPA.** Use `@supabase/supabase-js` in the browser. `@supabase/ssr` and cookie sessions don't apply
 - **Bundle:** load the client lazily. Weather and news must work without an account and without Supabase

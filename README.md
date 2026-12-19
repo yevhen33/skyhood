@@ -16,24 +16,44 @@ npm run dev        # http://localhost:8008
 
 The repository uses npm workspaces: the app is in `apps/web`, the shared design system in `packages/ui`, the shared tooling in the root. Run these from the root; paths in this file such as `src/`, `api/`, `e2e/` and `vercel.json` are relative to `apps/web`.
 
-| Command                       | What it does                                            |
-| ----------------------------- | ------------------------------------------------------- |
-| `npm run dev`                 | Dev server with HMR                                     |
-| `npm run build`               | Type-check and build to `apps/web/dist/`                |
-| `npm run preview`             | Serve the production build                              |
-| `npm run ui`                  | Page with every shared component, on port 8009          |
-| `npm test`                    | Run unit and component tests (Vitest)                   |
-| `npm run test:coverage`       | Tests with coverage; fails below 90/85/90/90 %          |
-| `npm run e2e`                 | Playwright E2E smoke tests (run `npm run build` first)  |
-| `npm run lint`                | ESLint (TypeScript, React Hooks, a11y)                  |
-| `npm run check`               | Typecheck + lint + format check + tests (CI)            |
-| `npm run generate-pwa-assets` | Regenerate favicon and PWA icons from `public/icon.svg` |
-| `npm run size`                | Check gzip bundle budgets (run after `build`)           |
-| `npm run analyze`             | Build with a bundle treemap in `dist/stats.html`        |
+| Command                       | What it does                                             |
+| ----------------------------- | -------------------------------------------------------- |
+| `npm run dev`                 | Dev server with HMR                                      |
+| `npm run build`               | Type-check and build to `apps/web/dist/`                 |
+| `npm run preview`             | Serve the production build                               |
+| `npm run ui`                  | Page with every shared component, on port 8009           |
+| `npm test`                    | Run unit and component tests (Vitest)                    |
+| `npm run test:coverage`       | Tests with coverage; fails below 90/85/90/90 %           |
+| `npm run e2e`                 | Playwright E2E smoke tests (run `npm run build` first)   |
+| `npm run lint`                | ESLint (TypeScript, React Hooks, a11y)                   |
+| `npm run check`               | Typecheck + lint + format check + tests (CI)             |
+| `npm run generate-pwa-assets` | Regenerate favicon and PWA icons from `public/icon.svg`  |
+| `npm run size`                | Check gzip bundle budgets (run after `build`)            |
+| `npm run analyze`             | Build with a bundle treemap in `dist/stats.html`         |
+| `npm run db:start`            | Local Supabase (needs Docker); `npm run db:stop` ends it |
+| `npm run db:test`             | Permission tests of the local database                   |
+| `npm run db:reset`            | Recreate the local database from the migrations          |
 
 ### E2E tests
 
 `e2e/` holds Playwright smoke tests that run against the production build (`vite preview`) with every external API mocked (`e2e/mocks.ts`; a request without a mock fails the test). They cover geolocation granted and denied, keyboard search → city page → deep-link reload, the theme and the language surviving a reload, Russian and Ukrainian browsers getting the UI in their language, form validation, the 404 page, and no horizontal scroll at 320 and 375 px in every language. First run: `npx playwright install chromium`. CI uploads the report and traces when a test fails.
+
+### Database
+
+Accounts (#73) are in progress: `supabase/` holds the database, but the app doesn't use it yet and there is no hosted project. Weather and news don't need it.
+
+`npm run db:start` runs it in Docker on ports 553xx, with Studio at http://localhost:55323. Each change is a new file from `npx supabase migration new <name> </dev/null` (without the redirect the command can wait for input); apply it with `npm run db:reset`, which also erases local data.
+
+- `profiles`: username and display name. Created with the account, deleted with it. The email stays in Supabase Auth
+- `user_access`: role (`user`, `moderator`, `admin`) and status (`active`, `suspended` until a date, `banned`). Users can read their own row; nobody can change it through the API
+- New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
+
+Appoint the first admin by hand, in the SQL editor:
+
+```sql
+update public.user_access set role = 'admin'
+where user_id = (select id from auth.users where email = '<email>');
+```
 
 ## Git hooks (husky)
 
@@ -44,7 +64,7 @@ Installed automatically by `npm install`.
 
 ## CI and security
 
-- **CI** (`.github/workflows/ci.yml`): `npm audit` on production deps (fails on high/critical), then typecheck, lint, format check, tests and build
+- **CI** (`.github/workflows/ci.yml`): `npm audit` on production deps (fails on high/critical), then typecheck, lint, format check, tests and build. Separate jobs run the E2E tests, Lighthouse and the database permission tests
 - **CodeQL** (`.github/workflows/codeql.yml`): `security-extended` analysis on PRs, `main` and weekly
 - **Dependabot**: weekly npm updates (minor/patch grouped, majors separate) and GitHub Actions updates; actions are pinned to commit SHAs
 - Secret scanning with push protection is enabled for the repository
@@ -102,6 +122,7 @@ apps/web/       The weather app
   scripts/      Bundle budget, Lighthouse summary, API in dev
   src/          See below
 packages/ui/    Design tokens, Tailwind theme and shared components
+supabase/       Local database: configuration, migrations, permission tests
 ```
 
 ```
