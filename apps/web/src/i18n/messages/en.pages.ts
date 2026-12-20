@@ -175,6 +175,7 @@ export const enPages = {
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
+    friendsTitle: 'Friends',
     displayName: 'Name',
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
@@ -205,6 +206,59 @@ export const enPages = {
     cancel: 'Cancel'
   },
 
+  friends: {
+    meta: { title: 'Friends', description: 'Find people on Skyhood and manage your friends.' },
+    title: 'Friends',
+    lead: 'Find people by their username and choose who sees your profile.',
+    loading: 'Loading your friends…',
+    searchTitle: 'Find people',
+    searchHint: 'The beginning is enough, from 3 characters',
+    searchTooShort: 'Enter at least 3 characters',
+    search: 'Search',
+    searching: 'Searching…',
+    found: (count: number) =>
+      count === 0
+        ? 'Nobody found. The username may be different, or the profile is hidden.'
+        : `Found: ${count}`,
+    notes: { friend: 'Your friend', request_sent: 'Request sent' },
+    lists: {
+      request_received: 'Friend requests',
+      friend: 'Your friends',
+      request_sent: 'Requests you sent',
+      hidden_from: 'Your profile is hidden from',
+      blocked: 'Blocked'
+    },
+    noFriends: 'No friends here yet. Find someone by their username.',
+    actions: {
+      ask: 'Add friend',
+      accept: 'Accept',
+      decline: 'Decline',
+      cancel: 'Cancel request',
+      unfriend: 'Remove friend',
+      hide: 'Hide my profile',
+      unhide: 'Show my profile',
+      block: 'Block',
+      unblock: 'Unblock'
+    },
+    done: 'Done',
+    questions: {
+      unfriend: {
+        title: (name: string) => `Remove ${name} from friends?`,
+        text: 'They will not be told. To become friends again, one of you has to send a request.'
+      },
+      block: {
+        title: (name: string) => `Block ${name}?`,
+        text: 'You will not find each other, and they cannot send you requests. If you are friends, that ends. They will not be told.'
+      }
+    },
+    errors: {
+      notFound: 'This person is not available. The profile may be hidden or deleted.',
+      usernameRequired: 'Choose a username in your profile first, so that people see who asks.',
+      notActive: 'Your account is suspended or blocked, so this is not available.',
+      tooMany: 'Too many attempts. Please try again later.'
+    }
+  },
+
   privacy: {
     meta: page(STATIC_PAGES['/privacy']),
     title: 'Privacy',
@@ -229,6 +283,8 @@ export const enPages = {
       lead: 'Weather and news work without an account. Skyhood has no cookies and no analytics. Here is exactly what leaves your browser and what stays in it.',
       title: 'Your account',
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username and who may see your profile. Other people never see your email, and we do not show the Google picture.',
+      friends:
+        'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       storageBefore: 'The data is kept in a database at ',

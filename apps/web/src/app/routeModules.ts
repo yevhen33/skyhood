@@ -25,6 +25,7 @@ export const routeModules = {
   contacts: () => withPageMessages(import('../pages/ContactsPage/ContactsPage')),
   privacy: () => withPageMessages(import('../pages/PrivacyPage/PrivacyPage')),
   account: () => withPageMessages(import('../pages/AccountPage/AccountPage')),
+  friends: () => withPageMessages(import('../pages/FriendsPage/FriendsPage')),
   notFound: () => withPageMessages(import('../pages/NotFoundPage/NotFoundPage'))
 } as const;
 

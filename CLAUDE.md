@@ -8,7 +8,7 @@ This file wins over any skill in `.claude/skills/` and over general advice in th
 
 - `apps/web`: the weather app. Paths such as `src/…`, `api/…`, `e2e/…`, `scripts/…`, `public/…` and `vercel.json` here and in the skills are relative to it
 - `packages/ui` (`@skyhood/ui`): the shared design system, with Skyhood tokens, the Tailwind theme and components. `apps/admin` (admin panel) comes later: #75
-- `supabase`: database configuration, SQL migrations and permission tests (#73). Local only so far. The app reaches it from `/account`, which exists only with the Supabase variables set
+- `supabase`: database configuration, SQL migrations and permission tests (#73). Local only so far. The app reaches it from `/account` and `/account/friends`, which exist only with the Supabase variables set
 - The root holds the shared tooling: ESLint, Prettier, Git hooks, CI, the single `package-lock.json`, and `.env.example` / `.env.local` for all apps
 - Run commands from the root. Add a dependency with `npm install <package> -w @skyhood/web`
 

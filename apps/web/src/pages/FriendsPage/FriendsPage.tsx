@@ -1,0 +1,137 @@
+import { useState, type ReactElement } from 'react';
+import { Button, Dialog } from '@skyhood/ui';
+import type { PeopleAction } from '../../api/people';
+import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
+import { ErrorState } from '../../components/ErrorState/ErrorState';
+import { usePageMeta } from '../../hooks/usePageMeta';
+import { useChangeConnection, useConnections } from '../../hooks/usePeople';
+import { usePageT } from '../../i18n/pages';
+import { personName, type Connection, type Person, type Relation } from '../../lib/peopleSchema';
+import { peopleErrorText } from './peopleErrorText';
+import { PeopleList, type ActOn } from './PeopleList';
+import { PeopleSearch } from './PeopleSearch';
+
+/** They end something that only the other person could bring back. */
+type ConfirmedAction = Extract<PeopleAction, 'unfriend' | 'block'>;
+
+const isConfirmed = (action: PeopleAction): action is ConfirmedAction =>
+  action === 'unfriend' || action === 'block';
+
+const NO_CONNECTIONS: Connection[] = [];
+
+function Friends({ me }: { me: string }): ReactElement {
+  const t = usePageT();
+  const text = t.friends;
+  const connections = useConnections(me);
+  const change = useChangeConnection(me);
+  const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
+
+  const people = connections.data ?? NO_CONNECTIONS;
+  const withRelation = (relation: Relation) => people.filter(p => p.relation === relation);
+  const hiddenFrom = new Set(withRelation('hidden_from').map(person => person.id));
+  const friends = withRelation('friend');
+  const friendIds = new Set(friends.map(person => person.id));
+
+  const act: ActOn = (action, person) => {
+    if (isConfirmed(action)) setQuestion({ action, person });
+    else change.mutate({ action, person: person.id });
+  };
+  const list = { isBusy: change.isPending, onAct: act };
+
+  return (
+    <>
+      {/* Always mounted, so that the change is announced. */}
+      <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
+      <PeopleSearch
+        relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
+        {...list}
+      />
+      {connections.isPending && (
+        <p role="status" className="text-text-muted">
+          {text.loading}
+        </p>
+      )}
+      {connections.isError && !connections.data && (
+        <ErrorState message={t.account.failed} onRetry={() => void connections.refetch()} />
+      )}
+      {connections.data && (
+        <>
+          <PeopleList
+            title={text.lists.request_received}
+            people={withRelation('request_received')}
+            actionsFor={() => ['accept', 'decline', 'block']}
+            {...list}
+          />
+          <PeopleList
+            title={text.lists.friend}
+            people={friends}
+            emptyText={text.noFriends}
+            actionsFor={person => [
+              hiddenFrom.has(person.id) ? 'unhide' : 'hide',
+              'unfriend',
+              'block'
+            ]}
+            {...list}
+          />
+          <PeopleList
+            title={text.lists.request_sent}
+            people={withRelation('request_sent')}
+            actionsFor={() => ['cancel']}
+            {...list}
+          />
+          <PeopleList
+            title={text.lists.hidden_from}
+            // Friends have the button in their own list.
+            people={withRelation('hidden_from').filter(person => !friendIds.has(person.id))}
+            actionsFor={() => ['unhide']}
+            {...list}
+          />
+          <PeopleList
+            title={text.lists.blocked}
+            people={withRelation('blocked')}
+            actionsFor={() => ['unblock']}
+            {...list}
+          />
+        </>
+      )}
+
+      {/* Stays in view: the button can be far down a long list. */}
+      <div role="alert" className="sticky bottom-4">
+        {change.isError && (
+          <p className="rounded-md border border-danger bg-card p-4">
+            {peopleErrorText(change.error, t)}
+          </p>
+        )}
+      </div>
+
+      <Dialog
+        open={question !== undefined}
+        onClose={() => setQuestion(undefined)}
+        title={question ? text.questions[question.action].title(personName(question.person)) : ''}
+        closeLabel={t.account.cancel}>
+        {question && (
+          <>
+            <p className="text-text-secondary">{text.questions[question.action].text}</p>
+            <Button
+              onClick={() => {
+                change.mutate({ action: question.action, person: question.person.id });
+                setQuestion(undefined);
+              }}>
+              {text.actions[question.action]}
+            </Button>
+          </>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+export default function FriendsPage(): ReactElement {
+  const text = usePageT().friends;
+  usePageMeta(text.meta.title, text.meta.description);
+  return (
+    <AccountFrame title={text.title} lead={text.lead}>
+      {account => <Friends key={account.id} me={account.id} />}
+    </AccountFrame>
+  );
+}
