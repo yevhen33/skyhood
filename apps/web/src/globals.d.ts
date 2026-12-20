@@ -6,4 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN?: string;
   /** Share of page loads sending performance data (Web Vitals), 0–1. Default 0.1. */
   readonly VITE_SENTRY_TRACES_SAMPLE_RATE?: string;
+  /** Supabase project. Unset: there are no accounts and the account page doesn't exist. */
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 }

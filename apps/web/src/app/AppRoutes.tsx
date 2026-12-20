@@ -2,6 +2,7 @@ import { lazy, useEffect, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { Layout } from '../components/Layout/Layout';
 import HomePage from '../pages/HomePage/HomePage';
+import { isAccountsEnabled } from '../lib/accounts';
 import { prefetchLikelyRoutes, routeModules } from './routeModules';
 
 const SearchPage = lazy(routeModules.search);
@@ -10,6 +11,7 @@ const NewsPage = lazy(routeModules.news);
 const AboutPage = lazy(routeModules.about);
 const ContactsPage = lazy(routeModules.contacts);
 const PrivacyPage = lazy(routeModules.privacy);
+const AccountPage = lazy(routeModules.account);
 const NotFoundPage = lazy(routeModules.notFound);
 
 export function AppRoutes(): ReactElement {
@@ -25,6 +27,7 @@ export function AppRoutes(): ReactElement {
         <Route path="about" element={<AboutPage />} />
         <Route path="contacts" element={<ContactsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
+        {isAccountsEnabled() && <Route path="account" element={<AccountPage />} />}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
