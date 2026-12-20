@@ -1,0 +1,36 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local development only. Anything not listed keeps the CLI's default.
+  // Reference: https://supabase.com/docs/guides/local-development/cli/config
+  "project_id": "skyhood",
+
+  // 553xx instead of the default 543xx, so it can run next to other Supabase projects.
+  "api": {
+    "port": 55321,
+    "schemas": ["public"],
+    // New tables stay private until a migration grants access.
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "major_version": 17,
+    "seed": { "enabled": false }
+  },
+  "studio": { "port": 55323 },
+
+  "auth": {
+    "site_url": "http://localhost:8008",
+    "additional_redirect_urls": [],
+    "enable_anonymous_sign_ins": false,
+    // Google is the only planned way to sign in (#73).
+    "email": { "enabled": false }
+  },
+
+  // Not used yet.
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": false }
+}

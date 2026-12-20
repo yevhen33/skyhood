@@ -29,7 +29,11 @@
     "generate-pwa-assets": "npm run generate-pwa-assets -w @skyhood/web --",
     "analyze": "npm run analyze -w @skyhood/web --",
     "size": "npm run size -w @skyhood/web --",
-    "e2e": "npm run e2e -w @skyhood/web --"
+    "e2e": "npm run e2e -w @skyhood/web --",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -42,6 +46,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
+    "supabase": "3.7.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0"
   },

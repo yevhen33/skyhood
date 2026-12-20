@@ -13,7 +13,7 @@ metadata:
 
 > **In this project:** the stack, checks and choice of skills are in the root `CLAUDE.md`. Where this skill differs, `CLAUDE.md` wins.
 >
-> There is no database yet; it arrives with accounts (#73). The app will reach it through the Data API, so connection pooling and server tuning rules were removed, as was partitioning. Security comes before speed here: start with the `security-` rules.
+> The database is in `supabase/` (#73). The app will reach it through the Data API, so connection pooling and server tuning rules were removed, as was partitioning. Security comes before speed here: start with the `security-` rules.
 >
 > Conventions: lowercase `snake_case` names, `timestamptz`, `text` with a `check` for length, RLS on every table, `profiles.id` is the `uuid` from `auth.users` with `on delete cascade`, so that deleting an account removes its data. Never create a table or log for chat messages.
 
