@@ -10,9 +10,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
 
 -- New account
 select results_eq(
-  $$ select username, display_name from public.profiles where id = '00000000-0000-0000-0000-00000000000a' $$,
-  $$ values (null::text, null::text) $$,
-  'a new profile is empty: nothing is copied from the sign-in provider'
+  $$ select username, display_name, avatar, visibility from public.profiles
+     where id = '00000000-0000-0000-0000-00000000000a' $$,
+  $$ values (null::text, 'Real Name', null::text, 'everyone') $$,
+  'a new profile starts with the name from the provider and nothing else'
 );
 select results_eq(
   $$ select role, status from public.user_access where user_id = '00000000-0000-0000-0000-00000000000a' $$,
