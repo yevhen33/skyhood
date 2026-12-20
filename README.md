@@ -44,7 +44,7 @@ Accounts (#73) are in progress: `supabase/` holds the database, but the app does
 
 `npm run db:start` runs it in Docker on ports 553xx, with Studio at http://localhost:55323. Each change is a new file from `npx supabase migration new <name> </dev/null` (without the redirect the command can wait for input); apply it with `npm run db:reset`, which also erases local data.
 
-- `profiles`: username and display name. Created with the account, deleted with it. The email stays in Supabase Auth
+- `profiles`: username, display name (at first the one from Google), avatar (a key of our own picture, empty for initials) and visibility. Created with the account, deleted with it. The email stays in Supabase Auth
 - `user_access`: role (`user`, `moderator`, `admin`) and status (`active`, `suspended` until a date, `banned`). Users can read their own row; nobody can change it through the API
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
