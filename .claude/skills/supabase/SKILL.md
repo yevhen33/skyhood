@@ -12,7 +12,7 @@ metadata:
 
 ## How this app uses Supabase
 
-The local database exists (`supabase/`, hand-written SQL migrations: Option B below). The app isn't connected yet: accounts (#73), admin (#75), chat (#76). Check for `@supabase/supabase-js` first. Don't add them as part of unrelated work.
+The local database exists (`supabase/`, hand-written SQL migrations: Option B below). The app uses it only on `/account` (`src/api/supabase.ts`, `src/api/account.ts`, `api/account.ts`). Friends UI (#73), admin (#75) and chat (#76) come later. There is no hosted project yet.
 
 - **Client-rendered SPA.** Use `@supabase/supabase-js` in the browser. `@supabase/ssr` and cookie sessions don't apply
 - **Bundle:** load the client lazily. Weather and news must work without an account and without Supabase

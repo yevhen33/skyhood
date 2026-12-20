@@ -16,7 +16,9 @@ export const enPages = {
         title: 'Private by design',
         text: 'No accounts, no cookies and no tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services, and this site has no database.',
         textWithMonitoring:
-          'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. Anonymous error reports help us fix bugs.'
+          'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. Anonymous error reports help us fix bugs.',
+        textWithAccounts:
+          'Weather and news work without an account, and there are no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. An optional account keeps only what it needs, and you can delete it at any time.'
       },
       tool: {
         title: 'Made for every screen',
@@ -162,6 +164,47 @@ export const enPages = {
     }
   },
 
+  account: {
+    meta: { title: 'Your account', description: 'Sign in to Skyhood and manage your profile.' },
+    title: 'Your account',
+    lead: 'An account is optional: weather and news work without it.',
+    loading: 'Loading your account…',
+    failed: "That didn't work. Check your connection and try again in a few minutes.",
+    signInText: 'Google tells us your name and email. Other people never see your email.',
+    privacyLink: 'What we store',
+    signIn: 'Continue with Google',
+    signInFailed: 'You are not signed in. Please try again.',
+    profileTitle: 'Profile',
+    displayName: 'Name',
+    username: 'Username',
+    usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
+    visibility: 'Who can see your profile',
+    visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Saved',
+    errors: {
+      nameRequired: 'Enter a name',
+      nameTooLong: 'The name can have up to 50 characters',
+      usernameInvalid: 'Use 3 to 20 Latin letters, digits or _',
+      usernameTaken: 'This username is taken'
+    },
+    suspendedTitle: (date: string) => `Your account is suspended until ${date}`,
+    bannedTitle: 'Your account is blocked',
+    inactiveText:
+      "You can't change your profile, but you can still sign out or delete the account.",
+    signInTitle: 'Sign-in',
+    emailNote: 'Only you see this address.',
+    signOut: 'Sign out',
+    delete: 'Delete account',
+    deleteTitle: 'Delete your account?',
+    deleteText:
+      'Your profile and everything connected to it will be deleted. This cannot be undone.',
+    deleteConfirm: 'Delete forever',
+    deleting: 'Deleting…',
+    cancel: 'Cancel'
+  },
+
   privacy: {
     meta: page(STATIC_PAGES['/privacy']),
     title: 'Privacy',
@@ -182,6 +225,21 @@ export const enPages = {
     newsText:
       'The News page asks only this site, which collects the events from public US agencies. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
+    accounts: {
+      lead: 'Weather and news work without an account. Skyhood has no cookies and no analytics. Here is exactly what leaves your browser and what stays in it.',
+      title: 'Your account',
+      data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username and who may see your profile. Other people never see your email, and we do not show the Google picture.',
+      signIn:
+        'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
+      storageBefore: 'The data is kept in a database at ',
+      storageAfter: ', which processes it on our behalf.',
+      session: (key: string) =>
+        `To keep you signed in, your browser stores a sign-in key (${key}). It is sent only to Supabase and to this site, and is removed when you sign out.`,
+      deletionBefore: 'You can delete the account on the ',
+      deletionLink: 'account page',
+      deletionAfter:
+        '. Everything listed here is deleted at once; technical logs expire a little later.'
+    },
     messagesTitle: 'Messages you send',
     messagesContent:
       'The feedback form sends your name, email, rating and message. The idea form sends your name and idea. They are used only to read your message and reply to you.',

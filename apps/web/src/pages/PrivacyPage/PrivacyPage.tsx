@@ -5,6 +5,8 @@ import { THEME_STORAGE_KEY } from '../../store/themeStore';
 import { UNITS_STORAGE_KEY } from '../../store/unitsStore';
 import { PLACES_STORAGE_KEY } from '../../store/placesStore';
 import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
+import { SESSION_STORAGE_KEY } from '../../api/supabase';
+import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
 import { TextPage } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -78,7 +80,7 @@ export default function PrivacyPage(): ReactElement {
   const text = usePageT().privacy;
   usePageMeta(text.meta.title, text.meta.description);
   return (
-    <TextPage title={text.title} lead={text.lead}>
+    <TextPage title={text.title} lead={isAccountsEnabled() ? text.accounts.lead : text.lead}>
       <div>
         <Section title={text.locationTitle}>
           <p>{text.locationText(COORDINATE_PRECISION)}</p>
@@ -99,6 +101,26 @@ export default function PrivacyPage(): ReactElement {
           <p>{text.newsText}</p>
           <p>{text.hostingLogs}</p>
         </Section>
+
+        {isAccountsEnabled() && (
+          <Section title={text.accounts.title}>
+            <p>{text.accounts.data}</p>
+            <p>{text.accounts.signIn}</p>
+            <p>
+              {text.accounts.storageBefore}
+              <ExternalLink href="https://supabase.com/privacy">Supabase</ExternalLink>
+              {text.accounts.storageAfter}
+            </p>
+            <p>{text.accounts.session(SESSION_STORAGE_KEY)}</p>
+            <p>
+              {text.accounts.deletionBefore}
+              <Link to="/account" className={TEXT_LINK}>
+                {text.accounts.deletionLink}
+              </Link>
+              {text.accounts.deletionAfter}
+            </p>
+          </Section>
+        )}
 
         <Section title={text.messagesTitle}>
           <p>{text.messagesContent}</p>

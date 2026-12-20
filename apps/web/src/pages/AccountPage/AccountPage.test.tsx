@@ -1,0 +1,178 @@
+import axe from 'axe-core';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as api from '../../api/account';
+import { AppRoutes } from '../../app/AppRoutes';
+import { LANGUAGES } from '../../i18n/languages';
+import { useLanguageStore } from '../../store/languageStore';
+import { renderWithProviders } from '../../test/utils';
+
+vi.mock('../../api/account', async importOriginal => ({
+  ...(await importOriginal<typeof api>()),
+  loadAccount: vi.fn(),
+  signInWithGoogle: vi.fn(),
+  signOut: vi.fn(),
+  updateProfile: vi.fn(),
+  deleteAccount: vi.fn(),
+  onSignedOut: vi.fn(() => () => {})
+}));
+
+const account: api.SignedIn = {
+  signedIn: true,
+  id: 'user-1',
+  email: 'ann@example.com',
+  profile: { username: null, display_name: 'Ann', visibility: 'everyone' },
+  access: { status: 'active', suspended_until: null }
+};
+
+function open(data: api.Account = account) {
+  vi.mocked(api.loadAccount).mockResolvedValue(data);
+  return renderWithProviders(<AppRoutes />, { route: '/account' });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('account page', () => {
+  it.each(LANGUAGES)('has no accessibility violations (%s)', async language => {
+    useLanguageStore.setState({ language });
+    const { container } = open();
+    await screen.findByDisplayValue('Ann');
+    const { violations } = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } }
+    });
+    expect(violations.map(violation => violation.id)).toEqual([]);
+  });
+
+  it('signs in with Google and says when that failed', async () => {
+    vi.mocked(api.signInWithGoogle).mockRejectedValue(new api.AccountError(0, 'failed', 'offline'));
+    open({ signedIn: false, signInFailed: true });
+    expect(await screen.findByText(/you are not signed in/i)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(api.signInWithGoogle).toHaveBeenCalled();
+    expect(await screen.findByText(/you are not signed in/i)).toBeVisible();
+  });
+
+  it('checks the profile before saving, then shows what was saved', async () => {
+    vi.mocked(api.updateProfile).mockResolvedValue({
+      username: 'sky_fan',
+      display_name: 'Ann',
+      visibility: 'friends'
+    });
+    open();
+    const save = await screen.findByRole('button', { name: 'Save' });
+    const username = screen.getByRole('textbox', { name: /username/i });
+    await userEvent.click(save);
+    expect(username).toHaveAccessibleDescription(/use 3 to 20 latin letters/i);
+    expect(api.updateProfile).not.toHaveBeenCalled();
+
+    await userEvent.type(username, ' Sky_Fan ');
+    await userEvent.click(screen.getByRole('radio', { name: 'Friends' }));
+    await userEvent.click(save);
+    expect(await screen.findByText('Saved')).toBeVisible();
+    expect(api.updateProfile).toHaveBeenCalledWith('user-1', {
+      displayName: 'Ann',
+      username: 'sky_fan',
+      visibility: 'friends'
+    });
+    expect(username).toHaveValue('sky_fan');
+  });
+
+  it('says when the username is taken', async () => {
+    vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(409, 'usernameTaken', ''));
+    open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    const username = screen.getByRole('textbox', { name: /username/i });
+    await vi.waitFor(() => expect(username).toHaveAccessibleDescription(/is taken/i));
+    expect(username).toHaveFocus();
+    expect(screen.queryByText(/didn't work/i)).not.toBeInTheDocument();
+  });
+
+  it('says when saving failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(500, 'failed', ''));
+    open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/didn't work/i)).toBeVisible();
+  });
+
+  it('signs out', async () => {
+    vi.mocked(api.signOut).mockResolvedValue();
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  });
+
+  it('deletes the account only after a confirmation', async () => {
+    vi.mocked(api.deleteAccount).mockRejectedValueOnce(new api.AccountError(502, 'failed', ''));
+    vi.mocked(api.deleteAccount).mockResolvedValueOnce();
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    expect(api.deleteAccount).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('button', { name: 'Delete forever' });
+    await userEvent.click(confirm);
+    expect(await screen.findByText(/didn't work/i)).toBeVisible();
+    await userEvent.click(confirm);
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  });
+
+  it('follows a sign-out in another tab', async () => {
+    open();
+    await screen.findByDisplayValue('Ann');
+    const announce = vi.mocked(api.onSignedOut).mock.lastCall?.[0];
+    act(() => announce?.());
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  });
+
+  it.each([
+    [{ status: 'banned', suspended_until: null }, /account is blocked/i],
+    [
+      { status: 'suspended', suspended_until: '2099-01-01T00:00:00Z' },
+      /suspended until .*20(98|99)/i
+    ]
+  ] as const)('explains %o', async (access, title) => {
+    open({ ...account, access });
+    expect(await screen.findByText(title)).toBeVisible();
+  });
+
+  it('says nothing about a suspension that is over', async () => {
+    open({ ...account, access: { status: 'suspended', suspended_until: '2020-01-01T00:00:00Z' } });
+    await screen.findByDisplayValue('Ann');
+    expect(screen.queryByText(/suspended until/i)).not.toBeInTheDocument();
+  });
+
+  it('can be loaded again after a failure', async () => {
+    vi.mocked(api.loadAccount).mockRejectedValueOnce(new api.AccountError(400, 'failed', ''));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: /try again/i }));
+    expect(await screen.findByDisplayValue('Ann')).toBeVisible();
+  });
+});
+
+describe('builds with and without accounts', () => {
+  it('without Supabase there is no account page', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    open();
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+    expect(api.loadAccount).not.toHaveBeenCalled();
+  });
+
+  it('the Privacy and About pages mention accounts only where they exist', async () => {
+    const { unmount } = renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'account page' })).toHaveAttribute('href', '/account');
+    unmount();
+    const about = renderWithProviders(<AppRoutes />, { route: '/about' });
+    expect(await screen.findByText(/optional account/i)).toBeVisible();
+    about.unmount();
+
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    expect(await screen.findByText(/has no accounts/i)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Your account' })).not.toBeInTheDocument();
+  });
+});

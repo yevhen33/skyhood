@@ -2,6 +2,7 @@
 // Nothing is stored here, and submitted values are never logged.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSchema.js';
+import { isSameOrigin } from '../src/lib/sameOrigin.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const SEND_TIMEOUT_MS = 8000;
@@ -15,13 +16,6 @@ type ContactErrorCode =
 
 function json(body: { ok: true } | { error: ContactErrorCode }, status: number): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-}
-
-/** Browsers always send Origin with a POST; a page on another site can't fake it. */
-function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get('Origin');
-  if (!origin || !URL.canParse(origin)) return false;
-  return new URL(origin).host === new URL(request.url).host;
 }
 
 function parseJson(text: string): unknown {

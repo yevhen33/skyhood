@@ -1,0 +1,106 @@
+import type { ReactElement } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button, CARD, classNames, RadioPills, TextField } from '@skyhood/ui';
+import { AccountError, type SignedIn } from '../../api/account';
+import { useUpdateProfile } from '../../hooks/useAccount';
+import type { PageMessages } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
+import { reportError } from '../../lib/monitoring';
+import {
+  profileFormSchema,
+  VISIBILITIES,
+  type ProfileErrorKey,
+  type ProfileFormValues
+} from '../../lib/profileSchema';
+
+function translateError(key: string | undefined, t: PageMessages): string | undefined {
+  return key === undefined ? undefined : t.account.errors[key as ProfileErrorKey];
+}
+
+export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
+  const t = usePageT();
+  const text = t.account;
+  const save = useUpdateProfile(account.id);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting }
+  } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      displayName: account.profile.display_name ?? '',
+      username: account.profile.username ?? '',
+      visibility: account.profile.visibility
+    },
+    mode: 'onTouched'
+  });
+
+  const onSubmit = async (values: ProfileFormValues) => {
+    try {
+      await save.mutateAsync(values);
+      // Shows what was saved: the username in lower case, no spaces at the ends.
+      reset(values);
+    } catch (error) {
+      if (error instanceof AccountError && error.code === 'usernameTaken') {
+        setError('username', { message: 'usernameTaken' }, { shouldFocus: true });
+        return;
+      }
+      reportError('Failed to save the profile', error);
+    }
+  };
+
+  const isTaken = save.error instanceof AccountError && save.error.code === 'usernameTaken';
+
+  return (
+    <section aria-labelledby="profile-title" className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}>
+      <h2 id="profile-title" className="text-lg font-medium">
+        {text.profileTitle}
+      </h2>
+      <form
+        aria-labelledby="profile-title"
+        className="grid gap-6"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate>
+        <TextField
+          label={text.displayName}
+          required
+          autoComplete="name"
+          error={translateError(errors.displayName?.message, t)}
+          {...register('displayName')}
+        />
+        <TextField
+          label={text.username}
+          hint={text.usernameHint}
+          required
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          error={translateError(errors.username?.message, t)}
+          {...register('username')}
+        />
+        <RadioPills
+          label={text.visibility}
+          options={VISIBILITIES.map(value => ({ value, label: text.visibilities[value] }))}
+          inputProps={register('visibility')}
+        />
+        <div className="grid">
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="justify-self-stretch sm:justify-self-start">
+            {text.save}
+          </Button>
+          {/* Always mounted, so that the change is announced. */}
+          <p role="status" className="text-sm not-empty:mt-4">
+            {save.isPending && text.saving}
+            {save.isSuccess && text.saved}
+            {save.isError && !isTaken && <span className="text-danger">{text.failed}</span>}
+          </p>
+        </div>
+      </form>
+    </section>
+  );
+}
