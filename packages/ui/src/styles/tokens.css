@@ -47,6 +47,8 @@
   --sky-avatar-cloud: #ffffff;
   --sky-avatar-face: #0b1b4d;
   --sky-avatar-cheek: rgb(255 154 162 / 80%);
+  /* Behind a QR code: scanners need dark on light, in either theme. */
+  --sky-qr-bg: #ffffff;
 
   --sky-shadow-popover: 0 16px 40px rgb(10 26 77 / 16%);
 }

@@ -1,15 +1,19 @@
 import type { ReactElement } from 'react';
-import { APP_NAME } from '../../config/pageHead';
+
+interface WordmarkProps {
+  /** The name read out instead of the picture. */
+  label: string;
+}
 
 /** The name as a logo: the "oo" is a sun and a moon. The letters take the text color. */
-export function Wordmark(): ReactElement {
+export function Wordmark({ label }: WordmarkProps): ReactElement {
   return (
     <svg
       width={103}
       height={33}
       viewBox="0 0 103 33"
       role="img"
-      aria-label={APP_NAME}
+      aria-label={label}
       focusable="false"
       className="shrink-0">
       <path

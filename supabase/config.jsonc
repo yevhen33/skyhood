@@ -21,8 +21,14 @@
 
   "auth": {
     "site_url": "http://localhost:8008",
-    "additional_redirect_urls": ["http://localhost:8008/account/**"],
+    // The admin panel (#169) returns from Google to its own callback.
+    "additional_redirect_urls": [
+      "http://localhost:8008/account/**",
+      "http://localhost:8010/auth/callback"
+    ],
     "enable_anonymous_sign_ins": false,
+    // Staff sign in with an authenticator app; the database refuses them anything without it.
+    "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
     // Google is the only planned way to sign in (#73).
     "email": { "enabled": false },
     "external": {

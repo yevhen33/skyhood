@@ -27,3 +27,4 @@ export { usePopoverClose } from './components/popoverClose.ts';
 export { RadioPills } from './components/RadioPills.tsx';
 export { SegmentedControl } from './components/SegmentedControl.tsx';
 export { Select, TextArea, TextField } from './components/TextField.tsx';
+export { Wordmark } from './components/Wordmark.tsx';
