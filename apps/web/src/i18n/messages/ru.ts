@@ -43,7 +43,7 @@ export const ru: Messages = {
     skipToContent: 'Перейти к содержимому',
     mainNav: 'Основная навигация',
     footerNav: 'Навигация внизу страницы',
-    nav: { home: 'Главная', news: 'Новости', about: 'О проекте' },
+    nav: { news: 'Новости', about: 'О проекте' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Конфиденциальность',
     terms: 'Условия',

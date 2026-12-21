@@ -24,10 +24,7 @@ export function Footer({ className }: FooterProps): ReactElement {
         <nav
           aria-label={t.layout.footerNav}
           className="flex flex-wrap items-center gap-x-6 max-md:text-text md:gap-x-2">
-          {/* On desktop these are in the header. */}
-          <Link to="/news" className={classNames(LINK, 'md:hidden')}>
-            {t.layout.nav.news}
-          </Link>
+          {/* On desktop it is in the header. */}
           <Link to="/about" className={classNames(LINK, 'md:hidden')}>
             {t.layout.nav.about}
           </Link>
