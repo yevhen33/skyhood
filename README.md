@@ -50,7 +50,10 @@ Accounts (#73) are in progress: `supabase/` holds the database, and there is no 
 - `user_access`: role (`user`, `moderator`, `admin`) and status (`active`, `suspended` until a date, `banned`). Users can read their own row; nobody can change it through the API
 - `friend_requests`, `friendships`, `blocks`, `profile_hidden_from`: each user sees only their own rows. Deleting a row declines or cancels a request, ends a friendship, unblocks or stops hiding
 - Functions for the app: `search_people` (start of a username, at most 10 results, 30 a minute and 500 a day), `send_friend_request` (30 a day; accepts if the other person asked first), `accept_friend_request`, `block_person` and `my_people` (friends, requests, blocked and hidden-from people with their names). A person who is hidden, blocked, banned or unknown gives the same `person_not_found`
-- `reports`: reasons and notes for moderators (#75). Users send them with `report_person` (10 a day) and can't read them
+- `reports`: reasons and notes for moderators. Users send them with `report_person` (10 a day) and can't read them. A report is open, in progress (taken by a staff member) or closed with a decision and a reason
+- Moderation (#75): staff call `take_reports`, `close_reports` (no violation, hide the name, suspend for 1, 7 or 30 days, ban), `suspend_person`, `ban_person`, `lift_restriction`, `hide_name` and, admins only, `set_role`. A moderator acts only on users, an admin also on moderators; nobody on themselves, and the last admin keeps the role and the account. Staff need a second factor (`aal2`) for any of it, including reading reports, profiles and access
+- `moderation_actions`: one entry per decision (who, about whom, what, why, when). Staff read it; nobody changes or deletes it, not even the database owner. Deleting an account keeps the entries without the person
+- A ban or suspension works at once for everything that goes through the database, also in open sessions; the session itself ends when its token expires (1 hour)
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
 To try accounts locally, at http://localhost:8008/account and `/account/friends` (nothing links to them yet; an invite link is `/account/friends?add=<username>`):

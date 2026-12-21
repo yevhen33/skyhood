@@ -438,7 +438,7 @@ export const enPages = {
       friends:
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       reports:
-        'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name.',
+        'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       storageBefore: 'The data is kept in a database at ',
