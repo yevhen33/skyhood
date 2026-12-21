@@ -16,6 +16,8 @@ export function ErrorState({ title, message, onRetry, action }: ErrorStateProps)
   return (
     <div
       role="alert"
+      // Keeps the page as tall as while it was loading (see Layout), so the footer doesn't jump up.
+      data-error
       className={classNames(
         CARD,
         'flex min-h-105 flex-col items-center justify-center gap-4 p-6 text-center'
