@@ -13,7 +13,7 @@ const LINKS = [
 /** Where the project lives: the open-source repository and its issue tracker. */
 export function ProjectLinks({ className }: { className?: string }): ReactElement {
   const t = useT();
-  const text = usePageT().contacts;
+  const text = usePageT().about;
   return (
     <section
       aria-labelledby="project-links-title"

@@ -1,16 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { useForm } from 'react-hook-form';
-import {
-  Button,
-  CARD,
-  Checkbox,
-  classNames,
-  RadioPills,
-  TEXT_LINK,
-  TextArea,
-  TextField
-} from '@skyhood/ui';
+import { Button, Checkbox, RadioPills, TEXT_LINK, TextArea, TextField } from '@skyhood/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormStatus } from '../FormField/FormStatus';
 import { HoneypotField } from '../FormField/HoneypotField';
@@ -32,7 +23,12 @@ const DEFAULT_VALUES: FeedbackFormInput = {
   terms: false
 };
 
-export function FeedbackForm(): ReactElement {
+interface FeedbackFormProps {
+  /** Id of the element that names the form, e.g. the summary of its card. */
+  labelledBy: string;
+}
+
+export function FeedbackForm({ labelledBy }: FeedbackFormProps): ReactElement {
   const { status, send, honeypotRef } = useContactForm();
   const t = usePageT();
   const text = t.forms.feedback;
@@ -53,13 +49,10 @@ export function FeedbackForm(): ReactElement {
 
   return (
     <form
-      aria-labelledby="feedback-title"
-      className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}
+      aria-labelledby={labelledBy}
+      className="grid gap-6"
       onSubmit={handleSubmit(onSubmit)}
       noValidate>
-      <h2 id="feedback-title" className="text-xl">
-        {text.title}
-      </h2>
       <HoneypotField inputRef={honeypotRef} />
 
       <TextField

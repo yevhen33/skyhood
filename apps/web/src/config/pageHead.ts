@@ -31,11 +31,7 @@ export const STATIC_PAGES = {
   '/about': {
     title: 'About',
     description:
-      'What Skyhood does, where its forecast data comes from and how it protects your privacy.'
-  },
-  '/contacts': {
-    title: 'Contacts',
-    description: 'Report a bug or suggest a feature on GitHub, or rate Skyhood and leave a note.'
+      'What Skyhood does, where its data comes from and how it protects your privacy. Leave feedback or suggest an idea.'
   },
   '/privacy': {
     title: 'Privacy',

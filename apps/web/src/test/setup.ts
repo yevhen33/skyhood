@@ -62,3 +62,8 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
   this.open = false;
   this.dispatchEvent(new Event('close'));
 };
+
+// jsdom doesn't implement scrolling: Layout scrolls a new page to the top, and Disclosure
+// scrolls to the section named in the URL hash.
+window.scrollTo = vi.fn();
+Element.prototype.scrollIntoView = vi.fn();

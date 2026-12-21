@@ -61,7 +61,7 @@ export default function TermsPage(): ReactElement {
         <TextSection title={text.contactTitle}>
           <p>
             {text.contactBefore}
-            <Link to="/contacts" className={TEXT_LINK}>
+            <Link to="/about#feedback" className={TEXT_LINK}>
               {text.contactLink}
             </Link>
             {text.contactAfter}

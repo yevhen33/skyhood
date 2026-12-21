@@ -1,7 +1,7 @@
 import { STATIC_PAGES } from '../../config/pageHead';
 import { page } from './page';
 
-/** Texts that only the News, About, Contacts, Privacy and 404 pages use; they load with those pages. */
+/** Texts that only the News, About, Privacy, Terms and 404 pages use; they load with those pages. */
 export const enPages = {
   about: {
     meta: page(STATIC_PAGES['/about']),
@@ -24,7 +24,13 @@ export const enPages = {
         title: 'Made for every screen',
         text: 'Phone, tablet and computer, light and dark themes, full keyboard and screen reader support.'
       }
-    }
+    },
+    contactTitle: 'Contact us',
+    contactLead:
+      'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author by email.',
+    projectLinksTitle: 'Open source on GitHub',
+    sourceCode: 'Source code',
+    reportIssue: 'Report an issue'
   },
 
   news: {
@@ -147,15 +153,6 @@ export const enPages = {
       'This is not an official warning service. In danger, follow your local authorities.',
     sources:
       'Earthquakes: U.S. Geological Survey. Storms and volcanoes: NASA EONET. El Niño: NOAA Climate Prediction Center. Places of earthquakes and volcanoes are in English, as the sources give them.'
-  },
-
-  contacts: {
-    meta: page(STATIC_PAGES['/contacts']),
-    title: 'We are ready for criticism!',
-    lead: 'Found a bug, missing a feature or just want to say hi? Leave your feedback. It goes straight to the author by email.',
-    projectLinksTitle: 'Open source on GitHub',
-    sourceCode: 'Source code',
-    reportIssue: 'Report an issue'
   },
 
   notFound: {
@@ -368,7 +365,7 @@ export const enPages = {
     moderationTitle: 'Moderation',
     moderation: [
       'You can block anyone and report them. Moderators read reports and may hide a name, suspend an account for a while or close it for good. In serious cases we act without a warning.',
-      'If you think a decision was wrong, write to us through the Contacts page.'
+      'If you think a decision was wrong, write to us through the feedback form on the About page.'
     ],
     leavingTitle: 'Leaving',
     leaving: [
@@ -380,7 +377,7 @@ export const enPages = {
     changesAccounts: 'If a change matters for accounts, the app tells you before it applies.',
     contactTitle: 'Questions',
     contactBefore: 'Write to us through the ',
-    contactLink: 'Contacts page',
+    contactLink: 'feedback form',
     contactAfter: '.'
   },
 

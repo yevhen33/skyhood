@@ -29,7 +29,7 @@ const PAGES = [
   '/search/703448',
   '/news',
   '/about',
-  '/contacts',
+  '/about#feedback',
   '/privacy',
   '/terms',
   '/no-such-page'

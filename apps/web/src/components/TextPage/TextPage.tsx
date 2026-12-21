@@ -8,7 +8,7 @@ interface TextPageProps {
   children: ReactNode;
 }
 
-/** The frame of the About, Contacts, Privacy and Terms pages: a title, an introduction and the rest. */
+/** The frame of the About, Privacy and Terms pages: a title, an introduction and the rest. */
 export function TextPage({ title, lead, className, children }: TextPageProps): ReactElement {
   return (
     <div

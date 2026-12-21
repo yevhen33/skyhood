@@ -14,19 +14,35 @@ describe('AppRoutes', () => {
   });
 
   it('navigates between pages and marks the active link', async () => {
-    renderWithProviders(<AppRoutes />, { route: '/about' });
+    renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    await screen.findByRole('heading', { level: 1, name: 'Privacy' });
+    expect(navLink('About')).not.toHaveAttribute('aria-current');
+
+    await userEvent.click(navLink('About'));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'About the app' })
     ).toBeInTheDocument();
     expect(navLink('About')).toHaveAttribute('aria-current', 'page');
+  });
 
-    await userEvent.click(navLink('Contacts'));
+  it('opens the feedback form from a link to /about#feedback', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/about#feedback' });
+    await screen.findByRole('heading', { level: 1, name: 'About the app' });
 
+    const feedback = screen.getByRole('form', { name: 'Leave feedback' });
+    await waitFor(() => expect(feedback.closest('details')).toHaveAttribute('open'));
     expect(
-      await screen.findByRole('heading', { level: 1, name: /ready for criticism/i })
+      screen.getByRole('form', { name: 'Share your ideas' }).closest('details')
+    ).not.toHaveAttribute('open');
+  });
+
+  it('has no Contacts page any more', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/contacts' });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' })
     ).toBeInTheDocument();
-    expect(navLink('Contacts')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Contacts' })).not.toBeInTheDocument();
   });
 
   it('has a skip link to the main content', async () => {
@@ -53,7 +69,6 @@ describe('AppRoutes', () => {
   it.each([
     ['/search', 'Search cities · Skyhood'],
     ['/about', 'About · Skyhood'],
-    ['/contacts', 'Contacts · Skyhood'],
     ['/privacy', 'Privacy · Skyhood'],
     ['/terms', 'Terms of use · Skyhood'],
     ['/nope', 'Page not found · Skyhood']
@@ -63,19 +78,32 @@ describe('AppRoutes', () => {
     await waitFor(() => expect(document.title).toBe(title));
   });
 
-  it('moves focus to the main content and announces the new page after navigation', async () => {
+  it('starts the new page at the top without scrolling the header away', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     renderWithProviders(<AppRoutes />, { route: '/about' });
     await screen.findByRole('heading', { level: 1, name: 'About the app' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+    await screen.findByRole('heading', { level: 1, name: 'Privacy' });
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    const main = screen.getByRole('main');
+    expect(focus.mock.contexts).toContain(main);
+    expect(focus.mock.calls[focus.mock.contexts.indexOf(main)]).toEqual([{ preventScroll: true }]);
+  });
+
+  it('moves focus to the main content and announces the new page after navigation', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    await screen.findByRole('heading', { level: 1, name: 'Privacy' });
     expect(screen.getByRole('main')).not.toHaveFocus();
 
-    await userEvent.click(navLink('Contacts'));
-    await screen.findByRole('heading', { level: 1, name: /ready for criticism/i });
+    await userEvent.click(navLink('About'));
+    await screen.findByRole('heading', { level: 1, name: 'About the app' });
 
     expect(screen.getByRole('main')).toHaveFocus();
     await waitFor(() =>
-      expect(
-        screen.getByText('Contacts · Skyhood', { selector: '[aria-live]' })
-      ).toBeInTheDocument()
+      expect(screen.getByText('About · Skyhood', { selector: '[aria-live]' })).toBeInTheDocument()
     );
   });
 });

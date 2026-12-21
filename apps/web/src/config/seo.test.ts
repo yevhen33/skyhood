@@ -64,7 +64,6 @@ describe('prerendered static pages', () => {
       'search.html',
       'news.html',
       'about.html',
-      'contacts.html',
       'privacy.html',
       'terms.html'
     ]);

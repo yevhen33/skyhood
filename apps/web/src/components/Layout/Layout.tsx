@@ -26,15 +26,18 @@ export function Layout(): ReactElement {
   const previousPathRef = useRef(location.pathname);
   const announcement = useRouteAnnouncerStore(state => state.message);
 
-  // After client-side navigation, move focus to the new content so keyboard and screen
-  // reader users start there instead of on the link they clicked (WCAG 2.4.3).
+  // After client-side navigation, the new page starts at the top, and focus moves to its content
+  // so keyboard and screen reader users start there instead of on the link they clicked
+  // (WCAG 2.4.3). Focusing without preventScroll would scroll the header out of view.
   useEffect(() => {
     if (previousPathRef.current === location.pathname) return;
     previousPathRef.current = location.pathname;
+    // A link to a part of the page (e.g. /about#feedback) scrolls to that part itself.
+    if (!location.hash) window.scrollTo(0, 0);
     // The search page focuses its own field.
     if (isSearchPage) return;
-    mainRef.current?.focus();
-  }, [location.pathname, isSearchPage]);
+    mainRef.current?.focus({ preventScroll: true });
+  }, [location.pathname, location.hash, isSearchPage]);
 
   return (
     <div className="group/layout flex min-h-dvh flex-col">

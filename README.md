@@ -3,6 +3,8 @@
 Current weather and a 14-day forecast for your location or any city in the world, with advice on what
 to wear. No API key needed.
 
+**Live:** https://skyhood-app.vercel.app
+
 ## Quick start
 
 Requires Node.js ≥ 22.22.
@@ -90,10 +92,10 @@ To stay within the budget, new pages and large features are lazy routes and brin
 
 Two branches deploy:
 
-| Branch              | Where                                                        | What gets there                                     |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
-| `develop` (default) | a free `*.vercel.app` address, e.g. `skyhood-dev.vercel.app` | every merged pull request                           |
-| `main`              | production, on our domain                                    | releases: a pull request from `develop` into `main` |
+| Branch              | Where                                                                   | What gets there                                     |
+| ------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
+| `develop` (default) | test site: https://skyhood-dev.vercel.app, behind Vercel sign-in        | every merged pull request                           |
+| `main`              | production: https://skyhood-app.vercel.app, our own domain later (#135) | releases: a pull request from `develop` into `main` |
 
 Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
@@ -120,9 +122,9 @@ If a deployment breaks production, follow `docs/rollback.md`.
 2. **Search**: city autocomplete from the 2nd character, with keyboard navigation (↑/↓/Enter/Esc). A panel under the header field on desktop, a full screen on phones (`/search`). Favorite and recent cities show their current temperatures; favorites can be reordered and removed, with Undo.
 3. **City page** (`/search/:id`): the same screen for a city, which can be added to favorites.
 4. **News**: strong earthquakes, hurricanes and volcanic eruptions around the world, with a filter kept in the address, and the state of El Niño. Titles are in the user's language; place names stay in English, as the sources give them. It can show only events around the user or a saved city; the distance is computed in the browser, so no coordinates are sent. The weather screen has a card when something important happened nearby. The last list opens offline and says how old it is.
-5. **About** and **Contacts**: forms with validation, emailed to the site owner by the `api/contact.ts` function. Nothing is stored.
+5. **About**: what the app does, GitHub links and two collapsible forms (feedback and ideas) with validation, emailed to the site owner by the `api/contact.ts` function. Nothing is stored.
 6. **Light / dark / system theme**: remembered in `localStorage` and applied before first paint, with no flash.
-7. **English, Ukrainian and Russian**: the first visit follows the browser language (English if the app doesn't have it); the choice in the header's settings is remembered in `localStorage` (`skyhood:language`). Dates, numbers, units, weather descriptions and city names (Open-Meteo and BigDataCloud are asked for the same language) all follow it. English ships in the main bundle; the other dictionaries are separate chunks, and the one needed is loaded before the first render. Texts of the News, About, Contacts, Privacy and 404 pages (`en.pages.ts`, `uk.pages.ts`, `ru.pages.ts`) load with those pages.
+7. **English, Ukrainian and Russian**: the first visit follows the browser language (English if the app doesn't have it); the choice in the header's settings is remembered in `localStorage` (`skyhood:language`). Dates, numbers, units, weather descriptions and city names (Open-Meteo and BigDataCloud are asked for the same language) all follow it. English ships in the main bundle; the other dictionaries are separate chunks, and the one needed is loaded before the first render. Texts of the News, About, Privacy, Terms and 404 pages (`en.pages.ts`, `uk.pages.ts`, `ru.pages.ts`) load with those pages.
 8. **Installable and offline-ready (PWA)**: a service worker (`vite-plugin-pwa`) precaches the app shell; API responses are cached network-first as an offline fallback. The last forecasts are persisted (`skyhood:query-cache`, 24 h, reset on every new build), so they open instantly and offline. A toast offers to reload when a new version is deployed. The service worker only runs in production builds (`npm run build && npm run preview`).
 
 ## Tech stack
