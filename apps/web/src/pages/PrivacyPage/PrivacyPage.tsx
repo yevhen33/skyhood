@@ -1,4 +1,4 @@
-import { useId, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { COORDINATE_PRECISION } from '../../lib/geolocation';
 import { THEME_STORAGE_KEY } from '../../store/themeStore';
@@ -8,7 +8,7 @@ import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
-import { TextPage } from '../../components/TextPage/TextPage';
+import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
@@ -41,25 +41,6 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
   { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' }
 ];
-
-interface SectionProps {
-  title: string;
-  children: ReactNode;
-}
-
-function Section({ title, children }: SectionProps): ReactElement {
-  const titleId = useId();
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="grid gap-3 border-t border-border py-6 md:py-8 lg:grid-cols-3 lg:gap-0">
-      <h2 id={titleId} className="text-lg font-medium lg:pr-6">
-        {title}
-      </h2>
-      <div className="grid gap-3 text-text-secondary lg:col-span-2">{children}</div>
-    </section>
-  );
-}
 
 interface ExternalLinkProps {
   href: string;

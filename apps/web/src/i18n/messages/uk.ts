@@ -46,6 +46,7 @@ export const uk: Messages = {
     nav: { home: 'Головна', news: 'Новини', about: 'Про проєкт', contacts: 'Контакти' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Конфіденційність',
+    terms: 'Умови',
     weatherDataBy: 'Дані про погоду:'
   },
 

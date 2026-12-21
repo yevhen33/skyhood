@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { classNames } from '@skyhood/ui';
 
 interface TextPageProps {
@@ -8,7 +8,7 @@ interface TextPageProps {
   children: ReactNode;
 }
 
-/** The frame of the About, Contacts and Privacy pages: a title, an introduction and the rest. */
+/** The frame of the About, Contacts, Privacy and Terms pages: a title, an introduction and the rest. */
 export function TextPage({ title, lead, className, children }: TextPageProps): ReactElement {
   return (
     <div
@@ -22,5 +22,25 @@ export function TextPage({ title, lead, className, children }: TextPageProps): R
       </div>
       {children}
     </div>
+  );
+}
+
+interface TextSectionProps {
+  title: string;
+  children: ReactNode;
+}
+
+/** A titled part of a long text page; on wide screens the title sits on the left. */
+export function TextSection({ title, children }: TextSectionProps): ReactElement {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="grid gap-3 border-t border-border py-6 md:py-8 lg:grid-cols-3 lg:gap-0">
+      <h2 id={titleId} className="text-lg font-medium lg:pr-6">
+        {title}
+      </h2>
+      <div className="grid gap-3 text-text-secondary lg:col-span-2">{children}</div>
+    </section>
   );
 }

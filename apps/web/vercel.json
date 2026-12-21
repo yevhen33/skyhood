@@ -9,6 +9,7 @@
     { "source": "/about", "destination": "/about.html" },
     { "source": "/contacts", "destination": "/contacts.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
     {
       "source": "/search/:id(\\d+)",
       "has": [

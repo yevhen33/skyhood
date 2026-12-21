@@ -31,6 +31,7 @@ const PAGES = [
   '/about',
   '/contacts',
   '/privacy',
+  '/terms',
   '/no-such-page'
 ];
 

@@ -65,7 +65,8 @@ describe('prerendered static pages', () => {
       'news.html',
       'about.html',
       'contacts.html',
-      'privacy.html'
+      'privacy.html',
+      'terms.html'
     ]);
     const about = pages.find(page => page.fileName === 'about.html')?.source ?? '';
     expect(about).toContain('<title>About · Skyhood</title>');

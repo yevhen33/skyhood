@@ -11,6 +11,7 @@ const NewsPage = lazy(routeModules.news);
 const AboutPage = lazy(routeModules.about);
 const ContactsPage = lazy(routeModules.contacts);
 const PrivacyPage = lazy(routeModules.privacy);
+const TermsPage = lazy(routeModules.terms);
 const AccountPage = lazy(routeModules.account);
 const FriendsPage = lazy(routeModules.friends);
 const NotFoundPage = lazy(routeModules.notFound);
@@ -28,6 +29,7 @@ export function AppRoutes(): ReactElement {
         <Route path="about" element={<AboutPage />} />
         <Route path="contacts" element={<ContactsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="terms" element={<TermsPage />} />
         {isAccountsEnabled() && (
           <Route path="account">
             <Route index element={<AccountPage />} />

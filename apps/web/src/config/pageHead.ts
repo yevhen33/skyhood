@@ -41,6 +41,11 @@ export const STATIC_PAGES = {
     title: 'Privacy',
     description:
       'What Skyhood stores in your browser and which weather services receive your location.'
+  },
+  '/terms': {
+    title: 'Terms of use',
+    description:
+      'The rules of Skyhood: forecasts are not warnings, accounts are from age 16, and how moderation works.'
   }
 } as const satisfies Record<string, { title: string; description: string }>;
 
