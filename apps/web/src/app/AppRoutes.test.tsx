@@ -63,6 +63,21 @@ describe('AppRoutes', () => {
     await waitFor(() => expect(document.title).toBe(title));
   });
 
+  it('starts the new page at the top without scrolling the header away', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    renderWithProviders(<AppRoutes />, { route: '/about' });
+    await screen.findByRole('heading', { level: 1, name: 'About the app' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+    await screen.findByRole('heading', { level: 1, name: 'Privacy' });
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    const main = screen.getByRole('main');
+    expect(focus.mock.contexts).toContain(main);
+    expect(focus.mock.calls[focus.mock.contexts.indexOf(main)]).toEqual([{ preventScroll: true }]);
+  });
+
   it('moves focus to the main content and announces the new page after navigation', async () => {
     renderWithProviders(<AppRoutes />, { route: '/about' });
     await screen.findByRole('heading', { level: 1, name: 'About the app' });
