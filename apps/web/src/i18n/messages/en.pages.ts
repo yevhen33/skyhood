@@ -152,7 +152,7 @@ export const enPages = {
     notWarning:
       'This is not an official warning service. In danger, follow your local authorities.',
     sources:
-      'Earthquakes: U.S. Geological Survey. Storms and volcanoes: NASA EONET. El Niño: NOAA Climate Prediction Center. Places of earthquakes and volcanoes are in English, as the sources give them.'
+      'Earthquakes: U.S. Geological Survey. Storms and volcanoes: NASA EONET, with volcano data from the Smithsonian Global Volcanism Program. El Niño: NOAA Climate Prediction Center. Places of earthquakes and volcanoes are in English, as the sources give them.'
   },
 
   notFound: {
