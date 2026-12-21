@@ -70,20 +70,15 @@ export function PeopleSearch({ relationOf, isBusy, onAct }: PeopleSearchProps): 
         {search.isError && <span className="text-danger">{peopleErrorText(search.error, t)}</span>}
       </p>
       {search.isSuccess && search.data.length > 0 && (
-        <ul className="divide-y divide-border">
+        <ul className="@container divide-y divide-border">
           {search.data.map(person => {
             const relation = relationOf(person.id);
             return (
               <PersonRow
                 key={person.id}
                 person={person}
-                actions={
-                  relation === 'request_received'
-                    ? ['accept', 'report']
-                    : relation
-                      ? ['report']
-                      : ['ask', 'block', 'report']
-                }
+                actions={relation === 'request_received' ? ['accept'] : relation ? [] : ['ask']}
+                menu={relation ? ['report'] : ['block', 'report']}
                 note={
                   relation === 'friend' || relation === 'request_sent'
                     ? text.notes[relation]

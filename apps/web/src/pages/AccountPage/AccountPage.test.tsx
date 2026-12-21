@@ -1,7 +1,9 @@
 import axe from 'axe-core';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
+import * as peopleApi from '../../api/people';
+import type { Connection } from '../../lib/peopleSchema';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import { useLanguageStore } from '../../store/languageStore';
@@ -18,6 +20,27 @@ vi.mock('../../api/account', async importOriginal => ({
   onSignedOut: vi.fn(() => () => {})
 }));
 
+vi.mock('../../api/people', async importOriginal => ({
+  ...(await importOriginal<typeof peopleApi>()),
+  loadConnections: vi.fn()
+}));
+
+const CONNECTIONS: Connection[] = [
+  { id: 'bob', username: 'bob', display_name: 'Bob', relation: 'request_received' },
+  { id: 'cat', username: 'cat', display_name: 'Cat', relation: 'request_received' },
+  { id: 'dan', username: 'dan', display_name: 'Dan', relation: 'friend' }
+];
+
+/** Wider than Tailwind's `lg`: the sections are in a sidebar. */
+function stubWide() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  }));
+}
+
 const account: api.SignedIn = {
   signedIn: true,
   id: 'user-1',
@@ -28,6 +51,7 @@ const account: api.SignedIn = {
 
 function open(data: api.Account = account) {
   vi.mocked(api.loadAccount).mockResolvedValue(data);
+  vi.mocked(peopleApi.loadConnections).mockResolvedValue(CONNECTIONS);
   return renderWithProviders(<AppRoutes />, { route: '/account' });
 }
 
@@ -36,7 +60,10 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe('account page', () => {
   it.each(LANGUAGES)('has no accessibility violations (%s)', async language => {
@@ -218,5 +245,26 @@ describe('builds with and without accounts', () => {
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('radio', { name: 'Sleepy' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Green' })).toBeChecked();
+  });
+
+  it('shows the sections as tabs on phones, with the number of friend requests', async () => {
+    open();
+    const tabs = within(await screen.findByRole('navigation', { name: 'Account sections' }));
+    expect(tabs.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+    expect(await tabs.findByRole('link', { name: 'Friends, 2 friend requests' })).toHaveAttribute(
+      'href',
+      '/account/friends'
+    );
+  });
+
+  it('has a sidebar with the person and "Sign out" on wide screens', async () => {
+    stubWide();
+    vi.mocked(api.signOut).mockResolvedValue();
+    open({ ...account, profile: { ...account.profile, username: 'ann', avatar: 'cool-navy' } });
+    await screen.findByRole('navigation', { name: 'Account sections' });
+    expect(screen.getByText('@ann', { selector: 'nav + div *' })).toBeVisible();
+    // Only one "Sign out": the account card leaves it to the sidebar.
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
 });

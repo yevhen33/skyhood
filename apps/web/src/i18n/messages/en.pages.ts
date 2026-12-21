@@ -219,6 +219,7 @@ export const enPages = {
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
+    sections: 'Account sections',
     avatarTitle: 'Avatar',
     avatarPreview: 'Preview',
     avatarCharacter: 'Character',
@@ -277,6 +278,9 @@ export const enPages = {
   },
 
   friends: {
+    requestsCount: (count: number) =>
+      count === 1 ? '1 friend request' : `${count} friend requests`,
+    more: (name: string) => `More for ${name}`,
     meta: { title: 'Friends', description: 'Find people on Skyhood and manage your friends.' },
     title: 'Friends',
     lead: 'Find people by their username and choose who sees your profile.',
