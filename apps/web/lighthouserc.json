@@ -6,7 +6,7 @@
       "url": [
         "http://localhost:8008/",
         "http://localhost:8008/search/703448",
-        "http://localhost:8008/contacts"
+        "http://localhost:8008/about"
       ],
       "numberOfRuns": 5
     },
