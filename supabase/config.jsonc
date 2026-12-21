@@ -21,7 +21,7 @@
 
   "auth": {
     "site_url": "http://localhost:8008",
-    "additional_redirect_urls": ["http://localhost:8008/account"],
+    "additional_redirect_urls": ["http://localhost:8008/account/**"],
     "enable_anonymous_sign_ins": false,
     // Google is the only planned way to sign in (#73).
     "email": { "enabled": false },

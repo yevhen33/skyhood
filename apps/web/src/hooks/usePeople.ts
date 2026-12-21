@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { changeConnection, loadConnections, searchPeople, type PeopleAction } from '../api/people';
+import {
+  changeConnection,
+  loadConnections,
+  reportPerson,
+  searchPeople,
+  type PeopleAction,
+  type ReportReason
+} from '../api/people';
 import { reportError } from '../lib/monitoring';
 import { isUnexpectedQueryError } from '../app/queryClient';
 
@@ -33,6 +40,27 @@ export function useChangeConnection(me: string) {
       if (isUnexpectedQueryError(error)) reportError('Failed to change a connection', error);
     },
     // After an error too: it often means that the other person was faster.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY })
+  });
+}
+
+export interface Report {
+  person: string;
+  reason: ReportReason;
+  details: string;
+  block: boolean;
+}
+
+export function useReportPerson(me: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ person, reason, details, block }: Report) => {
+      await reportPerson(person, reason, details);
+      if (block) await changeConnection('block', me, person);
+    },
+    onError: error => {
+      if (isUnexpectedQueryError(error)) reportError('Failed to send a report', error);
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY })
   });
 }

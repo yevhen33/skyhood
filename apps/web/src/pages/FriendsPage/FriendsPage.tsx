@@ -9,7 +9,9 @@ import { usePageT } from '../../i18n/pages';
 import { personName, type Connection, type Person, type Relation } from '../../lib/peopleSchema';
 import { peopleErrorText } from './peopleErrorText';
 import { PeopleList, type ActOn } from './PeopleList';
+import { InviteLink } from './InviteLink';
 import { PeopleSearch } from './PeopleSearch';
+import { ReportDialog } from './ReportDialog';
 
 /** They end something that only the other person could bring back. */
 type ConfirmedAction = Extract<PeopleAction, 'unfriend' | 'block'>;
@@ -25,6 +27,7 @@ function Friends({ me }: { me: string }): ReactElement {
   const connections = useConnections(me);
   const change = useChangeConnection(me);
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
+  const [reported, setReported] = useState<Person>();
 
   const people = connections.data ?? NO_CONNECTIONS;
   const withRelation = (relation: Relation) => people.filter(p => p.relation === relation);
@@ -33,7 +36,8 @@ function Friends({ me }: { me: string }): ReactElement {
   const friendIds = new Set(friends.map(person => person.id));
 
   const act: ActOn = (action, person) => {
-    if (isConfirmed(action)) setQuestion({ action, person });
+    if (action === 'report') setReported(person);
+    else if (isConfirmed(action)) setQuestion({ action, person });
     else change.mutate({ action, person: person.id });
   };
   const list = { isBusy: change.isPending, onAct: act };
@@ -42,6 +46,7 @@ function Friends({ me }: { me: string }): ReactElement {
     <>
       {/* Always mounted, so that the change is announced. */}
       <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
+      <InviteLink />
       <PeopleSearch
         relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
         {...list}
@@ -59,7 +64,7 @@ function Friends({ me }: { me: string }): ReactElement {
           <PeopleList
             title={text.lists.request_received}
             people={withRelation('request_received')}
-            actionsFor={() => ['accept', 'decline', 'block']}
+            actionsFor={() => ['accept', 'decline', 'block', 'report']}
             {...list}
           />
           <PeopleList
@@ -69,7 +74,8 @@ function Friends({ me }: { me: string }): ReactElement {
             actionsFor={person => [
               hiddenFrom.has(person.id) ? 'unhide' : 'hide',
               'unfriend',
-              'block'
+              'block',
+              'report'
             ]}
             {...list}
           />
@@ -103,6 +109,8 @@ function Friends({ me }: { me: string }): ReactElement {
           </p>
         )}
       </div>
+
+      <ReportDialog me={me} person={reported} onClose={() => setReported(undefined)} />
 
       <Dialog
         open={question !== undefined}

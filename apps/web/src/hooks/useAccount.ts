@@ -30,7 +30,7 @@ export function useAccount() {
 }
 
 export function useSignIn() {
-  return useMutation({ mutationFn: signInWithGoogle });
+  return useMutation({ mutationFn: (path: string) => signInWithGoogle(path) });
 }
 
 export function useSignOut() {

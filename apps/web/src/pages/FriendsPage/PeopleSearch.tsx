@@ -1,4 +1,5 @@
-import { useState, type ReactElement, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type SubmitEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { Button, CARD, classNames, TextField } from '@skyhood/ui';
 import { useSearchPeople } from '../../hooks/usePeople';
 import { usePageT } from '../../i18n/pages';
@@ -18,15 +19,27 @@ export function PeopleSearch({ relationOf, isBusy, onAct }: PeopleSearchProps): 
   const t = usePageT();
   const text = t.friends;
   const search = useSearchPeople();
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const invited = searchParams.get('add') ?? '';
+  const [query, setQuery] = useState(invited);
   const [isTooShort, setIsTooShort] = useState(false);
 
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const username = query.trim().replace(/^@/, '');
+  const run = (text: string) => {
+    const username = text.trim().replace(/^@/, '');
     setIsTooShort(username.length < MIN_QUERY_LENGTH);
     if (username.length >= MIN_QUERY_LENGTH) search.mutate(username);
   };
+
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    run(query);
+  };
+
+  // An invite link: show the person at once, once per visit.
+  const runInvite = useRef(() => run(invited));
+  useEffect(() => {
+    if (invited) runInvite.current();
+  }, [invited]);
 
   return (
     <section
@@ -65,7 +78,11 @@ export function PeopleSearch({ relationOf, isBusy, onAct }: PeopleSearchProps): 
                 key={person.id}
                 person={person}
                 actions={
-                  relation === 'request_received' ? ['accept'] : relation ? [] : ['ask', 'block']
+                  relation === 'request_received'
+                    ? ['accept', 'report']
+                    : relation
+                      ? ['report']
+                      : ['ask', 'block', 'report']
                 }
                 note={
                   relation === 'friend' || relation === 'request_sent'

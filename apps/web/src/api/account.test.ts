@@ -131,6 +131,17 @@ describe('changing the account', () => {
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/account` }
     });
+    await signInWithGoogle('/account/friends?add=ann');
+    expect(auth.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/account/friends?add=ann` }
+    });
+    // Supabase would refuse other addresses anyway.
+    await signInWithGoogle('/news');
+    expect(auth.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/account` }
+    });
     await signOut();
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
 
