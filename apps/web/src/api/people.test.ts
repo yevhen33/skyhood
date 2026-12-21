@@ -40,8 +40,8 @@ function mockClient(answer: unknown = { data: null, error: null, status: 200 }) 
 
 describe('people', () => {
   it('searches and loads connections', async () => {
-    const person = { id: ANN, username: 'ann', display_name: null };
-    const calls = mockClient({ data: [{ ...person, avatar: null }], error: null, status: 200 });
+    const person = { id: ANN, username: 'ann', display_name: null, avatar: 'shy-sky' };
+    const calls = mockClient({ data: [person], error: null, status: 200 });
     expect(await searchPeople('ann')).toEqual([person]);
     mockClient({ data: [{ ...person, relation: 'friend' }], error: null, status: 200 });
     expect(await loadConnections()).toEqual([{ ...person, relation: 'friend' }]);

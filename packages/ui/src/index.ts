@@ -1,3 +1,15 @@
+export {
+  AVATAR_CHARACTERS,
+  AVATAR_COLORS,
+  DEFAULT_AVATAR_COLOR,
+  formatAvatar,
+  initials,
+  parseAvatar,
+  type AvatarCharacter,
+  type AvatarChoice,
+  type AvatarColor
+} from './avatar.ts';
+export { Avatar, AvatarSwatch, CloudAvatar } from './components/Avatar.tsx';
 export { Button } from './components/Button.tsx';
 export {
   buttonClassName,

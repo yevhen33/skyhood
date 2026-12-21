@@ -32,6 +32,22 @@
   /* Tints pictures of the sky, so white text on them stays readable. */
   --sky-navy: #0e1a42;
 
+  /*
+   * Avatar backgrounds, the same in both themes. The white cloud on each has a contrast of at least
+   * 3:1; the warm ones are deeper than the sun and accent colors for that reason.
+   */
+  --sky-avatar-blue: #1f5bff;
+  --sky-avatar-amber: #b97a00;
+  --sky-avatar-green: #1b7a4b;
+  --sky-avatar-navy: #0b1b4d;
+  --sky-avatar-red: #e5484d;
+  --sky-avatar-violet: #7c5cff;
+  --sky-avatar-sky: #1d7fb8;
+  --sky-avatar-orange: #d2601c;
+  --sky-avatar-cloud: #ffffff;
+  --sky-avatar-face: #0b1b4d;
+  --sky-avatar-cheek: rgb(255 154 162 / 80%);
+
   --sky-shadow-popover: 0 16px 40px rgb(10 26 77 / 16%);
 }
 

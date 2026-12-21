@@ -26,13 +26,25 @@ select set_config(
 set local role authenticated;
 
 select results_eq(
-  $$ update public.profiles set avatar = 'sun', visibility = 'friends' returning id, avatar, visibility $$,
-  $$ values ('00000000-0000-0000-0000-00000000000a'::uuid, 'sun', 'friends') $$,
+  $$ update public.profiles set avatar = 'wink-amber', visibility = 'friends' returning id, avatar, visibility $$,
+  $$ values ('00000000-0000-0000-0000-00000000000a'::uuid, 'wink-amber', 'friends') $$,
   'a user changes the avatar and visibility of their own profile only'
 );
 select lives_ok($$ update public.profiles set avatar = null $$, 'a user goes back to initials');
 select throws_ok(
   $$ update public.profiles set avatar = 'https://example.com/a.png' $$, '23514', null, 'an avatar is never a link');
+select throws_ok(
+  $$ update public.profiles set avatar = 'sun' $$, '23514', null, 'only known avatars are saved');
+select throws_ok(
+  $$ update public.profiles set avatar = 'smile-pink' $$, '23514', null, 'a known character needs a known colour');
+select throws_ok(
+  $$ update public.profiles set avatar = 'grin-blue' $$, '23514', null, 'a known colour needs a known character');
+select throws_ok(
+  $$ update public.profiles set avatar = 'sun' $$, '23514', null, 'only known avatars are saved');
+select throws_ok(
+  $$ update public.profiles set avatar = 'smile-pink' $$, '23514', null, 'a known character needs a known colour');
+select throws_ok(
+  $$ update public.profiles set avatar = 'grin-blue' $$, '23514', null, 'a known colour needs a known character');
 select throws_ok(
   $$ update public.profiles set visibility = 'hidden' $$, '23514', null, 'unknown visibility');
 select throws_ok(

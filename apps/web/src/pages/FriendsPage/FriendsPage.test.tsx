@@ -61,7 +61,7 @@ beforeEach(() => {
     signedIn: true,
     id: 'me',
     email: 'me@example.com',
-    profile: { username: 'me', display_name: 'Me', visibility: 'everyone' },
+    profile: { username: 'me', display_name: 'Me', avatar: null, visibility: 'everyone' },
     access: { status: 'active', suspended_until: null }
   });
 });
@@ -206,7 +206,7 @@ describe('friends page', () => {
       signedIn: true,
       id: 'me',
       email: 'me@example.com',
-      profile: { username: null, display_name: 'Me', visibility: 'everyone' },
+      profile: { username: null, display_name: 'Me', avatar: null, visibility: 'everyone' },
       access: { status: 'active', suspended_until: null }
     });
     await open();

@@ -13,7 +13,7 @@ export const ACCOUNT_API_URL = '/api/account';
 const DELETE_TIMEOUT_MS = 15_000;
 
 const UNIQUE_VIOLATION = '23505';
-const PROFILE_COLUMNS = 'username, display_name, visibility';
+const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
 export type AccountErrorCode = 'usernameTaken' | 'notActive' | 'failed';
 
@@ -126,6 +126,20 @@ export async function updateProfile(id: string, values: ProfileFormValues): Prom
     throw new AccountError(status, code, 'The profile was not saved');
   }
   // RLS answers a suspended or banned user with "no such row" instead of an error.
+  if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
+  return profileRowSchema.parse(data);
+}
+
+/** `avatar` comes from formatAvatar(); null goes back to initials. The database checks the value. */
+export async function updateAvatar(id: string, avatar: string | null): Promise<ProfileRow> {
+  const supabase = await getSupabase();
+  const { data, error, status } = await supabase
+    .from('profiles')
+    .update({ avatar })
+    .eq('id', id)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+  if (error) throw new AccountError(status, 'failed', 'The avatar was not saved');
   if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
   return profileRowSchema.parse(data);
 }

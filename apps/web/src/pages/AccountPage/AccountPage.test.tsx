@@ -13,6 +13,7 @@ vi.mock('../../api/account', async importOriginal => ({
   signInWithGoogle: vi.fn(),
   signOut: vi.fn(),
   updateProfile: vi.fn(),
+  updateAvatar: vi.fn(),
   deleteAccount: vi.fn(),
   onSignedOut: vi.fn(() => () => {})
 }));
@@ -21,7 +22,7 @@ const account: api.SignedIn = {
   signedIn: true,
   id: 'user-1',
   email: 'ann@example.com',
-  profile: { username: null, display_name: 'Ann', visibility: 'everyone' },
+  profile: { username: null, display_name: 'Ann', avatar: null, visibility: 'everyone' },
   access: { status: 'active', suspended_until: null }
 };
 
@@ -64,6 +65,7 @@ describe('account page', () => {
     vi.mocked(api.updateProfile).mockResolvedValue({
       username: 'sky_fan',
       display_name: 'Ann',
+      avatar: null,
       visibility: 'friends'
     });
     open();
@@ -177,5 +179,44 @@ describe('builds with and without accounts', () => {
     renderWithProviders(<AppRoutes />, { route: '/privacy' });
     expect(await screen.findByText(/has no accounts/i)).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Your account' })).not.toBeInTheDocument();
+  });
+
+  it('picks a character and a background, saves them, and goes back to initials', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateAvatar).mockImplementation(async (_id, avatar) => ({
+      ...account.profile,
+      avatar
+    }));
+    open();
+    const save = () => screen.getByRole('button', { name: 'Save avatar' });
+    expect(await screen.findByRole('radiogroup', { name: 'Character' })).toBeVisible();
+    // Initials until a character is picked, and nothing to save.
+    expect(screen.queryByRole('radio', { checked: true, name: 'Winking' })).toBeNull();
+    expect(save()).toBeDisabled();
+
+    await user.click(screen.getByRole('radio', { name: 'Winking' }));
+    // The first character gets the blue background.
+    expect(screen.getByRole('radio', { name: 'Blue' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Amber' }));
+    await user.click(save());
+    expect(api.updateAvatar).toHaveBeenLastCalledWith('user-1', 'wink-amber');
+    expect(await screen.findByText('Saved')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Back to initials' }));
+    expect(screen.getByRole('radio', { name: 'Winking' })).not.toBeChecked();
+    await user.click(save());
+    expect(api.updateAvatar).toHaveBeenLastCalledWith('user-1', null);
+  });
+
+  it('moves between characters with arrow keys', async () => {
+    const user = userEvent.setup();
+    open({ ...account, profile: { ...account.profile, avatar: 'calm-green' } });
+    const calm = await screen.findByRole('radio', { name: 'Calm' });
+    expect(calm).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Green' })).toBeChecked();
+    calm.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Sleepy' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Green' })).toBeChecked();
   });
 });
