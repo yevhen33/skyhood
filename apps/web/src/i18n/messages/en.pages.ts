@@ -219,6 +219,32 @@ export const enPages = {
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
+    avatarTitle: 'Avatar',
+    avatarPreview: 'Preview',
+    avatarCharacter: 'Character',
+    avatarBackground: 'Background',
+    avatarInitials: 'Back to initials',
+    avatarSave: 'Save avatar',
+    avatarCharacters: {
+      smile: 'Smiling',
+      wink: 'Winking',
+      calm: 'Calm',
+      sleep: 'Sleepy',
+      surprise: 'Surprised',
+      cool: 'Cool',
+      happy: 'Happy',
+      shy: 'Shy'
+    },
+    avatarColors: {
+      blue: 'Blue',
+      amber: 'Amber',
+      green: 'Green',
+      navy: 'Navy',
+      red: 'Red',
+      violet: 'Violet',
+      sky: 'Sky blue',
+      orange: 'Orange'
+    },
     friendsTitle: 'Friends',
     displayName: 'Name',
     username: 'Username',
@@ -404,7 +430,7 @@ export const enPages = {
     accounts: {
       lead: 'Weather and news work without an account. Skyhood has no cookies and no analytics. Here is exactly what leaves your browser and what stays in it.',
       title: 'Your account',
-      data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username and who may see your profile. Other people never see your email, and we do not show the Google picture.',
+      data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       reports:

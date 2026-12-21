@@ -4,13 +4,19 @@ import {
   onSignedOut,
   signInWithGoogle,
   signOut,
+  updateAvatar,
   updateProfile
 } from './account';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
 
-const PROFILE = { username: 'sky_fan', display_name: 'Ann', visibility: 'friends' };
+const PROFILE = {
+  username: 'sky_fan',
+  display_name: 'Ann',
+  avatar: 'wink-amber',
+  visibility: 'friends'
+};
 const ACCESS = { status: 'active', suspended_until: null };
 const SESSION = { access_token: 'token', user: { id: 'user-1', email: 'ann@example.com' } };
 
@@ -112,7 +118,20 @@ describe('changing the account', () => {
   it('saves the profile', async () => {
     const { update } = mockClient();
     expect(await updateProfile('user-1', values)).toEqual(PROFILE);
-    expect(update).toHaveBeenCalledWith(PROFILE);
+    // The avatar has its own save, so the form never overwrites it.
+    expect(update).toHaveBeenCalledWith({
+      username: PROFILE.username,
+      display_name: PROFILE.display_name,
+      visibility: PROFILE.visibility
+    });
+  });
+
+  it('saves the avatar, and null for initials', async () => {
+    const { update } = mockClient();
+    expect(await updateAvatar('user-1', 'wink-amber')).toEqual(PROFILE);
+    expect(update).toHaveBeenCalledWith({ avatar: 'wink-amber' });
+    await updateAvatar('user-1', null);
+    expect(update).toHaveBeenLastCalledWith({ avatar: null });
   });
 
   it.each([

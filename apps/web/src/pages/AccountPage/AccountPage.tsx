@@ -3,6 +3,7 @@ import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
 import { AccountActions } from './AccountActions';
+import { AvatarPicker } from './AvatarPicker';
 import { ProfileForm } from './ProfileForm';
 
 export default function AccountPage(): ReactElement {
@@ -14,6 +15,7 @@ export default function AccountPage(): ReactElement {
       {account => (
         <>
           <ProfileForm key={account.id} account={account} />
+          <AvatarPicker key={`${account.id}-avatar`} account={account} />
           <AccountActions email={account.email} />
         </>
       )}

@@ -6,6 +6,7 @@ import {
   onSignedOut,
   signInWithGoogle,
   signOut,
+  updateAvatar,
   updateProfile,
   type Account
 } from '../api/account';
@@ -53,6 +54,17 @@ export function useUpdateProfile(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (values: ProfileFormValues) => updateProfile(id, values),
+    onSuccess: profile =>
+      queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, account =>
+        account?.signedIn && account.id === id ? { ...account, profile } : account
+      )
+  });
+}
+
+export function useUpdateAvatar(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (avatar: string | null) => updateAvatar(id, avatar),
     onSuccess: profile =>
       queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, account =>
         account?.signedIn && account.id === id ? { ...account, profile } : account

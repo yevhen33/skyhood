@@ -26,6 +26,8 @@ export const profileFormSchema = z.object({
 export const profileRowSchema = z.object({
   username: z.nullable(z.string()),
   display_name: z.nullable(z.string()),
+  /** "<character>-<colour>"; null shows initials. */
+  avatar: z.nullable(z.string()),
   visibility: z.enum(VISIBILITIES)
 });
 

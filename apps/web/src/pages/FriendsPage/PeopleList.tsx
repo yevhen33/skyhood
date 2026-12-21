@@ -1,5 +1,5 @@
 import { useId, type ReactElement } from 'react';
-import { Button, CARD, classNames } from '@skyhood/ui';
+import { Avatar, Button, CARD, classNames } from '@skyhood/ui';
 import type { PeopleAction } from '../../api/people';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
@@ -24,10 +24,15 @@ export function PersonRow({ person, actions, note, isBusy, onAct }: PersonRowPro
   const buttonId = useId();
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
-      <p id={nameId} className="grid min-w-0 flex-[1_1_10rem] wrap-anywhere">
-        <span className="font-medium">{personName(person)}</span>
-        {person.username && <span className="text-sm text-text-secondary">@{person.username}</span>}
-      </p>
+      <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-3">
+        <Avatar value={person.avatar} name={personName(person)} />
+        <p id={nameId} className="grid min-w-0 wrap-anywhere">
+          <span className="font-medium">{personName(person)}</span>
+          {person.username && (
+            <span className="text-sm text-text-secondary">@{person.username}</span>
+          )}
+        </p>
+      </div>
       {note && <p className="text-sm text-text-secondary">{note}</p>}
       {actions.length > 0 && (
         <div className="flex flex-wrap gap-2">

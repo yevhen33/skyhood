@@ -33,6 +33,17 @@
   --color-track: var(--sky-track);
   --color-scrim: var(--sky-scrim);
   --color-navy: var(--sky-navy);
+  --color-avatar-blue: var(--sky-avatar-blue);
+  --color-avatar-amber: var(--sky-avatar-amber);
+  --color-avatar-green: var(--sky-avatar-green);
+  --color-avatar-navy: var(--sky-avatar-navy);
+  --color-avatar-red: var(--sky-avatar-red);
+  --color-avatar-violet: var(--sky-avatar-violet);
+  --color-avatar-sky: var(--sky-avatar-sky);
+  --color-avatar-orange: var(--sky-avatar-orange);
+  --color-avatar-cloud: var(--sky-avatar-cloud);
+  --color-avatar-face: var(--sky-avatar-face);
+  --color-avatar-cheek: var(--sky-avatar-cheek);
 
   --shadow-popover: var(--sky-shadow-popover);
 

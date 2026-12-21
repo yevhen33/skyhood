@@ -3,7 +3,8 @@ import * as z from 'zod/mini';
 const personShape = {
   id: z.string(),
   username: z.nullable(z.string()),
-  display_name: z.nullable(z.string())
+  display_name: z.nullable(z.string()),
+  avatar: z.optional(z.nullable(z.string()))
 };
 
 export const foundPeopleSchema = z.array(z.object(personShape));
