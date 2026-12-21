@@ -3,6 +3,8 @@
 Current weather and a 14-day forecast for your location or any city in the world, with advice on what
 to wear. No API key needed.
 
+**Live:** https://skyhood-app.vercel.app
+
 ## Quick start
 
 Requires Node.js ≥ 22.22.
@@ -90,10 +92,10 @@ To stay within the budget, new pages and large features are lazy routes and brin
 
 Two branches deploy:
 
-| Branch              | Where                                                        | What gets there                                     |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
-| `develop` (default) | a free `*.vercel.app` address, e.g. `skyhood-dev.vercel.app` | every merged pull request                           |
-| `main`              | production, on our domain                                    | releases: a pull request from `develop` into `main` |
+| Branch              | Where                                                                   | What gets there                                     |
+| ------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
+| `develop` (default) | test site: https://skyhood-dev.vercel.app, behind Vercel sign-in        | every merged pull request                           |
+| `main`              | production: https://skyhood-app.vercel.app, our own domain later (#135) | releases: a pull request from `develop` into `main` |
 
 Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
