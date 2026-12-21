@@ -128,7 +128,7 @@ export function makeAirQualityResponse(
   };
 }
 
-/** An answer of /api/news with one event of each type, the strongest first. */
+/** An answer of /api/news with one event of each type and a drought, the strongest first. */
 export function makeNewsResponse(overrides: Partial<NewsResponse> = {}): NewsResponse {
   return {
     updatedAt: '2026-12-15T19:00:00.000Z',
@@ -156,6 +156,27 @@ export function makeNewsResponse(overrides: Partial<NewsResponse> = {}): NewsRes
         place: '74 km ENE of Dingxi, China'
       },
       {
+        type: 'flood',
+        id: 'GDACS_FL_1104121',
+        isMajor: false,
+        time: '2026-12-10T01:00:00.000Z',
+        latitude: 11.33,
+        longitude: 78.61,
+        url: 'https://www.gdacs.org/report.aspx?eventid=1104121&episodeid=22&eventtype=FL',
+        countries: ['IN']
+      },
+      {
+        type: 'wildfire',
+        id: 'GDACS_WF_1034469',
+        isMajor: false,
+        time: '2026-12-09T00:00:00.000Z',
+        latitude: 7.35,
+        longitude: 25.95,
+        url: 'https://www.gdacs.org/report.aspx?eventid=1034469&episodeid=17&eventtype=WF',
+        countries: ['SS', 'CF'],
+        area: 119_738
+      },
+      {
         type: 'volcano',
         id: 'EONET_27010',
         isMajor: false,
@@ -173,6 +194,14 @@ export function makeNewsResponse(overrides: Partial<NewsResponse> = {}): NewsRes
       issued: '2026-12-10',
       url: 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml'
     },
+    droughts: [
+      {
+        id: 'GDACS_DR_1018344',
+        countries: ['AO', 'CD', 'CG', 'CM', 'GA', 'GQ'],
+        since: '2025-12-21',
+        url: 'https://www.gdacs.org/report.aspx?eventid=1018344&episodeid=31&eventtype=DR'
+      }
+    ],
     unavailable: [],
     ...overrides
   };

@@ -33,6 +33,11 @@ function reach({ type, isMajor }: NewsEvent): number {
       return isMajor ? 700 : 300;
     case 'storm':
       return isMajor ? 800 : 500;
+    case 'flood':
+      return isMajor ? 500 : 300;
+    case 'wildfire':
+      // Smoke travels far.
+      return isMajor ? 400 : 200;
     case 'volcano':
       return 150;
   }

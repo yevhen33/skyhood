@@ -7,6 +7,7 @@ import { useUnitsStore } from '../../store/unitsStore';
 import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
 import { usePlacesStore } from '../../store/placesStore';
 import { makeNewsResponse } from '../../test/fixtures';
+import type { NewsResponse } from '../../lib/newsSchema';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,6 +39,36 @@ describe('NewsPage', () => {
     const volcano = screen.getByRole('link', { name: /Eruption: Karangtang/ });
     expect(volcano).toHaveTextContent('IndonesiaDecember 8');
     expect(screen.getByText('Updated 10 min ago')).toBeInTheDocument();
+
+    const flood = screen.getByRole('link', { name: /^FloodIndiasince December 10/ });
+    expect(flood).toHaveAttribute('href', expect.stringContaining('gdacs.org'));
+    expect(screen.getByRole('link', { name: /^Wildfire, 120,000\sha/ })).toHaveTextContent(
+      'South Sudan, Central African Republic'
+    );
+  });
+
+  it('lists droughts beside the events and credits GDACS', async () => {
+    renderNews();
+    const drought = await screen.findByRole('link', {
+      name: /^Angola, Congo - Kinshasa, Congo - Brazzaville and 3 more/
+    });
+    expect(drought).toHaveAttribute('href', expect.stringContaining('eventtype=DR'));
+    expect(screen.getByText('since December 21, 2025')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^GDACS/ })).toHaveAttribute(
+      'href',
+      'https://www.gdacs.org/'
+    );
+    expect(screen.getByRole('link', { name: /^CC BY 4.0/ })).toBeVisible();
+    expect(screen.getByText(/translate the country names/)).toBeVisible();
+  });
+
+  it('names countries and areas in the chosen language and units', async () => {
+    useUnitsStore.setState({ windSpeed: 'mph' });
+    act(() => useLanguageStore.getState().setLanguage('uk'));
+    renderNews();
+    const fire = await screen.findByRole('link', { name: /^Лісова пожежа, 300\s000\sакр\./ });
+    expect(fire).toHaveTextContent('Південний Судан');
+    expect(screen.getByText('з 21 грудня 2025 р.')).toBeInTheDocument();
   });
 
   it('uses the chosen units and language', async () => {
@@ -69,6 +100,23 @@ describe('NewsPage', () => {
   it('says when there are no events', async () => {
     renderNews({ events: [] }, '/news?type=storm');
     expect(await screen.findByText('No hurricanes or typhoons right now.')).toBeInTheDocument();
+  });
+
+  it('says when GDACS is missing, without a drought card', async () => {
+    renderNews({ events: [], droughts: [], unavailable: ['gdacs'] }, '/news?type=flood');
+    expect(
+      await screen.findByText('The flood, wildfire and drought service is not answering right now.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Severe drought')).not.toBeInTheDocument();
+  });
+
+  it('reads an answer cached before droughts were added', async () => {
+    const old: Partial<NewsResponse> = makeNewsResponse();
+    delete old.droughts;
+    mockFetch({ '/api/news': () => jsonResponse(old) });
+    renderWithProviders(<NewsPage />, { route: '/news' });
+    expect(await screen.findByText(/Earthquake, magnitude/)).toBeInTheDocument();
+    expect(screen.queryByText('Severe drought')).not.toBeInTheDocument();
   });
 
   it('says which source is missing instead of claiming there were no events', async () => {
