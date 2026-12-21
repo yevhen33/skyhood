@@ -19,7 +19,8 @@ vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof api>()),
   searchPeople: vi.fn(),
   loadConnections: vi.fn(),
-  changeConnection: vi.fn()
+  changeConnection: vi.fn(),
+  reportPerson: vi.fn()
 }));
 
 const person = (id: string) => ({ id, username: id, display_name: id.toUpperCase() });
@@ -37,9 +38,9 @@ const EVERYONE = [
   connection('fay', 'hidden_from')
 ];
 
-async function open(people: Connection[] = EVERYONE) {
+async function open(people: Connection[] = EVERYONE, route = '/account/friends') {
   vi.mocked(api.loadConnections).mockResolvedValue(people);
-  const view = renderWithProviders(<AppRoutes />, { route: '/account/friends' });
+  const view = renderWithProviders(<AppRoutes />, { route });
   await screen.findByRole('region', { name: /your friends|ваші друзі|ваши друзья/i });
   return view;
 }
@@ -55,6 +56,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
   vi.mocked(api.changeConnection).mockResolvedValue();
+  vi.mocked(api.reportPerson).mockResolvedValue();
   vi.mocked(accountApi.loadAccount).mockResolvedValue({
     signedIn: true,
     id: 'me',
@@ -130,6 +132,7 @@ describe('friends page', () => {
     expect(found.getByText('Request sent')).toBeVisible();
     expect(found.getByRole('button', { name: /^Accept BOB/ })).toBeVisible();
     expect(found.getAllByRole('button', { name: /^Add friend/ })).toHaveLength(2);
+    expect(found.getAllByRole('button', { name: /^Report/ })).toHaveLength(5);
     await userEvent.click(found.getByRole('button', { name: /^Add friend NEW/ }));
     expect(api.changeConnection).toHaveBeenCalledWith('ask', 'me', 'new');
   });
@@ -171,5 +174,73 @@ describe('friends page', () => {
     renderWithProviders(<AppRoutes />, { route: '/account/friends' });
     await userEvent.click(await screen.findByRole('button', { name: /try again/i }));
     expect(await screen.findByRole('region', { name: 'Your friends' })).toBeVisible();
+  });
+
+  it('opens an invite link in the search, once', async () => {
+    vi.mocked(api.searchPeople).mockResolvedValue([person('new')]);
+    await open(EVERYONE, '/account/friends?add=new_one');
+    expect(await screen.findByRole('button', { name: /^Add friend NEW/ })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue('new_one');
+    expect(api.searchPeople).toHaveBeenCalledTimes(1);
+    expect(api.searchPeople).toHaveBeenCalledWith('new_one', expect.anything());
+  });
+
+  it('shows the own invite link and copies it', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await open();
+    const link = `${window.location.origin}/account/friends?add=me`;
+    expect(screen.getByRole('textbox', { name: /send it to a friend/i })).toHaveValue(link);
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(link);
+
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText(/select the link/i)).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks for a username before giving a link', async () => {
+    vi.mocked(accountApi.loadAccount).mockResolvedValue({
+      signedIn: true,
+      id: 'me',
+      email: 'me@example.com',
+      profile: { username: null, display_name: 'Me', visibility: 'everyone' },
+      access: { status: 'active', suspended_until: null }
+    });
+    await open();
+    expect(screen.getByText(/choose a username to get a link/i)).toBeVisible();
+  });
+
+  it('reports a person with a reason, and blocks them when asked', async () => {
+    await open();
+    await userEvent.click(list('Friend requests').getByRole('button', { name: /^Report BOB/ }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Report BOB' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
+    expect(dialog.getByRole('radiogroup')).toHaveAccessibleDescription(/choose what happened/i);
+    expect(api.reportPerson).not.toHaveBeenCalled();
+
+    await userEvent.click(dialog.getByRole('radio', { name: 'Spam or ads' }));
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Details' }), '  links ');
+    await userEvent.click(dialog.getByRole('checkbox', { name: /also block/i }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
+    expect(await dialog.findByText(/report has been sent/i)).toBeVisible();
+    expect(api.reportPerson).toHaveBeenCalledWith('bob', 'spam', 'links');
+    expect(api.changeConnection).toHaveBeenCalledWith('block', 'me', 'bob');
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says when a report was not sent, and does not block', async () => {
+    vi.mocked(api.reportPerson).mockRejectedValue(new api.PeopleError(429, 'too_many_requests'));
+    await open();
+    await userEvent.click(list('Your friends').getByRole('button', { name: /^Report ANN/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('radio', { name: 'Something else' }));
+    await userEvent.click(dialog.getByRole('checkbox', { name: /also block/i }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
+    expect(await dialog.findByText(/too many attempts/i)).toBeVisible();
+    expect(api.changeConnection).not.toHaveBeenCalled();
   });
 });

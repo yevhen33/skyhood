@@ -43,6 +43,30 @@ function unwrap({ data, error, status }: Result): unknown {
   return data;
 }
 
+export const REPORT_REASONS = [
+  'spam',
+  'harassment',
+  'impersonation',
+  'inappropriate',
+  'other'
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/** The person isn't told. Repeating a report while the first one is open changes nothing. */
+export async function reportPerson(
+  person: string,
+  reason: ReportReason,
+  details: string
+): Promise<void> {
+  const supabase = await getSupabase();
+  unwrap(await supabase.rpc('report_person', { person, reason, details }));
+}
+
+/** The address that opens the search with `username`, after signing in if needed. */
+export function inviteLink(username: string): string {
+  return `${window.location.origin}${FRIENDS_PATH}?add=${encodeURIComponent(username)}`;
+}
+
 export async function searchPeople(query: string): Promise<Person[]> {
   const supabase = await getSupabase();
   return foundPeopleSchema.parse(unwrap(await supabase.rpc('search_people', { query })));

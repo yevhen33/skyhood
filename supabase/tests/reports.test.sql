@@ -1,0 +1,64 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+insert into auth.users (id, email)
+select ('00000000-0000-0000-0000-00000000000' || letter)::uuid, letter || '@example.com'
+from unnest(array['a', 'b', 'c']) letter;
+update public.user_access set status = 'banned' where user_id = '00000000-0000-0000-0000-00000000000c';
+
+create function pg_temp.id(letter text) returns uuid language sql immutable as
+  $$ select ('00000000-0000-0000-0000-00000000000' || letter)::uuid $$;
+create function pg_temp.sign_in(letter text) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    json_build_object('sub', pg_temp.id(letter), 'role', 'authenticated')::text, true);
+$$;
+grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
+
+set local role authenticated;
+select pg_temp.sign_in('a');
+
+select lives_ok($$ select public.report_person(pg_temp.id('b'), 'spam', '  sends links  ') $$, 'a reports b');
+select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'again, while the first is open');
+select throws_ok('select * from public.reports', '42501', null, 'reports cannot be read');
+select throws_ok(
+  $$ insert into public.reports (reporter_id, reported_id, reason) values (pg_temp.id('a'), pg_temp.id('b'), 'spam') $$,
+  '42501', null, 'reports cannot be written past the function');
+select throws_ok($$ select public.report_person(pg_temp.id('a'), 'spam') $$, 'PT404', 'person_not_found', 'not yourself');
+select throws_ok($$ select public.report_person(gen_random_uuid(), 'spam') $$, 'PT404', 'person_not_found', 'not an unknown person');
+select throws_ok($$ select public.report_person(pg_temp.id('b'), 'boring') $$, '23514', null, 'only known reasons');
+select throws_ok($$ select public.report_person(pg_temp.id('b'), 'other', repeat('x', 501)) $$, '23514', null, 'a short note');
+
+select pg_temp.sign_in('c');
+select lives_ok($$ select public.report_person(pg_temp.id('a'), 'other', '') $$, 'a banned user can still report');
+
+set local role anon;
+select throws_ok($$ select public.report_person(pg_temp.id('a'), 'spam') $$, '42501', null, 'guests cannot report');
+reset role;
+
+select results_eq(
+  'select reporter_id, reported_id, reason, details, status from public.reports order by id',
+  $$ values (pg_temp.id('a'), pg_temp.id('b'), 'spam', 'sends links', 'open'),
+            (pg_temp.id('c'), pg_temp.id('a'), 'other', null, 'open') $$,
+  'one open report per pair, the note trimmed and an empty one left out'
+);
+
+update public.reports set status = 'closed' where reporter_id = pg_temp.id('a');
+set local role authenticated;
+select pg_temp.sign_in('a');
+select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'a new report after the first was closed');
+reset role;
+update private.rate_limits set hits = 10, window_start = now() where user_id = pg_temp.id('a') and action = 'report_day';
+set local role authenticated;
+select throws_ok($$ select public.report_person(pg_temp.id('c'), 'spam') $$, 'PT429', 'too_many_requests', 'reports are limited');
+reset role;
+
+delete from auth.users where id = pg_temp.id('a');
+select results_eq(
+  'select reporter_id, reported_id from public.reports order by id',
+  $$ values (null::uuid, pg_temp.id('b')), (null::uuid, pg_temp.id('b')) $$,
+  'deleting the reporter keeps their reports about others, and removes the ones about them'
+);
+
+select * from finish();
+rollback;

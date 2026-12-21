@@ -1,4 +1,11 @@
-import { changeConnection, loadConnections, searchPeople, type PeopleAction } from './people';
+import {
+  changeConnection,
+  inviteLink,
+  loadConnections,
+  reportPerson,
+  searchPeople,
+  type PeopleAction
+} from './people';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
@@ -66,5 +73,17 @@ describe('people', () => {
   ])('turns %s into a code', async (message, status, code) => {
     mockClient({ data: null, error: { message }, status });
     await expect(changeConnection('ask', ME, ANN)).rejects.toMatchObject({ code, status });
+  });
+});
+
+describe('invites and reports', () => {
+  it('builds the invite link', () => {
+    expect(inviteLink('ann_1')).toBe(`${window.location.origin}/account/friends?add=ann_1`);
+  });
+
+  it('sends a report', async () => {
+    const calls = mockClient();
+    await reportPerson(ANN, 'spam', 'links');
+    expect(calls).toEqual([['report_person', { person: ANN, reason: 'spam', details: 'links' }]]);
   });
 });

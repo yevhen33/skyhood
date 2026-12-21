@@ -53,7 +53,7 @@ describe('account page', () => {
     open({ signedIn: false, signInFailed: true });
     expect(await screen.findByText(/you are not signed in/i)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
-    expect(api.signInWithGoogle).toHaveBeenCalled();
+    expect(api.signInWithGoogle).toHaveBeenCalledWith('/account');
     expect(await screen.findByText(/you are not signed in/i)).toBeVisible();
   });
 

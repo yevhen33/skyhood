@@ -4,11 +4,14 @@ import type { PeopleAction } from '../../api/people';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
 
-export type ActOn = (action: PeopleAction, person: Person) => void;
+/** Everything a row can offer: a change, or a report, which asks for details first. */
+export type RowAction = PeopleAction | 'report';
+
+export type ActOn = (action: RowAction, person: Person) => void;
 
 interface PersonRowProps {
   person: Person;
-  actions: readonly PeopleAction[];
+  actions: readonly RowAction[];
   /** Said instead of buttons. */
   note?: string;
   isBusy: boolean;
@@ -49,7 +52,7 @@ export function PersonRow({ person, actions, note, isBusy, onAct }: PersonRowPro
 interface PeopleListProps {
   title: string;
   people: readonly Person[];
-  actionsFor: (person: Person) => readonly PeopleAction[];
+  actionsFor: (person: Person) => readonly RowAction[];
   /** Without it an empty list isn't shown at all. */
   emptyText?: string;
   isBusy: boolean;

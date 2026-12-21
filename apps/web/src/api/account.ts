@@ -90,12 +90,14 @@ export async function loadAccount(): Promise<Account> {
   };
 }
 
-/** Leaves the app for Google, which returns to the account page. */
-export async function signInWithGoogle(): Promise<void> {
+/** Leaves the app for Google, which returns to `path`: an account page, with its query. */
+export async function signInWithGoogle(path = ACCOUNT_PATH): Promise<void> {
+  // Supabase only returns to addresses it allows, and these are the account pages.
+  const returnPath = path.startsWith(`${ACCOUNT_PATH}/`) ? path : ACCOUNT_PATH;
   const supabase = await getSupabase();
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: `${window.location.origin}${ACCOUNT_PATH}` }
+    options: { redirectTo: `${window.location.origin}${returnPath}` }
   });
   if (error) throw new AccountError(error.status ?? 0, 'failed', error.message);
 }

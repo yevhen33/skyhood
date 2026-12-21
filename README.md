@@ -48,9 +48,10 @@ Accounts (#73) are in progress: `supabase/` holds the database, and there is no 
 - `user_access`: role (`user`, `moderator`, `admin`) and status (`active`, `suspended` until a date, `banned`). Users can read their own row; nobody can change it through the API
 - `friend_requests`, `friendships`, `blocks`, `profile_hidden_from`: each user sees only their own rows. Deleting a row declines or cancels a request, ends a friendship, unblocks or stops hiding
 - Functions for the app: `search_people` (start of a username, at most 10 results, 30 a minute and 500 a day), `send_friend_request` (30 a day; accepts if the other person asked first), `accept_friend_request`, `block_person` and `my_people` (friends, requests, blocked and hidden-from people with their names). A person who is hidden, blocked, banned or unknown gives the same `person_not_found`
+- `reports`: reasons and notes for moderators (#75). Users send them with `report_person` (10 a day) and can't read them
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
-To try accounts locally, at http://localhost:8008/account and `/account/friends` (nothing links to them yet):
+To try accounts locally, at http://localhost:8008/account and `/account/friends` (nothing links to them yet; an invite link is `/account/friends?add=<username>`):
 
 1. In Google Cloud, create an OAuth client of type _Web application_ with the redirect URI `http://127.0.0.1:55321/auth/v1/callback`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`

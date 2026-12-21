@@ -238,7 +238,34 @@ export const enPages = {
       hide: 'Hide my profile',
       unhide: 'Show my profile',
       block: 'Block',
-      unblock: 'Unblock'
+      unblock: 'Unblock',
+      report: 'Report'
+    },
+    inviteTitle: 'Your invite link',
+    inviteLabel: 'Send it to a friend: it opens your profile in their search',
+    inviteNeedsUsername: 'Choose a username to get a link.',
+    copy: 'Copy link',
+    copied: 'Copied',
+    copyFailed: 'Could not copy. Select the link and copy it yourself.',
+    report: {
+      title: (name: string) => `Report ${name}`,
+      text: 'Our moderators will review it. The person is not told who reported them.',
+      reason: 'What happened?',
+      reasons: {
+        spam: 'Spam or ads',
+        harassment: 'Harassment or threats',
+        impersonation: 'Pretends to be someone else',
+        inappropriate: 'Offensive name',
+        other: 'Something else'
+      },
+      reasonRequired: 'Choose what happened',
+      details: 'Details',
+      detailsHint: 'Optional, up to 500 characters. Do not include personal data.',
+      tooLong: 'Up to 500 characters',
+      block: 'Also block this person',
+      send: 'Send report',
+      sent: 'Thank you. The report has been sent.',
+      close: 'Close'
     },
     done: 'Done',
     questions: {
@@ -285,6 +312,8 @@ export const enPages = {
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
+      reports:
+        'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       storageBefore: 'The data is kept in a database at ',

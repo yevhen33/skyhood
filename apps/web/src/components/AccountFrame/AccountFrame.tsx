@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { Button, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
 import { ACCOUNT_PATH, type SignedIn } from '../../api/account';
 import { FRIENDS_PATH } from '../../api/people';
@@ -13,6 +13,8 @@ import { TextPage } from '../TextPage/TextPage';
 function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
   const text = usePageT().account;
   const signIn = useSignIn();
+  // An invite link has to survive the trip to Google.
+  const { pathname, search } = useLocation();
   // After a success the browser is already on its way to Google.
   const isLeaving = signIn.isPending || signIn.isSuccess;
   return (
@@ -23,7 +25,7 @@ function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
           {text.privacyLink}
         </Link>
       </p>
-      <Button disabled={isLeaving} onClick={() => signIn.mutate()}>
+      <Button disabled={isLeaving} onClick={() => signIn.mutate(pathname + search)}>
         {text.signIn}
       </Button>
       <p role="status" className="text-sm text-danger empty:hidden">
