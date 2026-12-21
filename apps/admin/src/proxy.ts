@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy, createNonce } from './lib/csp';
 import { readSupabaseEnv } from './lib/env';
+import { isActiveStaff } from './lib/access';
 import { gate, toAal, type Visitor } from './lib/gate';
 
 interface PendingCookie {
@@ -41,13 +42,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (claims) {
       const { data: access } = await supabase
         .from('user_access')
-        .select('role, status')
+        .select('role, status, suspended_until')
         .eq('user_id', claims.sub)
         .maybeSingle();
       visitor = {
         signedIn: true,
-        isStaff:
-          access?.status === 'active' && (access.role === 'moderator' || access.role === 'admin'),
+        isStaff: access ? isActiveStaff(access) : false,
         aal: toAal(claims.aal)
       };
     }
