@@ -26,6 +26,11 @@ async function openDialog() {
 }
 
 describe('Dialog', () => {
+  it('moves focus to the title, so a tap shows no focus outline on the close button', async () => {
+    await openDialog();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus();
+  });
+
   it('closes with its button', async () => {
     const { user } = await openDialog();
     await user.click(screen.getByRole('button', { name: 'Done' }));

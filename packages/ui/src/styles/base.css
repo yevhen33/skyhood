@@ -22,3 +22,10 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* The page behind a modal dialog stays still: iOS would scroll it otherwise. The gutter keeps the
+   layout from shifting where a scrollbar disappears. */
+:root:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
