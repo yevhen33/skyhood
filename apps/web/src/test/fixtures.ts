@@ -1,4 +1,5 @@
 import type { NewsResponse } from '../lib/newsSchema';
+import type { SpaceWeatherResponse } from '../lib/spaceWeatherSchema';
 import type { AirQualityResponse, ForecastResponse, GeocodingResult, Place } from '../api/types';
 
 /** The fixtures' "now": 2026-12-15 21:10 in Kyiv, just after `current.time`. */
@@ -204,5 +205,19 @@ export function makeNewsResponse(overrides: Partial<NewsResponse> = {}): NewsRes
     ],
     unavailable: [],
     ...overrides
+  };
+}
+
+/** An answer of /api/space-weather: calm now, a minor storm expected tomorrow (Kyiv time). */
+export function makeSpaceWeatherResponse(): SpaceWeatherResponse {
+  const kp = [2, 2.33, 3, 2.67, 3.33, 3, 2.67, 3, 3.67, 4.67, 5.33, 4, 3, 2.67, 2.33, 2];
+  const start = Date.parse('2026-12-15T00:00:00Z');
+  return {
+    updatedAt: '2026-12-15T19:00:00.000Z',
+    kp: kp.map((value, index) => ({
+      time: new Date(start + index * 3 * 60 * 60 * 1000).toISOString().replace('.000', ''),
+      kp: value,
+      kind: index <= 6 ? 'observed' : 'predicted'
+    }))
   };
 }
