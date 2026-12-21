@@ -30,7 +30,7 @@ export const enPages = {
   news: {
     meta: page(STATIC_PAGES['/news']),
     title: 'World news',
-    lead: 'Strong earthquakes, hurricanes and volcanic eruptions around the world, and the state of El Niño.',
+    lead: 'Strong earthquakes, hurricanes, floods, wildfires and volcanic eruptions around the world, droughts and the state of El Niño.',
     eventsLabel: 'Events',
     where: 'Where',
     worldwide: 'Worldwide',
@@ -49,13 +49,21 @@ export const enPages = {
       all: 'All',
       earthquake: 'Earthquakes',
       storm: 'Storms',
+      flood: 'Floods',
+      wildfire: 'Wildfires',
       volcano: 'Volcanoes'
     },
     titles: {
       earthquake: (magnitude: string) => `Earthquake, magnitude ${magnitude}`,
       storm: (name: string) => `Tropical cyclone ${name}`,
+      flood: 'Flood',
+      wildfire: (area: string) => `Wildfire, ${area}`,
       volcano: (name: string) => `Eruption: ${name}`
     },
+    since: (date: string) => `since ${date}`,
+    andMore: (list: string, count: number) => `${list} and ${count} more`,
+    hectares: 'ha',
+    acres: 'ac',
     major: 'Major',
     maxWind: (speed: string) => `wind up to ${speed}`,
     oceans: {
@@ -71,6 +79,8 @@ export const enPages = {
       all: 'No major events right now.',
       earthquake: 'No strong earthquakes in the last week.',
       storm: 'No hurricanes or typhoons right now.',
+      flood: 'No major floods right now.',
+      wildfire: 'No large wildfires right now.',
       volcano: 'No new eruptions in the last two weeks.'
     },
     updated: (ago: string) => `Updated ${ago}`,
@@ -82,7 +92,12 @@ export const enPages = {
     missing: {
       earthquakes: 'The earthquake service is not answering right now.',
       stormsAndVolcanoes: 'The storm and volcano service is not answering right now.',
-      enso: 'The El Niño service is not answering right now.'
+      enso: 'The El Niño service is not answering right now.',
+      gdacs: 'The flood, wildfire and drought service is not answering right now.'
+    },
+    drought: {
+      title: 'Severe drought',
+      text: 'A long lack of rain that harms crops. Each one lasts for months.'
     },
     enso: {
       title: 'El Niño and La Niña',
@@ -99,10 +114,15 @@ export const enPages = {
       },
       report: (date: string) => `NOAA report, ${date}`
     },
+    gdacs: {
+      lead: 'Floods, wildfires and droughts:',
+      license: 'license',
+      changes: 'We choose the events, translate the country names and shorten the descriptions.'
+    },
     notWarning:
       'This is not an official warning service. In danger, follow your local authorities.',
     sources:
-      'Earthquakes: U.S. Geological Survey. Storms and volcanoes: NASA EONET. El Niño: NOAA Climate Prediction Center. Place names are in English, as the sources give them.'
+      'Earthquakes: U.S. Geological Survey. Storms and volcanoes: NASA EONET. El Niño: NOAA Climate Prediction Center. Places of earthquakes and volcanoes are in English, as the sources give them.'
   },
 
   contacts: {

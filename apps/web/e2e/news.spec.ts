@@ -14,8 +14,8 @@ test('the news can be filtered, and the filter survives a reload', async ({ page
 
   await page.reload();
   await expect(page.getByText('Tropical cyclone Bertrand')).toBeVisible();
-  // Four filters and one storm.
-  await expect(events).toHaveCount(5);
+  // Six filters and one storm.
+  await expect(events).toHaveCount(7);
 
   await chooseSetting(page, /Settings/, 'Українська');
   await expect(page.getByText('Тропічний циклон Bertrand')).toBeVisible();

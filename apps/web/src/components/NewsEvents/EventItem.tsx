@@ -3,6 +3,7 @@ import { classNames, FOCUS_RING } from '@skyhood/ui';
 import { Icon } from '../../components/Icon/Icon';
 import { useT, type Messages, type PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { formatCountries } from '../../lib/countries';
 import { formatNumber } from '../../lib/format';
 import type { NewsEvent } from '../../lib/newsSchema';
 import { oceanAt } from '../../lib/oceans';
@@ -10,13 +11,33 @@ import { formatDistance, formatWindSpeed, toMetresPerSecond } from '../../lib/un
 import { useUnits, type Units } from '../../store/unitsStore';
 import { EventIcon } from './EventIcon';
 
+const ACRES_PER_HECTARE = 2.471;
+
+/** Hectares, or acres for those who use miles; rounded like a distance. */
+function formatArea(hectares: number, units: Units, t: Messages, text: PageMessages['news']) {
+  const isImperial = units.windSpeed === 'mph';
+  const value = isImperial ? hectares * ACRES_PER_HECTARE : hectares;
+  const rounded = Math.max(1, Number(value.toPrecision(2)));
+  // Grouped, unlike other numbers here: 120 000 reads better than 120000.
+  return `${rounded.toLocaleString(t.locale)}\u00a0${isImperial ? text.acres : text.hectares}`;
+}
+
 /** Texts built from the data, so they are in the user's language; only place names are English. */
-function eventTitle(event: NewsEvent, t: Messages, text: PageMessages['news']): string {
+function eventTitle(
+  event: NewsEvent,
+  units: Units,
+  t: Messages,
+  text: PageMessages['news']
+): string {
   switch (event.type) {
     case 'earthquake':
       return text.titles.earthquake(formatNumber(event.magnitude, 1, t));
     case 'storm':
       return text.titles.storm(event.name);
+    case 'flood':
+      return text.titles.flood;
+    case 'wildfire':
+      return text.titles.wildfire(formatArea(event.area, units, t, text));
     case 'volcano':
       return text.titles.volcano(event.name);
   }
@@ -35,19 +56,29 @@ function EventPlace({ event, units }: { event: NewsEvent; units: Units }): React
       </>
     );
   }
+  if (event.type === 'flood' || event.type === 'wildfire') {
+    return <>{formatCountries(event.countries, t.locale, text.andMore)}</>;
+  }
   return event.place ? <span lang="en">{event.place}</span> : null;
 }
 
 function EventTime({ event }: { event: NewsEvent }): ReactElement {
   const t = useT();
-  // The start of an eruption is known to the day, so a time zone must not move it.
+  const text = usePageT().news;
+  const lasts = event.type === 'flood' || event.type === 'wildfire';
+  // A start is known to the day, so a time zone must not move it.
   const options: Intl.DateTimeFormatOptions =
-    event.type === 'volcano'
+    event.type === 'volcano' || lasts
       ? { timeZone: 'UTC' }
       : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  const date = new Date(event.time).toLocaleString(t.locale, {
+    day: 'numeric',
+    month: 'long',
+    ...options
+  });
   return (
     <time dateTime={event.time} className="whitespace-nowrap">
-      {new Date(event.time).toLocaleString(t.locale, { day: 'numeric', month: 'long', ...options })}
+      {lasts ? text.since(date) : date}
     </time>
   );
 }
@@ -83,7 +114,7 @@ export function EventItem({ event, distance }: EventItemProps): ReactElement {
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 font-medium wrap-break-word">
-              {eventTitle(event, t, text)}
+              {eventTitle(event, units, t, text)}
             </span>
             {event.isMajor && (
               <span className="rounded-full border border-border-strong px-2 text-xs leading-5 font-medium">

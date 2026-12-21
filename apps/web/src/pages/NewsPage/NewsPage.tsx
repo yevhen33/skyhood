@@ -1,6 +1,14 @@
 import type { ReactElement } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, buttonClassName, CARD, classNames, FOCUS_RING, Select } from '@skyhood/ui';
+import {
+  Button,
+  buttonClassName,
+  CARD,
+  classNames,
+  FOCUS_RING,
+  Select,
+  TEXT_LINK
+} from '@skyhood/ui';
 import { EventItem } from '../../components/NewsEvents/EventItem';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { Notice } from '../../components/Notice/Notice';
@@ -16,16 +24,25 @@ import { withDistance } from '../../lib/nearby';
 import { formatDistance } from '../../lib/units';
 import { useUnits } from '../../store/unitsStore';
 import type { NewsEvent, NewsResponse, NewsSource } from '../../lib/newsSchema';
+import { DroughtCard } from './DroughtCard';
 import { EnsoCard } from './EnsoCard';
 import { useNewsPlace, MY_LOCATION } from './useNewsPlace';
 
 type EventType = NewsEvent['type'];
 
-const TYPES = ['earthquake', 'storm', 'volcano'] as const satisfies readonly EventType[];
+const TYPES = [
+  'earthquake',
+  'storm',
+  'flood',
+  'wildfire',
+  'volcano'
+] as const satisfies readonly EventType[];
 
 const SOURCE_OF: Record<EventType, NewsSource> = {
   earthquake: 'earthquakes',
   storm: 'stormsAndVolcanoes',
+  flood: 'gdacs',
+  wildfire: 'gdacs',
   volcano: 'stormsAndVolcanoes'
 };
 
@@ -169,6 +186,24 @@ function Events({ news, type, place, radius }: EventsProps): ReactElement {
   );
 }
 
+/** Their license asks for a link and a note of what we changed. */
+function GdacsCredit(): ReactElement {
+  const t = useT();
+  const text = usePageT().news.gdacs;
+  const link = (href: string, label: string) => (
+    <a href={href} target="_blank" rel="noreferrer" className={TEXT_LINK}>
+      {label}
+      <span className="sr-only">{t.common.opensInNewTab}</span>
+    </a>
+  );
+  return (
+    <p>
+      {text.lead} {link('https://www.gdacs.org/', 'GDACS')}, {text.license}{' '}
+      {link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}. {text.changes}
+    </p>
+  );
+}
+
 export default function NewsPage(): ReactElement {
   const t = useT();
   const text = usePageT().news;
@@ -252,9 +287,11 @@ export default function NewsPage(): ReactElement {
         </section>
         <div className="grid grid-cols-1 gap-6">
           {news?.enso && <EnsoCard enso={news.enso} />}
+          {news?.droughts && news.droughts.length > 0 && <DroughtCard droughts={news.droughts} />}
           <div className="grid gap-2 text-sm text-text-muted">
             <p>{text.notWarning}</p>
             <p>{text.sources}</p>
+            <GdacsCredit />
           </div>
         </div>
       </div>

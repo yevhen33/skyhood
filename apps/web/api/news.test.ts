@@ -1,5 +1,5 @@
 import { newsResponseSchema, type NewsResponse } from '../src/lib/newsSchema';
-import { GET, toEarthquakes, toEnso, toStormsAndVolcanoes } from './news';
+import { GET, toEarthquakes, toEnso, toGdacs, toStormsAndVolcanoes } from './news';
 
 const NOW = Date.parse('2026-12-18T18:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -62,6 +62,47 @@ function volcano(id: number, title: string, daysAgo: number) {
         magnitudeUnit: null
       }
     ]
+  };
+}
+
+interface GdacsOptions {
+  type?: 'FL' | 'WF' | 'DR';
+  id?: number;
+  alert?: string;
+  episodeAlert?: string;
+  /** Since the end; negative while it lasts. */
+  endedDaysAgo?: number;
+  hectares?: number;
+  countries?: string[];
+}
+
+/** GDACS times have no zone. */
+const gdacsTime = (time: number) => new Date(time).toISOString().slice(0, 19);
+
+function gdacs(options: GdacsOptions = {}) {
+  const {
+    type = 'FL',
+    id = 1,
+    alert = 'Orange',
+    episodeAlert = alert,
+    endedDaysAgo = -1,
+    hectares = 0,
+    countries = ['IN']
+  } = options;
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [78.6, 11.3] },
+    properties: {
+      eventtype: type,
+      eventid: id,
+      alertlevel: alert,
+      episodealertlevel: episodeAlert,
+      fromdate: gdacsTime(NOW - 40 * DAY),
+      todate: gdacsTime(NOW - endedDaysAgo * DAY),
+      affectedcountries: countries.map(iso2 => ({ iso2, iso3: 'XXX', countryname: iso2 })),
+      severitydata: { severity: hectares, severitytext: '', severityunit: 'ha' },
+      url: { report: `https://www.gdacs.org/report.aspx?eventid=${id}&eventtype=${type}` }
+    }
   };
 }
 
@@ -179,6 +220,90 @@ describe('toStormsAndVolcanoes', () => {
   });
 });
 
+describe('toGdacs', () => {
+  it('keeps orange and red floods until a week after they end', () => {
+    const { events } = toGdacs(
+      [
+        gdacs({ id: 1 }),
+        gdacs({ id: 2, alert: 'Red', endedDaysAgo: 6 }),
+        gdacs({ id: 3, endedDaysAgo: 8 }),
+        gdacs({ id: 4, alert: 'Green' })
+      ],
+      NOW
+    );
+    expect(events).toEqual([
+      {
+        type: 'flood',
+        id: 'GDACS_FL_1',
+        isMajor: false,
+        time: new Date(NOW - 40 * DAY).toISOString(),
+        latitude: 11.3,
+        longitude: 78.6,
+        url: 'https://www.gdacs.org/report.aspx?eventid=1&eventtype=FL',
+        countries: ['IN']
+      },
+      expect.objectContaining({ id: 'GDACS_FL_2', isMajor: true })
+    ]);
+  });
+
+  it('keeps wildfires with an alert or from 50,000 ha, while they burn', () => {
+    const { events } = toGdacs(
+      [
+        gdacs({ type: 'WF', id: 1, alert: 'Green', hectares: 119_738.4 }),
+        gdacs({ type: 'WF', id: 2, alert: 'Orange', hectares: 900 }),
+        gdacs({ type: 'WF', id: 3, alert: 'Green', hectares: 49_999 }),
+        gdacs({ type: 'WF', id: 4, alert: 'Green', hectares: 80_000, endedDaysAgo: 3 })
+      ],
+      NOW
+    );
+    expect(events.map(event => event.type === 'wildfire' && [event.id, event.area])).toEqual([
+      ['GDACS_WF_1', 119_738],
+      ['GDACS_WF_2', 900]
+    ]);
+  });
+
+  it('lists droughts as they are now, the oldest first', () => {
+    const old = gdacs({ type: 'DR', id: 1, countries: ['BR', 'bo', '', 'BR'] });
+    old.properties.fromdate = gdacsTime(NOW - 400 * DAY);
+    const { events, droughts } = toGdacs(
+      [
+        gdacs({ type: 'DR', id: 2 }),
+        old,
+        // Was orange, is milder now.
+        gdacs({ type: 'DR', id: 3, alert: 'Orange', episodeAlert: 'Green' }),
+        gdacs({ type: 'DR', id: 4, endedDaysAgo: 31 })
+      ],
+      NOW
+    );
+    expect(events).toEqual([]);
+    expect(droughts).toEqual([
+      {
+        id: 'GDACS_DR_1',
+        countries: ['BR', 'BO'],
+        since: '2025-11-13',
+        url: 'https://www.gdacs.org/report.aspx?eventid=1&eventtype=DR'
+      },
+      expect.objectContaining({ id: 'GDACS_DR_2', since: '2026-11-08' })
+    ]);
+  });
+
+  it('keeps the newest episode of an event', () => {
+    const { events } = toGdacs(
+      [gdacs({ id: 1, endedDaysAgo: 20 }), gdacs({ id: 1, endedDaysAgo: 1 })],
+      NOW
+    );
+    expect(events).toHaveLength(1);
+  });
+
+  it('skips a malformed record, but fails when none is readable', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { properties: { eventtype: 'FL' } };
+    expect(toGdacs([broken, gdacs()], NOW).events).toHaveLength(1);
+    expect(console.error).toHaveBeenCalledOnce();
+    expect(() => toGdacs([broken], NOW)).toThrow('Unknown format');
+  });
+});
+
 describe('toEnso', () => {
   it.each([
     ['El Ni&ntilde;o Advisory', 'elNino', 'active'],
@@ -203,15 +328,20 @@ describe('GET /api/news', () => {
     usgs: () => Response.json({ features: [quake('small', { daysAgo: 0.1 })] }),
     eonet: () =>
       Response.json({ events: [storm(1, 'Hurricane A', 20, 100), volcano(2, 'Etna, Italy', 2)] }),
-    noaa: () => new Response(ensoPage('El Ni&ntilde;o Advisory'))
+    noaa: () => new Response(ensoPage('El Ni&ntilde;o Advisory')),
+    gdacs: (url: URL) =>
+      url.searchParams.get('eventlist') === 'WF'
+        ? Response.json({ features: [gdacs({ type: 'WF', hectares: 60_000 })] })
+        : Response.json({ features: [gdacs({ id: 2 }), gdacs({ type: 'DR', id: 3 })] })
   };
 
-  function mockSources(changes: Partial<Record<keyof typeof ok, () => Response>> = {}) {
+  function mockSources(changes: Partial<Record<keyof typeof ok, (url: URL) => Response>> = {}) {
     const sources = { ...ok, ...changes };
-    const fetchMock = vi.fn(async (input: string | URL) => {
-      const { host } = new URL(input);
-      if (host.startsWith('earthquake')) return sources.usgs();
-      return host.startsWith('eonet') ? sources.eonet() : sources.noaa();
+    const fetchMock = vi.fn(async (input: string | URL, _init?: RequestInit) => {
+      const url = new URL(input);
+      if (url.host.startsWith('earthquake')) return sources.usgs(url);
+      if (url.host.startsWith('eonet')) return sources.eonet(url);
+      return url.host.endsWith('gdacs.org') ? sources.gdacs(url) : sources.noaa(url);
     });
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
@@ -233,10 +363,17 @@ describe('GET /api/news', () => {
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=900,');
 
     const body = newsResponseSchema.parse(await response.json());
-    expect(body.events.map(event => event.type)).toEqual(['storm', 'earthquake', 'volcano']);
+    expect(body.events.map(event => event.type)).toEqual([
+      'storm',
+      'earthquake',
+      'volcano',
+      'flood',
+      'wildfire'
+    ]);
     expect(body).toMatchObject({
       updatedAt: '2026-12-18T18:00:00.000Z',
       enso: { phase: 'elNino', stage: 'active' },
+      droughts: [{ id: 'GDACS_DR_3' }],
       unavailable: []
     });
   });
@@ -251,7 +388,8 @@ describe('GET /api/news', () => {
   it.each([
     ['usgs', 'earthquakes'],
     ['eonet', 'stormsAndVolcanoes'],
-    ['noaa', 'enso']
+    ['noaa', 'enso'],
+    ['gdacs', 'gdacs']
   ] as const)('works without %s, says so, and asks again soon', async (source, name) => {
     mockSources({ [source]: down });
     const response = await get();
@@ -269,11 +407,43 @@ describe('GET /api/news', () => {
       eonet: () => {
         throw new TypeError('fetch failed');
       },
-      noaa: down
+      noaa: down,
+      gdacs: down
     });
     const response = await get();
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: 'unavailable' });
+  });
+
+  it('asks GDACS for recent alerts and pages through the fires, naming itself', async () => {
+    const page = (size: number, from: number) =>
+      Array.from({ length: size }, (_, i) =>
+        gdacs({ type: 'WF', id: from + i, alert: 'Green', hectares: 10 })
+      );
+    const fetchMock = mockSources({
+      gdacs: url => {
+        if (url.searchParams.get('eventlist') !== 'WF') return new Response(null, { status: 204 });
+        const number = Number(url.searchParams.get('pagenumber'));
+        return Response.json({ features: number < 3 ? page(100, number * 100) : [] });
+      }
+    });
+    const body = newsResponseSchema.parse(await (await get()).json());
+    expect(body.unavailable).toEqual([]);
+    expect(body.droughts).toEqual([]);
+
+    const asked = fetchMock.mock.calls.filter(([url]) => String(url).includes('gdacs.org'));
+    expect(asked.map(([url]) => Object.fromEntries(new URL(url).searchParams))).toEqual([
+      expect.objectContaining({
+        eventlist: 'FL;DR',
+        alertlevel: 'Orange;Red',
+        fromdate: '2026-11-18',
+        todate: '2026-12-18'
+      }),
+      expect.objectContaining({ eventlist: 'WF', fromdate: '2026-12-16', pagenumber: '1' }),
+      expect.objectContaining({ pagenumber: '2' }),
+      expect.objectContaining({ pagenumber: '3' })
+    ]);
+    expect(new Headers(asked[0]?.[1]?.headers).get('User-Agent')).toMatch(/^Skyhood/);
   });
 
   it('does not let a made-up parameter past the cache', async () => {

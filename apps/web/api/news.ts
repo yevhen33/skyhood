@@ -1,14 +1,16 @@
 // Vercel Function: important natural events from public sources in one list. The CDN answers most
-// requests; the sources are asked at most once per CACHE_SECONDS. Sources and rules: issue #67.
+// requests; the sources are asked at most once per CACHE_SECONDS. Sources and rules: #67, #121.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import * as z from 'zod/mini';
-import type { Enso, NewsEvent, NewsResponse, NewsSource } from '../src/lib/newsSchema.js';
+import type { Drought, Enso, NewsEvent, NewsResponse, NewsSource } from '../src/lib/newsSchema.js';
 
 // Every earthquake of the last 30 days from M 6.5 or with an impact alert, and some smaller ones.
 const USGS_URL =
   'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.geojson';
 const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events';
 const WORLDVIEW_URL = 'https://worldview.earthdata.nasa.gov/';
+// Floods, wildfires and droughts. Their data is under CC BY 4.0: docs/permissions/gdacs.md.
+const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH';
 const ENSO_URL =
   'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml';
 
@@ -35,6 +37,18 @@ const STORM_DAYS = 2;
 const VOLCANO_DAYS = 14;
 /** EONET sometimes has the same storm twice; names are used again only years later. */
 const SAME_STORM_DAYS = 7;
+
+/** A flood stays in the list while it lasts and a week after. */
+const FLOOD_DAYS = 7;
+/** Hectares. About one fire in two weeks is this large; the median is 8,000 ha. */
+const MIN_FIRE_AREA = 50_000;
+const FIRE_DAYS = 2;
+/** GDACS renews droughts every ten days or so. */
+const DROUGHT_DAYS = 30;
+/** GDACS returns at most 100 events per page, and there are more small fires than that. */
+const GDACS_PAGE_SIZE = 100;
+const MAX_FIRE_PAGES = 3;
+const ALERTS = new Set(['Orange', 'Red']);
 
 const earthquakeSchema = z.object({
   id: z.string(),
@@ -67,14 +81,32 @@ const eonetEventSchema = z.object({
     .check(z.minLength(1))
 });
 
+// GDACS times have no zone; they are UTC.
+const gdacsTime = z.string().check(z.regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/));
+
+const gdacsEventSchema = z.object({
+  geometry: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
+  properties: z.object({
+    eventtype: z.string(),
+    eventid: z.number(),
+    alertlevel: z.string(),
+    episodealertlevel: z.string(),
+    fromdate: gdacsTime,
+    todate: gdacsTime,
+    affectedcountries: z.array(z.object({ iso2: z.string() })),
+    severitydata: z.object({ severity: z.number() }),
+    url: z.object({ report: z.string().check(z.startsWith('https://')) })
+  })
+});
+
 const featuresSchema = z.object({ features: z.array(z.unknown()) });
 const eventsSchema = z.object({ events: z.array(z.unknown()) });
 
 type EonetEvent = z.infer<typeof eonetEventSchema>;
 type Storm = Extract<NewsEvent, { type: 'storm' }>;
 
-async function request(url: string | URL): Promise<Response> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
+async function request(url: string | URL, headers?: HeadersInit): Promise<Response> {
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Status ${response.status}`);
   return response;
 }
@@ -199,6 +231,66 @@ export function toStormsAndVolcanoes(body: unknown, now: number): NewsEvent[] {
   ];
 }
 
+export interface Gdacs {
+  events: NewsEvent[];
+  droughts: Drought[];
+}
+
+const utc = (time: string) => Date.parse(`${time}Z`);
+
+/** Floods and wildfires go to the list, droughts beside it. Rules: issue #121. */
+export function toGdacs(features: unknown[], now: number): Gdacs {
+  const latest = new Map<number, z.infer<typeof gdacsEventSchema>>();
+  // The search may return several episodes of one event; the newest knows the most.
+  for (const feature of parseEach(features, gdacsEventSchema, 'gdacs')) {
+    const { eventid, todate } = feature.properties;
+    const known = latest.get(eventid);
+    if (!known || utc(todate) > utc(known.properties.todate)) latest.set(eventid, feature);
+  }
+  const events: NewsEvent[] = [];
+  const droughts: Drought[] = [];
+  for (const { geometry, properties } of latest.values()) {
+    const { eventtype, eventid, alertlevel, fromdate, todate, severitydata } = properties;
+    const countries = [
+      ...new Set(
+        properties.affectedcountries
+          .map(({ iso2 }) => iso2.toUpperCase())
+          .filter(code => /^[A-Z]{2}$/.test(code))
+      )
+    ];
+    const id = `GDACS_${eventtype}_${eventid}`;
+    const url = properties.url.report;
+    const ended = utc(todate);
+    const [longitude, latitude] = geometry.coordinates;
+    const common = {
+      id,
+      isMajor: alertlevel === 'Red',
+      time: new Date(utc(fromdate)).toISOString(),
+      latitude,
+      longitude,
+      url,
+      countries
+    };
+    if (eventtype === 'FL' && ALERTS.has(alertlevel) && isRecent(ended, FLOOD_DAYS, now)) {
+      events.push({ ...common, type: 'flood' });
+    } else if (
+      eventtype === 'WF' &&
+      (ALERTS.has(alertlevel) || severitydata.severity >= MIN_FIRE_AREA) &&
+      isRecent(ended, FIRE_DAYS, now)
+    ) {
+      events.push({ ...common, type: 'wildfire', area: Math.round(severitydata.severity) });
+    } else if (
+      eventtype === 'DR' &&
+      // The level of the latest episode: the drought as it is now.
+      ALERTS.has(properties.episodealertlevel) &&
+      isRecent(ended, DROUGHT_DAYS, now)
+    ) {
+      droughts.push({ id, countries, since: fromdate.slice(0, 10), url });
+    }
+  }
+  return { events, droughts: droughts.toSorted((a, b) => a.since.localeCompare(b.since)) };
+}
+
 /** Reads the status out of NOAA's monthly report, which exists only as a web page. */
 export function toEnso(html: string): Enso {
   const text = html
@@ -243,6 +335,48 @@ async function fetchStormsAndVolcanoes(now: number): Promise<NewsEvent[]> {
   return toStormsAndVolcanoes(await (await request(url)).json(), now);
 }
 
+/** GDACS asks API users to be known, and an address helps if something goes wrong. */
+const GDACS_HEADERS = { 'User-Agent': 'Skyhood (+https://github.com/yevhen33/skyhood)' };
+
+async function searchGdacs(params: Record<string, string>): Promise<unknown[]> {
+  const url = new URL(GDACS_URL);
+  url.search = new URLSearchParams({ ...params, pagesize: String(GDACS_PAGE_SIZE) }).toString();
+  const response = await request(url, GDACS_HEADERS);
+  // "No events" is an empty answer.
+  if (response.status === 204) return [];
+  return featuresSchema.parse(await response.json()).features;
+}
+
+const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+async function fetchGdacs(now: number): Promise<Gdacs> {
+  const fires = async () => {
+    const all: unknown[] = [];
+    for (let page = 1; page <= MAX_FIRE_PAGES; page++) {
+      const features = await searchGdacs({
+        eventlist: 'WF',
+        alertlevel: 'Green;Orange;Red',
+        fromdate: day(now - FIRE_DAYS * DAY_MS),
+        todate: day(now),
+        pagenumber: String(page)
+      });
+      all.push(...features);
+      if (features.length < GDACS_PAGE_SIZE) break;
+    }
+    return all;
+  };
+  const [alerts, wildfires] = await Promise.all([
+    searchGdacs({
+      eventlist: 'FL;DR',
+      alertlevel: 'Orange;Red',
+      fromdate: day(now - DROUGHT_DAYS * DAY_MS),
+      todate: day(now)
+    }),
+    fires()
+  ]);
+  return toGdacs([...alerts, ...wildfires], now);
+}
+
 async function fetchEnso(): Promise<Enso> {
   return toEnso(await (await request(ENSO_URL)).text());
 }
@@ -270,18 +404,25 @@ export async function GET(request: Request): Promise<Response> {
       unavailable.push(source);
       return fallback;
     });
-  const [earthquakes, stormsAndVolcanoes, enso] = await Promise.all([
+  const [earthquakes, stormsAndVolcanoes, enso, gdacs] = await Promise.all([
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
-    orMissing('enso', fetchEnso(), null)
+    orMissing('enso', fetchEnso(), null),
+    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [] })
   ]);
-  if (unavailable.length === 3) return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
+  if (unavailable.length === 4) return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
-  const events = [...earthquakes, ...stormsAndVolcanoes]
+  const events = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events]
     .sort((a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time))
     .slice(0, MAX_EVENTS);
   return json(
-    { updatedAt: new Date(now).toISOString(), events, enso, unavailable },
+    {
+      updatedAt: new Date(now).toISOString(),
+      events,
+      enso,
+      droughts: gdacs.droughts,
+      unavailable
+    },
     200,
     unavailable.length > 0 ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
   );

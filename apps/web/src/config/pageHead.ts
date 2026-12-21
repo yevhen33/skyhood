@@ -26,7 +26,7 @@ export const STATIC_PAGES = {
   '/news': {
     title: 'World news',
     description:
-      'Strong earthquakes, hurricanes and volcanic eruptions around the world, and El Niño status.'
+      'Strong earthquakes, hurricanes, floods, wildfires and volcanic eruptions around the world, droughts and El Niño status.'
   },
   '/about': {
     title: 'About',

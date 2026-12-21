@@ -33,6 +33,10 @@ describe('eventsInReach', () => {
     ['earthquake', true, 700],
     ['storm', false, 500],
     ['storm', true, 800],
+    ['flood', false, 300],
+    ['flood', true, 500],
+    ['wildfire', false, 200],
+    ['wildfire', true, 400],
     ['volcano', false, 150]
   ])('%s (major: %s) reaches %d km', (type, isMajor, km) => {
     const here = { latitude: 0, longitude: 0 };
