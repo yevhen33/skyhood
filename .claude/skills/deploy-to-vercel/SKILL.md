@@ -42,4 +42,4 @@ Check on the real URL: the home page, a reload of `/search/703448`, security hea
 
 ## Rollback
 
-In Vercel: Deployments → the last good one → Instant Rollback. Then revert the commit in `main` through a pull request, otherwise the next deployment brings the problem back.
+Follow `docs/rollback.md`: Instant Rollback in Vercel, then revert in `main` through a pull request and promote the new deployment. A rollback undoes neither migrations nor environment variables.
