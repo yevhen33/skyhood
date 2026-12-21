@@ -31,9 +31,6 @@ export function Footer({ className }: FooterProps): ReactElement {
           <Link to="/about" className={classNames(LINK, 'md:hidden')}>
             {t.layout.nav.about}
           </Link>
-          <Link to="/contacts" className={classNames(LINK, 'md:hidden')}>
-            {t.layout.nav.contacts}
-          </Link>
           <span className="max-md:hidden">{t.layout.copyright(new Date().getFullYear())} ·</span>
           <Link to="/privacy" className={LINK}>
             {t.layout.privacy}

@@ -18,9 +18,9 @@ describe('TermsPage', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Terms' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Terms of use' })).toBeVisible();
     expect(screen.getByText(/not an official warning service/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Contacts page' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'feedback form' })).toHaveAttribute(
       'href',
-      '/contacts'
+      '/about#feedback'
     );
     // Without accounts there are no rules about them.
     expect(screen.queryByText(/at least 16 years old/)).not.toBeInTheDocument();

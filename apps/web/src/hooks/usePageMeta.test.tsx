@@ -22,7 +22,7 @@ describe('usePageMeta', () => {
     const router = createMemoryRouter(
       [
         { path: '/about/', element: <Page title="About" description="About the app." /> },
-        { path: '/contacts', element: <Page title="Contacts" description="Send feedback." /> }
+        { path: '/news', element: <Page title="News" description="World news." /> }
       ],
       { initialEntries: ['/about/?ref=x'] }
     );
@@ -33,10 +33,10 @@ describe('usePageMeta', () => {
     // No trailing slash or query string, so variants of one page don't compete.
     expect(canonical()).toBe(`${window.location.origin}/about`);
 
-    await act(() => router.navigate('/contacts'));
+    await act(() => router.navigate('/news'));
 
-    expect(describedBy()).toBe('Send feedback.');
-    expect(canonical()).toBe(`${window.location.origin}/contacts`);
+    expect(describedBy()).toBe('World news.');
+    expect(canonical()).toBe(`${window.location.origin}/news`);
     expect(document.head.querySelectorAll('meta[name="description"]')).toHaveLength(1);
     expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
   });

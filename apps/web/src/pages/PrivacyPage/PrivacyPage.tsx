@@ -114,7 +114,7 @@ export default function PrivacyPage(): ReactElement {
           </p>
           <p>
             {text.messagesDeletionBefore}
-            <Link to="/contacts" className={TEXT_LINK}>
+            <Link to="/about#feedback" className={TEXT_LINK}>
               {text.messagesDeletionLink}
             </Link>
             {text.messagesDeletionAfter}

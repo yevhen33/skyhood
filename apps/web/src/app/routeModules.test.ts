@@ -33,8 +33,8 @@ describe('route prefetching', () => {
 
   it('only warns when a prefetch fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(routeModules, 'contacts').mockRejectedValue(new Error('chunk 404'));
-    prefetchRoute('/contacts');
+    vi.spyOn(routeModules, 'about').mockRejectedValue(new Error('chunk 404'));
+    prefetchRoute('/about');
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
   });
 });
