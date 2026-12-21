@@ -35,7 +35,8 @@ export const en = {
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Privacy',
     terms: 'Terms',
-    weatherDataBy: 'Weather data by'
+    weatherDataBy: 'Weather data by',
+    placesDataBy: 'places by'
   },
 
   language: {

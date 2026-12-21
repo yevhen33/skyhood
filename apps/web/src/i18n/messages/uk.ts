@@ -47,7 +47,8 @@ export const uk: Messages = {
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Конфіденційність',
     terms: 'Умови',
-    weatherDataBy: 'Дані про погоду:'
+    weatherDataBy: 'Дані про погоду:',
+    placesDataBy: 'місця:'
   },
 
   language: {
