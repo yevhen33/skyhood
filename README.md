@@ -76,7 +76,7 @@ Installed automatically by `npm install`.
 ## CI and security
 
 - **CI** (`.github/workflows/ci.yml`): `npm audit` on production deps (fails on high/critical), then typecheck, lint, format check, tests and build. Separate jobs run the E2E tests, Lighthouse and the database permission tests
-- **CodeQL** (`.github/workflows/codeql.yml`): `security-extended` analysis on PRs, `main` and weekly
+- **CodeQL** (`.github/workflows/codeql.yml`): `security-extended` analysis on PRs, `main`, `develop` and weekly
 - **Dependabot**: weekly npm updates (minor/patch grouped, majors separate) and GitHub Actions updates; actions are pinned to commit SHAs
 - Secret scanning with push protection is enabled for the repository
 
@@ -87,6 +87,15 @@ CI fails when the build goes over budget (`scripts/check-bundle-size.mjs`): init
 To stay within the budget, new pages and large features are lazy routes and bring their own texts: put them in `*.pages.ts` and read them with `usePageT()`, not in the main dictionaries, which every visitor downloads.
 
 ## Deployment
+
+Two branches deploy:
+
+| Branch              | Where                                                        | What gets there                                     |
+| ------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
+| `develop` (default) | a free `*.vercel.app` address, e.g. `skyhood-dev.vercel.app` | every merged pull request                           |
+| `main`              | production, on our domain                                    | releases: a pull request from `develop` into `main` |
+
+Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 

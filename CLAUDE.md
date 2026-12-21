@@ -45,7 +45,8 @@ This file wins over any skill in `.claude/skills/` and over general advice in th
 
 ## Git
 
-- Branch from `main`: `<type>/<issue>-<short-name>`. Conventional Commits in English
+- `develop` is the default branch and deploys to the free Vercel address; `main` is production on our domain. Branch from `develop`: `<type>/<issue>-<short-name>`, and open pull requests against it. Conventional Commits in English
+- A release is a pull request from `develop` into `main`, merged with a merge commit, only when the user asks
 - No `Co-Authored-By` or "Generated with" lines in commits and pull requests
 - Never skip hooks. Merge only when the user asks
 
