@@ -2,12 +2,12 @@
 
 Checked on 2026-12-21 for #145. GDACS has its own file with their written reply: [gdacs.md](gdacs.md).
 
-| Source                               | What we use                                                                           | Terms                                                   | Credit we show                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
-| USGS Earthquake Hazards Program      | `significant_month.geojson` feed: magnitude, place, time, link                        | U.S. public domain; credit requested                    | "Earthquakes: U.S. Geological Survey"                        |
-| NASA EONET                           | Storms and volcanoes: name, position, dates, source link                              | No licence or attribution terms; a disclaimer only      | "Storms and volcanoes: NASA EONET"                           |
-| Smithsonian Global Volcanism Program | Indirectly: EONET's volcano events come from it, and our links open its volcano pages | **Not verified yet**: its pages refuse automated access | "volcano data from the Smithsonian Global Volcanism Program" |
-| NOAA Climate Prediction Center       | The El Niño status, read from the monthly ENSO discussion, with a link to it          | U.S. public domain, with conditions                     | "El Niño: NOAA Climate Prediction Center"                    |
+| Source                               | What we use                                                                           | Terms                                                                                                    | Credit we show                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| USGS Earthquake Hazards Program      | `significant_month.geojson` feed: magnitude, place, time, link                        | U.S. public domain; credit requested                                                                     | "Earthquakes: U.S. Geological Survey"                        |
+| NASA EONET                           | Storms and volcanoes: name, position, dates, source link                              | No licence or attribution terms; a disclaimer only                                                       | "Storms and volcanoes: NASA EONET"                           |
+| Smithsonian Global Volcanism Program | Indirectly: EONET's volcano events come from it, and our links open its volcano pages | Content on its sites is non-commercial use with credit and a link, unless marked CC0; we copy none of it | "volcano data from the Smithsonian Global Volcanism Program" |
+| NOAA Climate Prediction Center       | The El Niño status, read from the monthly ENSO discussion, with a link to it          | U.S. public domain, with conditions                                                                      | "El Niño: NOAA Climate Prediction Center"                    |
 
 ## USGS
 
@@ -26,13 +26,19 @@ Checked on 2026-12-21 for #145. GDACS has its own file with their written reply:
 
 ## Smithsonian Global Volcanism Program
 
-To do by hand (`volcano.si.edu` and `si.edu` answer 403 to scripts): read the GVP citation page (`volcano.si.edu/gvp_citation.cfm`) and the [Smithsonian terms of use](https://www.si.edu/termsofuse), then record here:
+Read by hand on 2026-12-21 (`si.edu` and `volcano.si.edu` answer 403 to scripts): [Smithsonian terms of use](https://www.si.edu/termsofuse), which cover the GVP website too.
 
-- whether names and activity of volcanoes, received through EONET, may be shown with a link to the volcano page;
-- the citation wording they ask for;
-- any restriction on use or on linking.
+- Content that isn't marked CC0 "may only be used for personal, educational, and other non-commercial uses", and users must "Cite the author and source of the Content" and "Cite and link to, when possible, the Website as the source of the Content."
+- "You may not use any Content with usage conditions for commercial purposes, unless you have first obtained permission", and may not "use Content with usage conditions to promote or advertise products or services."
+- Trademarks: "You may not use the Smithsonian trademarks to state or imply an association with or endorsement of your goods, services, or activities."
 
-Names and dates are facts, and we copy no text or images from their pages, so the risk is low; the credit line is added in the meantime.
+How this applies to us:
+
+- We don't take content from their websites. Volcano names, countries and dates come through NASA EONET, and they are facts. The only thing we take from GVP is a link to the volcano's page.
+- Even read strictly, our use fits: Skyhood is free and non-commercial, and the news page credits the source and links to it.
+- We use the Smithsonian name only in the credit line, with no logo and nothing that suggests a partnership.
+- **Recheck before adding ads or paid features.** Their terms limit commercial use of content with usage conditions. We copy none, but the question should be asked again then.
+- Optional: the GVP citation page (`volcano.si.edu/gvp_citation.cfm`) has a formal citation of the Volcanoes of the World database, meant for publications. It isn't needed for a credit line.
 
 ## NOAA Climate Prediction Center
 
