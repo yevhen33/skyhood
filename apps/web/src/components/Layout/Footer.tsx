@@ -38,6 +38,9 @@ export function Footer({ className }: FooterProps): ReactElement {
           <Link to="/privacy" className={LINK}>
             {t.layout.privacy}
           </Link>
+          <Link to="/terms" className={LINK}>
+            {t.layout.terms}
+          </Link>
         </nav>
         <p>
           {t.layout.weatherDataBy}{' '}

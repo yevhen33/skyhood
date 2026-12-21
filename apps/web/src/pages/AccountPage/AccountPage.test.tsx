@@ -52,6 +52,9 @@ describe('account page', () => {
     vi.mocked(api.signInWithGoogle).mockRejectedValue(new api.AccountError(0, 'failed', 'offline'));
     open({ signedIn: false, signInFailed: true });
     expect(await screen.findByText(/you are not signed in/i)).toBeVisible();
+    // The age and the terms are in view before anyone signs in.
+    expect(screen.getByText(/you are at least 16/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'terms of use' })).toHaveAttribute('href', '/terms');
     await userEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
     expect(api.signInWithGoogle).toHaveBeenCalledWith('/account');
     expect(await screen.findByText(/you are not signed in/i)).toBeVisible();

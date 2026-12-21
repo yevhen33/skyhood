@@ -34,6 +34,7 @@ export const en = {
     nav: { home: 'Home', news: 'News', about: 'About', contacts: 'Contacts' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Privacy',
+    terms: 'Terms',
     weatherDataBy: 'Weather data by'
   },
 
