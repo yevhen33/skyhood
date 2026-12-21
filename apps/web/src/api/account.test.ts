@@ -27,7 +27,7 @@ const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 function mockClient({
   session = SESSION as typeof SESSION | null,
   tables = {} as Record<string, Answer>,
-  authError = null as { message: string; status?: number } | null,
+  authError = null as { message: string; status?: number; name?: string } | null,
   initError = null as { message: string } | null
 } = {}) {
   const answers: Record<string, Answer> = {
@@ -107,8 +107,19 @@ describe('loading the account', () => {
   it('fails with the status, so that only temporary failures are retried', async () => {
     mockClient({ tables: { user_access: { data: null, error: {}, status: 500 } } });
     await expect(loadAccount()).rejects.toMatchObject({ code: 'failed', status: 500 });
-    mockClient({ authError: { message: 'offline' } });
+    mockClient({
+      session: null,
+      authError: { message: 'Failed to fetch', name: 'AuthRetryableFetchError' }
+    });
     await expect(loadAccount()).rejects.toMatchObject({ code: 'failed', status: 0 });
+  });
+
+  it('is signed out when the refresh token is dead', async () => {
+    mockClient({
+      session: null,
+      authError: { message: 'Invalid Refresh Token', status: 400, name: 'AuthApiError' }
+    });
+    await expect(loadAccount()).resolves.toEqual({ signedIn: false, signInFailed: false });
   });
 });
 

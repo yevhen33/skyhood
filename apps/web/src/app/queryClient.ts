@@ -6,23 +6,31 @@ import {
   type PersistQueryClientOptions
 } from '@tanstack/react-query-persist-client';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
-import { HttpError, InvalidResponseError } from '../api/http';
+import { HttpError, InvalidResponseError, isNetworkError } from '../api/http';
 
 function isPermanentFailure(error: Error): boolean {
   if (error instanceof HttpError) return error.status >= 400 && error.status < 500;
   return error instanceof InvalidResponseError;
 }
 
+const DATABASE_ERRORS = new Set(['AccountError', 'PeopleError']);
+
 /**
- * Worth a report: the API changed shape (InvalidResponseError) or our own code threw.
- * HTTP errors (bad ids, upstream outages), network failures and cancellations are expected.
+ * Worth a report: the API changed shape (InvalidResponseError), the database gave an answer we
+ * have no text for, or our own code threw.
+ * Other HTTP errors (bad ids, upstream outages), network failures and cancellations are expected.
  */
 export function isUnexpectedQueryError(error: Error): boolean {
   if (error instanceof InvalidResponseError) return true;
+  // The database said something we have no answer for: a broken policy or function, say.
+  // Known answers, rate limits and lost connections (status 0) are expected.
+  // By name: importing the classes would pull the account code into the first bundle.
+  if (error instanceof HttpError && DATABASE_ERRORS.has(error.name)) {
+    return 'code' in error && error.code === 'failed' && error.status !== 0 && error.status !== 429;
+  }
   if (error instanceof HttpError) return false;
   if (error.name === 'AbortError' || error.name === 'CancelledError') return false;
-  // fetch() rejects with a TypeError when the network is down or the request is blocked.
-  if (error instanceof TypeError && /fetch|network|load failed/i.test(error.message)) return false;
+  if (isNetworkError(error)) return false;
   return true;
 }
 
@@ -65,10 +73,28 @@ const PERSISTED_QUERY_ROOTS = new Set<unknown>([
   CURRENT_PLACE_QUERY_KEY[0]
 ]);
 
+/** Failures that pass by themselves: a later visit asks the browser again. */
+const PASSING_LOCATION_FAILURES = new Set<unknown>(['timeout', 'unavailable']);
+
+function isPassingLocationFallback(data: unknown): boolean {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'fallbackReason' in data &&
+    PASSING_LOCATION_FAILURES.has(data.fallbackReason)
+  );
+}
+
 export function shouldPersistQuery(
-  query: Pick<Query, 'queryKey'> & { state: { status: string } }
+  query: Pick<Query, 'queryKey'> & { state: { status: string; data?: unknown } }
 ): boolean {
-  return query.state.status === 'success' && PERSISTED_QUERY_ROOTS.has(query.queryKey[0]);
+  if (query.state.status !== 'success' || !PERSISTED_QUERY_ROOTS.has(query.queryKey[0])) {
+    return false;
+  }
+  // A slow GPS once must not keep the default city on every visit after it.
+  return !(
+    query.queryKey[0] === CURRENT_PLACE_QUERY_KEY[0] && isPassingLocationFallback(query.state.data)
+  );
 }
 
 export function createPersistOptions(
