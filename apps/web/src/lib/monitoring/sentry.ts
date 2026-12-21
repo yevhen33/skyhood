@@ -20,7 +20,7 @@ export function start(dsn: string): void {
   init({
     dsn,
     release: __BUILD_ID__,
-    environment: import.meta.env.MODE,
+    environment: __SENTRY_ENVIRONMENT__,
     // Collect nothing about the user or requests; beforeSend* below scrubs what's left.
     dataCollection: {
       userInfo: false,
