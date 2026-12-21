@@ -25,6 +25,13 @@ function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
           {text.privacyLink}
         </Link>
       </p>
+      <p className="text-text-secondary">
+        {text.termsBefore}
+        <Link to="/terms" className={TEXT_LINK}>
+          {text.termsLink}
+        </Link>
+        {text.termsAfter}
+      </p>
       <Button disabled={isLeaving} onClick={() => signIn.mutate(pathname + search)}>
         {text.signIn}
       </Button>

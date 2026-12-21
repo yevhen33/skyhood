@@ -33,7 +33,7 @@ export GH_TOKEN=$(gh auth token --user yevhen33)
 ## 3. Implement
 
 1. `git status`. Uncommitted work that isn't yours stays untouched: ask.
-2. Branch from fresh `main`: `feat/`, `fix/`, `perf/`, `refactor/`, `docs/` or `chore/`, then `<number>-<short-name>`.
+2. Branch from fresh `develop`: `feat/`, `fix/`, `perf/`, `refactor/`, `docs/` or `chore/`, then `<number>-<short-name>`.
 3. Write the code and its tests: logic, error paths, every language where text changes.
 4. For UI changes, look at the result in a browser at 320 px and on desktop, in both themes and every language. Say so if you couldn't.
 
@@ -51,7 +51,7 @@ Then read your whole diff once as a reviewer. Fix what belongs to the issue, inc
 
 1. Stage files by name, never `git add -A`. Never commit `.env*` files except `.env.example`.
 2. Conventional Commit in English. No attribution lines. Never `--no-verify`.
-3. Push and open the pull request against `main`:
+3. Push and open the pull request against `develop`:
    - **Summary** with `Closes #<number>`, or `Refs #<number>` if something is still unverified
    - **Changes**
    - **Test plan**: ticked only for what you ran
@@ -72,5 +72,5 @@ Applies at every step, and to work without an issue too. A bug or problem that t
 
 ## 6. Finish
 
-- Don't merge until the user says so. After the merge, check that the issue is closed, tick it in #64, and update local `main`.
+- Don't merge until the user says so. After the merge, check that the issue is closed, tick it in #64, and update local `develop`. Production (`main`) gets it with the next release.
 - Report: what changed, the pull request link, what you verified, links to the issues you created, what the user still has to do.

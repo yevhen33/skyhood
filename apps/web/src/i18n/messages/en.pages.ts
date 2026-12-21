@@ -99,6 +99,30 @@ export const enPages = {
       title: 'Severe drought',
       text: 'A long lack of rain that harms crops. Each one lasts for months.'
     },
+    regions: {
+      northernAfrica: 'North Africa',
+      westernAfrica: 'West Africa',
+      middleAfrica: 'Central Africa',
+      easternAfrica: 'East Africa',
+      southernAfrica: 'Southern Africa',
+      northernAmerica: 'North America',
+      centralAmerica: 'Central America',
+      caribbean: 'Caribbean',
+      southAmerica: 'South America',
+      centralAsia: 'Central Asia',
+      easternAsia: 'East Asia',
+      southEasternAsia: 'Southeast Asia',
+      southernAsia: 'South Asia',
+      westernAsia: 'Western Asia',
+      easternEurope: 'Eastern Europe',
+      northernEurope: 'Northern Europe',
+      southernEurope: 'Southern Europe',
+      westernEurope: 'Western Europe',
+      australiaAndNewZealand: 'Australia and New Zealand',
+      melanesia: 'Melanesia',
+      micronesia: 'Micronesia',
+      polynesia: 'Polynesia'
+    },
     enso: {
       title: 'El Niño and La Niña',
       active: { elNino: 'El Niño is here', laNina: 'La Niña is here' },
@@ -192,6 +216,9 @@ export const enPages = {
     failed: "That didn't work. Check your connection and try again in a few minutes.",
     signInText: 'Google tells us your name and email. Other people never see your email.',
     privacyLink: 'What we store',
+    termsBefore: 'By signing in, you confirm that you are at least 16 and accept the ',
+    termsLink: 'terms of use',
+    termsAfter: '.',
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
@@ -304,6 +331,57 @@ export const enPages = {
       notActive: 'Your account is suspended or blocked, so this is not available.',
       tooMany: 'Too many attempts. Please try again later.'
     }
+  },
+
+  terms: {
+    meta: page(STATIC_PAGES['/terms']),
+    title: 'Terms of use',
+    lead: 'Skyhood is a free weather app made by an independent developer. These are the rules for using it.',
+    updated: 'Last updated on 21 December 2026.',
+    serviceTitle: 'What Skyhood is',
+    service: [
+      'Skyhood shows weather forecasts, air quality and news about natural events around the world. It is free, has no ads, and its code is open on GitHub.',
+      'You may use it for any personal purpose. Please do not query it automatically or in bulk: it runs on free plans that everyone shares.'
+    ],
+    warningsTitle: 'Forecasts and news are not warnings',
+    warnings: [
+      'Forecasts come from Open-Meteo, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
+      'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
+    ],
+    accountsTitle: 'Accounts',
+    accounts: [
+      'An account is optional: the weather and news work without one.',
+      'You need to be at least 16 years old to create an account. If you are younger, please do not sign in. If we learn that an account belongs to someone under 16, we delete it.',
+      'One account per person. You sign in with Google, and you are responsible for what is done from your account.'
+    ],
+    rulesTitle: 'How to treat other people',
+    rulesIntro: 'Accounts let you find people and add friends. Please do not:',
+    rules: [
+      'harass, threaten or insult anyone;',
+      'send spam or ads;',
+      'pretend to be someone else;',
+      'choose an offensive, hateful or sexual username or name;',
+      'collect other people’s data or search for people automatically;',
+      'try to get into other people’s accounts or around our limits and blocks.'
+    ],
+    moderationTitle: 'Moderation',
+    moderation: [
+      'You can block anyone and report them. Moderators read reports and may hide a name, suspend an account for a while or close it for good. In serious cases we act without a warning.',
+      'If you think a decision was wrong, write to us through the Contacts page.'
+    ],
+    leavingTitle: 'Leaving',
+    leaving: [
+      'You can delete your account at any time on your profile page. Its data is deleted at once, as the privacy page describes.',
+      'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
+    ],
+    changesTitle: 'Changes to these terms',
+    changes: 'When we change these terms, we update the date at the top.',
+    changesAccounts: 'If a change matters for accounts, the app tells you before it applies.',
+    contactTitle: 'Questions',
+    contactBefore: 'Write to us through the ',
+    contactLink: 'Contacts page',
+    contactAfter: '.'
   },
 
   privacy: {

@@ -5,7 +5,7 @@ description: Deploy this app to Vercel. Use when the user asks to deploy, publis
 
 # Deploy to Vercel
 
-Deployments go through Git: the repository is connected to a Vercel project, pull requests get a preview, and `main` is production. Settings live in `vercel.json`; what to configure is described in the README ("Deployment") and issue #66.
+Deployments go through Git: the repository is connected to a Vercel project, pull requests get a preview, `develop` is the test site on a free `*.vercel.app` address, and `main` is production on our domain. Settings live in `vercel.json`; what to configure is described in the README ("Deployment") and issue #66.
 
 ## Before a deployment
 
@@ -33,7 +33,8 @@ With the CLI, if the user prefers it: `vercel login` (the user does this), then 
 ## Deploying
 
 - **Preview** (default): push the branch and open a pull request. The link is in its checks.
-- **Production**: merge into `main`, only after the user explicitly agrees.
+- **Test site**: merge into `develop`. In Vercel, **Settings → Domains**: add a free address such as `skyhood-dev.vercel.app` and assign it to the Git branch `develop`. Environment variables for it are **Preview** ones, limited to the `develop` branch
+- **Production**: a release pull request from `develop` into `main`, only after the user explicitly agrees. **Settings → Git → Production Branch** stays `main`; the custom domain is assigned to production
 - Don't upload the project through "no account" or "claimable" deployment services.
 
 ## After production
@@ -42,4 +43,4 @@ Check on the real URL: the home page, a reload of `/search/703448`, security hea
 
 ## Rollback
 
-In Vercel: Deployments → the last good one → Instant Rollback. Then revert the commit in `main` through a pull request, otherwise the next deployment brings the problem back.
+Follow `docs/rollback.md`: Instant Rollback in Vercel, then revert in `main` through a pull request and promote the new deployment. A rollback undoes neither migrations nor environment variables.

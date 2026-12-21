@@ -76,7 +76,7 @@ Installed automatically by `npm install`.
 ## CI and security
 
 - **CI** (`.github/workflows/ci.yml`): `npm audit` on production deps (fails on high/critical), then typecheck, lint, format check, tests and build. Separate jobs run the E2E tests, Lighthouse and the database permission tests
-- **CodeQL** (`.github/workflows/codeql.yml`): `security-extended` analysis on PRs, `main` and weekly
+- **CodeQL** (`.github/workflows/codeql.yml`): `security-extended` analysis on PRs, `main`, `develop` and weekly
 - **Dependabot**: weekly npm updates (minor/patch grouped, majors separate) and GitHub Actions updates; actions are pinned to commit SHAs
 - Secret scanning with push protection is enabled for the repository
 
@@ -87,6 +87,15 @@ CI fails when the build goes over budget (`scripts/check-bundle-size.mjs`): init
 To stay within the budget, new pages and large features are lazy routes and bring their own texts: put them in `*.pages.ts` and read them with `usePageT()`, not in the main dictionaries, which every visitor downloads.
 
 ## Deployment
+
+Two branches deploy:
+
+| Branch              | Where                                                        | What gets there                                     |
+| ------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
+| `develop` (default) | a free `*.vercel.app` address, e.g. `skyhood-dev.vercel.app` | every merged pull request                           |
+| `main`              | production, on our domain                                    | releases: a pull request from `develop` into `main` |
+
+Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 
@@ -100,6 +109,8 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 - **Contact forms:** `api/contact.ts` sends submissions by email through [Resend](https://resend.com). Set `RESEND_API_KEY` and `CONTACT_EMAIL_TO` (server-only; never prefix them with `VITE_`). Without a verified domain, `CONTACT_EMAIL_TO` must be the address of your Resend account; with one, set `CONTACT_EMAIL_FROM` too. Unset, the forms show an error. `npm run dev` serves the function locally with the values from `.env.local` in the repository root; `npm run preview` doesn't. The function checks the origin, size and fields and has a honeypot, but doesn't limit how often it's called: add a rate limit for `/api/contact` in the Vercel project's Firewall (the Hobby plan includes one such rule).
 
 - **Error reporting (optional):** set `VITE_SENTRY_DSN` to send uncaught errors, error-boundary crashes and unexpected query errors (e.g. an API that changed shape) to Sentry, plus Web Vitals for a sample of visits (`VITE_SENTRY_TRACES_SAMPLE_RATE`, default 0.1). Unset, Sentry isn't even downloaded. Events are scrubbed in the browser: no user or IP, cookies, headers or query strings (which hold coordinates and search text), and no console breadcrumbs. Also enable _Prevent storing of IP addresses_ in the Sentry project. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, hidden source maps are uploaded and then deleted from `dist/`, so they are never served. The privacy page lists Sentry only in builds where it's enabled. See `.env.example`.
+
+If a deployment breaks production, follow `docs/rollback.md`.
 
 `npm run preview` serves the build with the same headers, so CSP problems show up locally. When the app starts calling a new origin, add it to `connect-src` in `vercel.json` (a test fails if an API URL is missing).
 

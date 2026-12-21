@@ -24,6 +24,7 @@ export const routeModules = {
   about: () => withPageMessages(import('../pages/AboutPage/AboutPage')),
   contacts: () => withPageMessages(import('../pages/ContactsPage/ContactsPage')),
   privacy: () => withPageMessages(import('../pages/PrivacyPage/PrivacyPage')),
+  terms: () => withPageMessages(import('../pages/TermsPage/TermsPage')),
   account: () => withPageMessages(import('../pages/AccountPage/AccountPage')),
   friends: () => withPageMessages(import('../pages/FriendsPage/FriendsPage')),
   notFound: () => withPageMessages(import('../pages/NotFoundPage/NotFoundPage'))
@@ -43,7 +44,8 @@ const PATH_MODULES: Record<string, keyof typeof routeModules> = {
   '/news': 'news',
   '/about': 'about',
   '/contacts': 'contacts',
-  '/privacy': 'privacy'
+  '/privacy': 'privacy',
+  '/terms': 'terms'
 };
 
 export function prefetch(name: string, load: () => Promise<unknown>): void {

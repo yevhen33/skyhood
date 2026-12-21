@@ -55,6 +55,7 @@ describe('AppRoutes', () => {
     ['/about', 'About · Skyhood'],
     ['/contacts', 'Contacts · Skyhood'],
     ['/privacy', 'Privacy · Skyhood'],
+    ['/terms', 'Terms of use · Skyhood'],
     ['/nope', 'Page not found · Skyhood']
   ])('gives %s a unique document title', async (route, title) => {
     renderWithProviders(<AppRoutes />, { route });

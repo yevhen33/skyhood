@@ -39,6 +39,7 @@ describe('automated accessibility checks (axe)', () => {
     ['/about', 'About the app'],
     ['/contacts', /ready for criticism/i],
     ['/privacy', 'Privacy'],
+    ['/terms', 'Terms of use'],
     ['/nope', 'Page not found']
   ])('%s has no violations', async (route, heading) => {
     const { container } = renderWithProviders(<AppRoutes />, { route });
