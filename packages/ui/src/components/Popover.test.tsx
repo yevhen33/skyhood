@@ -38,6 +38,14 @@ describe('Popover', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('closes on Escape when focus is outside, as after a click in Safari', async () => {
+    const { user, trigger } = setup();
+    await user.click(trigger);
+    trigger.blur();
+    await user.keyboard('{Escape}');
+    expect(panel()).not.toBeInTheDocument();
+  });
+
   it('stays open for a click inside and closes for one outside', async () => {
     const { user, trigger } = setup();
     await user.click(trigger);

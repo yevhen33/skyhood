@@ -62,9 +62,18 @@ function html(body: string, cacheSeconds: number): Response {
 
 export async function GET(request: Request): Promise<Response> {
   const requestUrl = new URL(request.url);
-  const index = await fetch(new URL('/index.html', requestUrl.origin));
-  if (!index.ok) return new Response('Not found', { status: 404 });
-  const indexHtml = await index.text();
+  let indexHtml: string;
+  try {
+    const index = await fetch(new URL('/index.html', requestUrl.origin), {
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS)
+    });
+    if (!index.ok) return new Response('Not found', { status: 404 });
+    indexHtml = await index.text();
+  } catch (error) {
+    // Not cached anywhere, so the next bot gets a real preview.
+    console.error('City preview page failed', error);
+    return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const id = requestUrl.searchParams.get('id') ?? '';
   if (!/^\d{1,10}$/.test(id)) return html(indexHtml, 3600);

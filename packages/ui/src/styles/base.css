@@ -3,8 +3,8 @@ body {
   color: var(--sky-text);
   background: var(--sky-bg);
   transition:
-    background-color 300ms ease,
-    color 300ms ease;
+    background-color var(--sky-duration-slow) var(--sky-ease-out),
+    color var(--sky-duration-slow) var(--sky-ease-out);
 }
 
 :focus-visible {
@@ -23,9 +23,13 @@ body {
   }
 }
 
-/* The page behind a modal dialog stays still: iOS would scroll it otherwise. The gutter keeps the
-   layout from shifting where a scrollbar disappears. */
+/* Always reserved, so that hiding the scrollbar behind a dialog doesn't shift the page, and a page
+   without a scrollbar doesn't gain a gutter when one opens. */
+:root {
+  scrollbar-gutter: stable;
+}
+
+/* The page behind a modal dialog stays still: iOS would scroll it otherwise. */
 :root:has(dialog:modal) {
   overflow: hidden;
-  scrollbar-gutter: stable;
 }

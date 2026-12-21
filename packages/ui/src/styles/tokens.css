@@ -50,7 +50,16 @@
   /* Behind a QR code: scanners need dark on light, in either theme. */
   --sky-qr-bg: #ffffff;
 
-  --sky-shadow-popover: 0 16px 40px rgb(10 26 77 / 16%);
+  /* On a dark page a navy shadow disappears; black still lifts the panel. */
+  --sky-shadow-popover: 0 16px 40px light-dark(rgb(10 26 77 / 16%), rgb(0 0 0 / 50%));
+
+  /* Motion. Utilities read them as duration-(--sky-duration-slow); reduced motion is in base.css. */
+  --sky-duration-fast: 150ms;
+  --sky-duration-slow: 300ms;
+  --sky-duration-slower: 500ms;
+  /* Delay between items that animate one after another. */
+  --sky-stagger: 150ms;
+  --sky-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme='light'] {

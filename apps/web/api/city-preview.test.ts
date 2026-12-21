@@ -81,6 +81,17 @@ describe('city preview function', () => {
     );
   });
 
+  it('answers 503, kept by nobody, when its own page fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('fetch failed')))
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await preview('702550');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it('escapes place names from the API', async () => {
     mockFetch(() => Response.json({ name: '<img src=x onerror=alert(1)>', country: 'X' }));
     const html = await (await preview('1')).text();

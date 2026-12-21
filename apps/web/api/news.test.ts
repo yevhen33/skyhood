@@ -412,7 +412,27 @@ describe('GET /api/news', () => {
     });
     const response = await get();
     expect(response.status).toBe(502);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ error: 'unavailable' });
+  });
+
+  it('keeps floods and the first fires when a later wildfire page fails', async () => {
+    const fires = Array.from({ length: 100 }, (_, i) =>
+      gdacs({ type: 'WF', id: i, alert: 'Orange', hectares: 10 })
+    );
+    mockSources({
+      gdacs: url => {
+        if (url.searchParams.get('eventlist') !== 'WF') {
+          return Response.json({ features: [gdacs({ type: 'FL', id: 500, alert: 'Red' })] });
+        }
+        if (url.searchParams.get('pagenumber') === '1') return Response.json({ features: fires });
+        throw new TypeError('fetch failed');
+      }
+    });
+    const body = newsResponseSchema.parse(await (await get()).json());
+    expect(body.unavailable).toEqual([]);
+    expect(body.events.some(event => event.type === 'flood')).toBe(true);
+    expect(body.events.some(event => event.type === 'wildfire')).toBe(true);
   });
 
   it('asks GDACS for recent alerts and pages through the fires, naming itself', async () => {

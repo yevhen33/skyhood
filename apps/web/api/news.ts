@@ -353,19 +353,28 @@ async function fetchGdacs(now: number): Promise<Gdacs> {
   const fires = async () => {
     const all: unknown[] = [];
     for (let page = 1; page <= MAX_FIRE_PAGES; page++) {
-      const features = await searchGdacs({
-        eventlist: 'WF',
-        alertlevel: 'Green;Orange;Red',
-        fromdate: day(now - FIRE_DAYS * DAY_MS),
-        todate: day(now),
-        pagenumber: String(page)
-      });
+      let features: unknown[];
+      try {
+        features = await searchGdacs({
+          eventlist: 'WF',
+          alertlevel: 'Green;Orange;Red',
+          fromdate: day(now - FIRE_DAYS * DAY_MS),
+          todate: day(now),
+          pagenumber: String(page)
+        });
+      } catch (error) {
+        // The pages that arrived are still the largest fires: keep them.
+        if (page === 1) throw error;
+        console.error(`GDACS wildfire page ${page} failed`, error);
+        break;
+      }
       all.push(...features);
       if (features.length < GDACS_PAGE_SIZE) break;
     }
     return all;
   };
-  const [alerts, wildfires] = await Promise.all([
+  // Floods and droughts don't depend on the wildfire pages, nor those on them.
+  const [alerts, wildfires] = await Promise.allSettled([
     searchGdacs({
       eventlist: 'FL;DR',
       alertlevel: 'Orange;Red',
@@ -374,7 +383,13 @@ async function fetchGdacs(now: number): Promise<Gdacs> {
     }),
     fires()
   ]);
-  return toGdacs([...alerts, ...wildfires], now);
+  if (alerts.status === 'rejected' && wildfires.status === 'rejected') throw alerts.reason;
+  for (const result of [alerts, wildfires]) {
+    if (result.status === 'rejected') console.error('GDACS search failed', result.reason);
+  }
+  const found = (result: PromiseSettledResult<unknown[]>) =>
+    result.status === 'fulfilled' ? result.value : [];
+  return toGdacs([...found(alerts), ...found(wildfires)], now);
 }
 
 async function fetchEnso(): Promise<Enso> {
@@ -385,7 +400,8 @@ function json(body: NewsResponse | { error: string }, status: number, cacheSecon
   return Response.json(body, {
     status,
     headers: {
-      'Cache-Control': 'public, max-age=30',
+      // A browser or proxy keeps no error: "Retry" must reach us.
+      'Cache-Control': status === 200 ? 'public, max-age=30' : 'no-store',
       // The CDN's own rule: an old list is answered at once while it's being renewed.
       'Vercel-CDN-Cache-Control': `max-age=${cacheSeconds}, stale-while-revalidate=${4 * cacheSeconds}`
     }
