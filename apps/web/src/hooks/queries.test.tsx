@@ -87,7 +87,7 @@ describe('useCurrentPlace', () => {
 });
 
 describe('language switch', () => {
-  it('keeps the detected coordinates and only translates the name of the current place', async () => {
+  it('asks the browser again and translates the name of the current place', async () => {
     useLanguageStore.getState().setLanguage('en');
     const getCurrentPosition = vi.fn((success: PositionCallback) =>
       success({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
@@ -116,7 +116,38 @@ describe('language switch', () => {
     // The English place stands in while the Russian name loads: no spinner.
     expect(result.current.data?.place.name).toBe('Lviv');
     await waitFor(() => expect(result.current.data?.place.name).toBe('Львов'));
-    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    // BigDataCloud's free API takes only the device's current position, never stored coordinates.
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the coordinates without a name, and calls no API, if the browser fails on a switch', async () => {
+    useLanguageStore.getState().setLanguage('en');
+    const getCurrentPosition = vi
+      .fn()
+      .mockImplementationOnce((success: PositionCallback) =>
+        success({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
+      )
+      .mockImplementation((_success: PositionCallback, failure: PositionErrorCallback) =>
+        failure({ code: 3 } as GeolocationPositionError)
+      );
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(jsonResponse({ city: 'Lviv', countryName: 'Ukraine' }))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = createTestQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(() => useCurrentPlace(), { wrapper });
+    await waitFor(() => expect(result.current.data?.place.name).toBe('Lviv'));
+
+    act(() => useLanguageStore.getState().setLanguage('ru'));
+    await waitFor(() => expect(result.current.data?.nameUnresolved).toBe(true));
+    expect(result.current.data?.place).toEqual({ name: '', latitude: 1, longitude: 2 });
+    expect(result.current.data?.fallbackReason).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps showing a cached city offline instead of the offline error', async () => {

@@ -89,24 +89,33 @@ export function useCurrentPlace({ enabled = true }: { enabled?: boolean } = {}) 
     // After a language switch keep showing the forecast while the name is translated.
     placeholderData: () => cachedCurrentPlace(queryClient),
     queryFn: async ({ signal }): Promise<CurrentPlace> => {
-      // A language switch only needs the name again: don't ask the browser for the location twice.
-      // useRedetectLocation resets every entry, so a deliberate retry still gets fresh coordinates.
+      // A known fallback holds for every language: don't ask the browser again after a refusal.
+      // useRedetectLocation resets every entry, so a deliberate retry still asks.
       const cached = cachedCurrentPlace(queryClient);
       if (cached?.fallbackReason) {
         return { place: defaultPlace(language), fallbackReason: cached.fallbackReason };
       }
 
+      // BigDataCloud's free API takes only the device's current position, never stored
+      // coordinates, so a language switch asks the browser again. Permission is already granted
+      // then, and `maximumAge` lets the browser answer at once with its recent position.
       let coords;
-      if (cached) {
-        coords = { latitude: cached.place.latitude, longitude: cached.place.longitude };
-      } else {
-        try {
-          coords = await getCurrentCoordinates();
-        } catch (error) {
-          const reason =
-            error instanceof GeolocationUnavailableError ? error.reason : 'unavailable';
-          return { place: defaultPlace(language), fallbackReason: reason };
+      try {
+        coords = await getCurrentCoordinates();
+      } catch (error) {
+        // The location worked earlier this session: keep its forecast, just without a name.
+        if (cached) {
+          return {
+            place: {
+              name: '',
+              latitude: cached.place.latitude,
+              longitude: cached.place.longitude
+            },
+            nameUnresolved: true
+          };
         }
+        const reason = error instanceof GeolocationUnavailableError ? error.reason : 'unavailable';
+        return { place: defaultPlace(language), fallbackReason: reason };
       }
 
       try {
