@@ -47,6 +47,15 @@ How this applies to us:
 - Our status text is our own short summary next to a link to the dated report, and the page says it isn't an official warning service.
 - Abuse rules: "Know your data refresh frequency", "Request only the data that you need". The report is monthly; we read it at most every 15 minutes through the CDN cache.
 
+## NOAA Space Weather Prediction Center
+
+Checked on 2026-12-21 for #162.
+
+- What we use: `noaa-planetary-k-index-forecast.json`, the planetary Kp index for 3-hour periods (observed, estimated, predicted). `api/space-weather.ts` reads it at most every 15 minutes through the CDN cache; browsers never call NOAA.
+- Terms: the same NWS/NOAA disclaimer as the Climate Prediction Center above: public domain, no implied endorsement, no logos.
+- Credit we show: "Kp index, NOAA" on the card, and NOAA among the sources on the terms page.
+- We show the level on the NOAA G scale and what it means for auroras, with no health claims.
+
 # Weather and places
 
 Checked on 2026-12-21.

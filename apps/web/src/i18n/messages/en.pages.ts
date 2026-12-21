@@ -342,7 +342,7 @@ export const enPages = {
     ],
     warningsTitle: 'Forecasts and news are not warnings',
     warnings: [
-      'Forecasts come from Open-Meteo, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Weather forecasts come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
     ],

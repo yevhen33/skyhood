@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 export { newsResponseSchema } from '../lib/newsSchema';
+export { spaceWeatherResponseSchema } from '../lib/spaceWeatherSchema';
 
 /*
  * Runtime schemas for the raw Open-Meteo / BigDataCloud responses (only the fields we request).

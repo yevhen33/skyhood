@@ -1,49 +1,15 @@
 import type { ReactElement } from 'react';
-import { Card, classNames } from '@skyhood/ui';
+import { Card } from '@skyhood/ui';
 import type { AirQuality, Place, PollenType } from '../../api/types';
 import { useAirQuality } from '../../hooks/queries';
 import { formatNumber } from '../../lib/format';
-import {
-  airAdvice,
-  aqiLevel,
-  pollenLevel,
-  aqiScaleFor,
-  type AqiScale,
-  type Severity
-} from '../../lib/indices';
+import { airAdvice, aqiLevel, pollenLevel, aqiScaleFor, type AqiScale } from '../../lib/indices';
 import { useUnits } from '../../store/unitsStore';
 import { useT, type Messages } from '../../i18n';
+import { IndexBar, SeverityText } from './Severity';
 
 /** Where the bar is full: the start of the worst level. */
 const SCALE_MAX: Record<AqiScale, number> = { european: 100, us: 300 };
-
-const TEXT_COLORS: Record<Severity, string> = {
-  good: 'text-good',
-  moderate: 'text-warning',
-  poor: 'text-danger'
-};
-
-const BAR_COLORS: Record<Severity, string> = {
-  good: 'bg-good',
-  moderate: 'bg-sun',
-  poor: 'bg-danger'
-};
-
-function IndexBar({ value, severity }: { value: number; severity: Severity }): ReactElement {
-  const position = `${Math.min(Math.max(value, 0), 100)}%`;
-  return (
-    <div aria-hidden="true" className="relative mt-3 h-1.5 rounded-full bg-track">
-      <div
-        className={classNames('h-full rounded-full', BAR_COLORS[severity])}
-        style={{ width: position }}
-      />
-      <div
-        className="absolute top-1/2 size-3 -translate-1/2 rounded-full border-2 border-text bg-card"
-        style={{ left: position }}
-      />
-    </div>
-  );
-}
 
 interface AirDataProps {
   air: AirQuality;
@@ -63,9 +29,9 @@ function AirData({ air, scale }: AirDataProps): ReactElement {
       <p className="mt-2 flex items-baseline gap-3">
         <span className="text-2xl">{index === null ? '—' : Math.round(index)}</span>
         {level && (
-          <span className={classNames('text-sm font-medium', TEXT_COLORS[level.severity])}>
+          <SeverityText severity={level.severity} className="text-sm font-medium">
             {level.label}
-          </span>
+          </SeverityText>
         )}
       </p>
       {index !== null && level && (
@@ -97,9 +63,9 @@ function AirData({ air, scale }: AirDataProps): ReactElement {
                 return (
                   <li key={type}>
                     {t.pollenTypes[type]},{' '}
-                    <span className={classNames('font-medium', TEXT_COLORS[severity])}>
+                    <SeverityText severity={severity} className="font-medium">
                       {label.toLocaleLowerCase(t.locale)}
-                    </span>
+                    </SeverityText>
                   </li>
                 );
               })}

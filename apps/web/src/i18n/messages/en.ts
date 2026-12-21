@@ -299,6 +299,28 @@ export const en = {
     sunset: 'Sunset'
   },
 
+  geomagnetic: {
+    title: 'Magnetic storms',
+    note: 'Kp index, NOAA',
+    loading: 'Loading geomagnetic data…',
+    unavailable: 'Geomagnetic data is unavailable right now.',
+    quiet: 'Calm',
+    active: 'Unsettled',
+    storm: (scale: number) => `G${scale} storm`,
+    about: {
+      quiet: 'No magnetic storm',
+      active: 'Raised activity, but no storm',
+      storm: {
+        1: 'Minor storm, auroras possible at high latitudes',
+        2: 'Moderate storm, auroras possible at high latitudes',
+        3: 'Strong storm, auroras possible at mid latitudes too',
+        4: 'Severe storm, auroras possible at mid latitudes too',
+        5: 'Extreme storm, auroras possible far from the poles'
+      }
+    },
+    forecast: 'Highest by day'
+  },
+
   forecast: {
     loading: 'Loading forecast…',
     offline: "The forecast will load as soon as you're back online.",

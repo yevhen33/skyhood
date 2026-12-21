@@ -20,6 +20,7 @@ import { useT } from '../../i18n';
 import { AirCard } from './AirCard';
 import { DaysCard } from './DaysCard';
 import { DetailsCard } from './DetailsCard';
+import { GeomagneticCard } from './GeomagneticCard';
 import { HoursCard } from './HoursCard';
 import { NowPanel } from './NowPanel';
 import { SunCard } from './SunCard';
@@ -173,6 +174,7 @@ export default function LoadedWeather({
         <div className="grid gap-4 md:gap-6 lg:order-5 lg:self-start">
           <AirCard place={place} />
           {days[0] && <SunCard day={days[0]} localNow={localNow} />}
+          <GeomagneticCard now={now} timeZone={timezone} today={today} />
         </div>
         <DetailsCard current={current} className="lg:order-2" />
         <Freshness
