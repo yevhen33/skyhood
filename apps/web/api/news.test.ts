@@ -341,7 +341,7 @@ describe('GET /api/news', () => {
       const url = new URL(input);
       if (url.host.startsWith('earthquake')) return sources.usgs(url);
       if (url.host.startsWith('eonet')) return sources.eonet(url);
-      return url.host.endsWith('gdacs.org') ? sources.gdacs(url) : sources.noaa(url);
+      return url.host === 'www.gdacs.org' ? sources.gdacs(url) : sources.noaa(url);
     });
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
@@ -431,7 +431,7 @@ describe('GET /api/news', () => {
     expect(body.unavailable).toEqual([]);
     expect(body.droughts).toEqual([]);
 
-    const asked = fetchMock.mock.calls.filter(([url]) => String(url).includes('gdacs.org'));
+    const asked = fetchMock.mock.calls.filter(([url]) => new URL(url).host === 'www.gdacs.org');
     expect(asked.map(([url]) => Object.fromEntries(new URL(url).searchParams))).toEqual([
       expect.objectContaining({
         eventlist: 'FL;DR',
