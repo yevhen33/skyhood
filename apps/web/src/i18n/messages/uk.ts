@@ -43,7 +43,7 @@ export const uk: Messages = {
     skipToContent: 'Перейти до вмісту',
     mainNav: 'Основна навігація',
     footerNav: 'Навігація внизу сторінки',
-    nav: { home: 'Головна', news: 'Новини', about: 'Про проєкт', contacts: 'Контакти' },
+    nav: { home: 'Головна', news: 'Новини', about: 'Про проєкт' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Конфіденційність',
     terms: 'Умови',

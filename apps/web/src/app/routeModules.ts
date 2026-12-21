@@ -22,7 +22,6 @@ export const routeModules = {
   city: () => import('../pages/CityPage/CityPage'),
   news: () => withPageMessages(import('../pages/NewsPage/NewsPage')),
   about: () => withPageMessages(import('../pages/AboutPage/AboutPage')),
-  contacts: () => withPageMessages(import('../pages/ContactsPage/ContactsPage')),
   privacy: () => withPageMessages(import('../pages/PrivacyPage/PrivacyPage')),
   terms: () => withPageMessages(import('../pages/TermsPage/TermsPage')),
   account: () => withPageMessages(import('../pages/AccountPage/AccountPage')),
@@ -43,7 +42,6 @@ const PATH_MODULES: Record<string, keyof typeof routeModules> = {
   '/search': 'search',
   '/news': 'news',
   '/about': 'about',
-  '/contacts': 'contacts',
   '/privacy': 'privacy',
   '/terms': 'terms'
 };

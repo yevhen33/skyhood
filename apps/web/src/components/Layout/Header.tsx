@@ -12,8 +12,7 @@ import { Wordmark } from '../Wordmark/Wordmark';
 const NAV_ITEMS = [
   { to: '/', key: 'home' },
   { to: '/news', key: 'news' },
-  { to: '/about', key: 'about' },
-  { to: '/contacts', key: 'contacts' }
+  { to: '/about', key: 'about' }
 ] as const;
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
