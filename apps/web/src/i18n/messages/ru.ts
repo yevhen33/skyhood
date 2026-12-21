@@ -47,7 +47,8 @@ export const ru: Messages = {
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Конфиденциальность',
     terms: 'Условия',
-    weatherDataBy: 'Данные о погоде:'
+    weatherDataBy: 'Данные о погоде:',
+    placesDataBy: 'места:'
   },
 
   language: {

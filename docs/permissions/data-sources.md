@@ -46,3 +46,37 @@ How this applies to us:
 - The NWS name and identifier are trademarks: we name NOAA as the source and link to the report, without logos.
 - Our status text is our own short summary next to a link to the dated report, and the page says it isn't an official warning service.
 - Abuse rules: "Know your data refresh frequency", "Request only the data that you need". The report is monthly; we read it at most every 15 minutes through the CDN cache.
+
+# Weather and places
+
+Checked on 2026-12-21.
+
+| Source                               | What we use                                                                             | Terms                                                      | Credit we show                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Open-Meteo                           | Forecast and air quality, called from the browser                                       | Free API for non-commercial use only; data under CC BY 4.0 | Footer on every page: "Weather data by Open-Meteo.com"                                 |
+| Open-Meteo Geocoding (GeoNames data) | City search, from the browser; city names for link previews, from `api/city-preview.ts` | GeoNames: CC BY, commercial use allowed                    | Footer: "places by GeoNames"                                                           |
+| BigDataCloud                         | The name of the user's own place, from the coordinates the browser gives                | Free client-side API with a fair use policy                | None: they don't ask for it and don't allow their name on our site beyond what we need |
+
+## Open-Meteo
+
+- "You may only use the free API services for non-commercial purposes." Commercial includes "Websites or apps that have subscriptions or display advertisements." ([Terms](https://open-meteo.com/en/terms)) **Ads or subscriptions need a paid plan** (API key, `customer-api.open-meteo.com`).
+- Limits: "Less than 10'000 API calls per day, 5'000 per hour and 600 per minute", counted by IP address and application. Our forecast calls come from each visitor's browser, so they count per visitor. `api/city-preview.ts` calls the geocoding API from Vercel's shared addresses, but its answers stay in the CDN cache.
+- "API data are offered under Attribution 4.0 International (CC BY 4.0)", with the credit "Weather data by Open-Meteo.com" linked to open-meteo.com: "You must include a link next to any location Open-Meteo data are displayed." ([Licence](https://open-meteo.com/en/licence)) Our footer is on every page.
+- Air quality comes from Copernicus (CAMS) through Open-Meteo; the licence page lists the underlying sources and doesn't ask apps to name them.
+
+## GeoNames
+
+- The geocoding API says "Location data based on GeoNames". ([Geocoding API](https://open-meteo.com/en/docs/geocoding-api))
+- "cc-by licence (creative commons attribution license). You should give credit to GeoNames when using data or web services with a link or another reference to GeoNames." "commercial usage is allowed". ([GeoNames export](https://www.geonames.org/export/))
+- Added to the footer next to Open-Meteo, in every language.
+
+## BigDataCloud
+
+[Fair use policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api), [Terms and conditions](https://www.bigdatacloud.com/terms-and-conditions).
+
+- The API "must only be used to convert current geo-coordinates obtained with permission from the calling client device", from the HTML5 Geolocation API, called from that client, not from a server. "Pre-stored coordinates, or coordinates belonging to another client or user, must not be passed to this endpoint." A breach can ban the IP from all their free APIs.
+- We call it from the browser with coordinates from `navigator.geolocation` (rounded). Never with searched or saved cities.
+- **To fix:** after a language switch the app asks for the name again with the coordinates kept for the session, instead of asking the browser for the current position. See #149.
+- No attribution is required, and "You may not use our name or logos or trademarks ... on any website of yours". The privacy page names them only as a service that receives the coordinates, with a link to their privacy policy, as the law requires; no logo.
+- Commercial use of the free API isn't addressed: check with them before ads or paid features.
+- Their privacy policy: coordinates are paired with the IP address to improve IP geolocation, "never associate[d] or store[d] ... with personal information". Our privacy page already says the coordinates go to them.
