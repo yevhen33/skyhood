@@ -55,7 +55,8 @@ export function Layout(): ReactElement {
         id="main"
         ref={mainRef}
         // While a page loads, the footer waits below the screen, so the content doesn't push it away.
-        className="mx-auto w-full max-w-308 flex-1 px-4 outline-none has-data-loading:min-h-dvh"
+        // An error that replaces the content keeps that height: a short page would pull it up.
+        className="mx-auto w-full max-w-308 flex-1 px-4 outline-none has-data-error:min-h-dvh has-data-loading:min-h-dvh"
         tabIndex={-1}>
         {!isWeatherPage && <OfflineNotice className="pt-4" />}
         <QueryErrorResetBoundary>
