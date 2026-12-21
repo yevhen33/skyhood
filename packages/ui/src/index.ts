@@ -23,6 +23,7 @@ export { Checkbox } from './components/Checkbox.tsx';
 export { Dialog } from './components/Dialog.tsx';
 export { IconButton } from './components/IconButton.tsx';
 export { Popover } from './components/Popover.tsx';
+export { usePopoverClose } from './components/popoverClose.ts';
 export { RadioPills } from './components/RadioPills.tsx';
 export { SegmentedControl } from './components/SegmentedControl.tsx';
 export { Select, TextArea, TextField } from './components/TextField.tsx';

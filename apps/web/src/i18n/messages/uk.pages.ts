@@ -1,3 +1,4 @@
+import { plural } from '../languages';
 import type { PageMessages } from './en.pages';
 
 export const ukPages: PageMessages = {
@@ -230,6 +231,7 @@ export const ukPages: PageMessages = {
     signIn: 'Продовжити з Google',
     signInFailed: 'Увійти не вдалося. Спробуйте ще раз.',
     profileTitle: 'Профіль',
+    sections: 'Розділи акаунта',
     avatarTitle: 'Аватар',
     avatarPreview: 'Попередній перегляд',
     avatarCharacter: 'Персонаж',
@@ -286,6 +288,9 @@ export const ukPages: PageMessages = {
   },
 
   friends: {
+    requestsCount: (count: number) =>
+      `${count} ${plural('uk-UA', count, { one: 'заявка', few: 'заявки', other: 'заявок' })} у друзі`,
+    more: (name: string) => `Ще для ${name}`,
     meta: { title: 'Друзі', description: 'Знаходьте людей у Skyhood і керуйте списком друзів.' },
     title: 'Друзі',
     lead: 'Знаходьте людей за іменем користувача й обирайте, хто бачить ваш профіль.',

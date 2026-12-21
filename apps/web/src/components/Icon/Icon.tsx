@@ -72,7 +72,21 @@ const PATHS = {
   ),
   chevron: <path d="M9 5.5 15.5 12 9 18.5" />,
   'chevron-up': <path d="m6 15 6-6 6 6" />,
-  'chevron-down': <path d="m6 9 6 6 6-6" />
+  'chevron-down': <path d="m6 9 6 6 6-6" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 13.8a6.5 6.5 0 0 1 3.5 5.7" />
+    </>
+  ),
+  // Round caps turn the zero-length lines into dots.
+  more: <path d="M5.5 12h0M12 12h0M18.5 12h0" strokeWidth={3} />
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -1,3 +1,4 @@
+import { plural } from '../languages';
 import type { PageMessages } from './en.pages';
 
 export const ruPages: PageMessages = {
@@ -230,6 +231,7 @@ export const ruPages: PageMessages = {
     signIn: 'Продолжить с Google',
     signInFailed: 'Войти не получилось. Попробуйте ещё раз.',
     profileTitle: 'Профиль',
+    sections: 'Разделы аккаунта',
     avatarTitle: 'Аватар',
     avatarPreview: 'Предпросмотр',
     avatarCharacter: 'Персонаж',
@@ -286,6 +288,9 @@ export const ruPages: PageMessages = {
   },
 
   friends: {
+    requestsCount: (count: number) =>
+      `${count} ${plural('ru-RU', count, { one: 'заявка', few: 'заявки', other: 'заявок' })} в друзья`,
+    more: (name: string) => `Ещё для ${name}`,
     meta: { title: 'Друзья', description: 'Находите людей в Skyhood и управляйте списком друзей.' },
     title: 'Друзья',
     lead: 'Находите людей по имени пользователя и выбирайте, кто видит ваш профиль.',

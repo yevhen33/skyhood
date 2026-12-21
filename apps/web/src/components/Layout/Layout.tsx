@@ -40,7 +40,8 @@ export function Layout(): ReactElement {
   }, [location.pathname, location.hash, isSearchPage]);
 
   return (
-    <div className="group/layout flex min-h-dvh flex-col">
+    // A tab bar fixed at the bottom (account pages on phones) would cover the end of the footer.
+    <div className="group/layout flex min-h-dvh flex-col has-data-tab-bar:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <a
         href="#main"
         className="sr-only z-30 rounded-full bg-primary px-6 py-3 font-sans text-sm font-medium text-on-primary focus:not-sr-only focus:absolute focus:top-2 focus:left-2">

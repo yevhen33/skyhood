@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, CARD, classNames, RadioPills, TextField } from '@skyhood/ui';
+import { Avatar, Button, CARD, classNames, RadioPills, TextField } from '@skyhood/ui';
 import { AccountError, type SignedIn } from '../../api/account';
 import { useUpdateProfile } from '../../hooks/useAccount';
 import type { PageMessages } from '../../i18n';
@@ -22,6 +22,7 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
   const t = usePageT();
   const text = t.account;
   const save = useUpdateProfile(account.id);
+  const name = account.profile.display_name ?? account.profile.username ?? account.email;
   const {
     register,
     handleSubmit,
@@ -56,9 +57,24 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
 
   return (
     <section aria-labelledby="profile-title" className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}>
-      <h2 id="profile-title" className="text-lg font-medium">
+      {/* The page title already says "account"; the card shows who it is. */}
+      <h2 id="profile-title" className="sr-only">
         {text.profileTitle}
       </h2>
+      <div className="flex items-center gap-4">
+        <Avatar
+          value={account.profile.avatar}
+          name={name}
+          size="lg"
+          className="max-sm:size-16 max-sm:text-lg"
+        />
+        <p className="grid min-w-0 wrap-anywhere">
+          <span className="text-lg font-medium">{name}</span>
+          {account.profile.username && (
+            <span className="text-text-secondary">@{account.profile.username}</span>
+          )}
+        </p>
+      </div>
       <form
         aria-labelledby="profile-title"
         className="grid gap-6"
