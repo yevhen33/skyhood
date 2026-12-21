@@ -31,7 +31,7 @@ export const en = {
     skipToContent: 'Skip to content',
     mainNav: 'Main',
     footerNav: 'Footer',
-    nav: { home: 'Home', news: 'News', about: 'About' },
+    nav: { news: 'News', about: 'About' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Privacy',
     terms: 'Terms',

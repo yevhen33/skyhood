@@ -9,10 +9,10 @@ import { SearchBox } from '../SearchBox/SearchBox';
 import { SettingsMenu } from '../SettingsMenu/SettingsMenu';
 import { Wordmark } from '../Wordmark/Wordmark';
 
+// No Home: the wordmark leads there. News is the one item that stays on phones.
 const NAV_ITEMS = [
-  { to: '/', key: 'home' },
-  { to: '/news', key: 'news' },
-  { to: '/about', key: 'about' }
+  { to: '/news', key: 'news', phone: true },
+  { to: '/about', key: 'about', phone: false }
 ] as const;
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -38,18 +38,17 @@ export function Header(): ReactElement {
         isSearchPage && 'max-md:hidden'
       )}>
       <div className="mx-auto flex h-14 max-w-308 items-center justify-between gap-4 px-4 text-sm md:h-16">
-        <div className="flex items-center gap-6 lg:gap-12">
+        <div className="flex items-center gap-4 md:gap-6 lg:gap-12">
           <Link to="/" className={classNames('rounded-sm', FOCUS_RING)}>
             <Wordmark />
           </Link>
-          <nav aria-label={t.layout.mainNav} className="max-md:hidden">
+          <nav aria-label={t.layout.mainNav}>
             <ul className="flex gap-4 lg:gap-8">
               {NAV_ITEMS.map(item => (
-                <li key={item.to}>
+                <li key={item.to} className={item.phone ? undefined : 'max-md:hidden'}>
                   <NavLink
                     to={item.to}
                     className={navLinkClass}
-                    end={item.to === '/'}
                     onPointerEnter={() => prefetchRoute(item.to)}
                     onFocus={() => prefetchRoute(item.to)}>
                     {t.layout.nav[item.key]}
