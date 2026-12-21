@@ -46,7 +46,7 @@ export function InviteLink(): ReactElement | null {
           <Button variant="secondary" onClick={copy} className="sm:justify-self-start">
             {text.copy}
           </Button>
-          <p role="status" className="text-sm text-text-secondary empty:hidden">
+          <p role="status" className="text-sm text-text-secondary empty:sr-only">
             {copyState === 'copied' && text.copied}
             {copyState === 'failed' && text.copyFailed}
           </p>

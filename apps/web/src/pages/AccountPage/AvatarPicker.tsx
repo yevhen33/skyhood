@@ -1,4 +1,4 @@
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Avatar,
   AVATAR_CHARACTERS,
@@ -50,6 +50,7 @@ export function AvatarPicker({ account }: { account: SignedIn }): ReactElement {
   const t = usePageT();
   const text = t.account;
   const save = useUpdateAvatar(account.id);
+  const sectionRef = useRef<HTMLElement>(null);
   const name = account.profile.display_name ?? account.profile.username ?? '';
   const saved = parseAvatar(account.profile.avatar);
   const [choice, setChoice] = useState<AvatarChoice | null>(saved);
@@ -76,7 +77,10 @@ export function AvatarPicker({ account }: { account: SignedIn }): ReactElement {
   const color = choice?.color ?? DEFAULT_AVATAR_COLOR;
 
   return (
-    <section aria-labelledby="avatar-title" className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}>
+    <section
+      ref={sectionRef}
+      aria-labelledby="avatar-title"
+      className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}>
       <h2 id="avatar-title" className="text-lg font-medium">
         {text.avatarTitle}
       </h2>
@@ -91,7 +95,16 @@ export function AvatarPicker({ account }: { account: SignedIn }): ReactElement {
           <figcaption className="text-xs text-text-muted">{text.avatarPreview}</figcaption>
         </figure>
         {choice && (
-          <Button variant="text" onClick={() => setChoice(null)}>
+          <Button
+            variant="text"
+            onClick={() => {
+              save.reset();
+              setChoice(null);
+              // The button goes away with the choice: the focus moves on to the characters.
+              sectionRef.current
+                ?.querySelector<HTMLInputElement>(`input[name="${groupName}-character"]`)
+                ?.focus();
+            }}>
             <Avatar value={null} name={name} className="mr-2 -ml-1" />
             {text.avatarInitials}
           </Button>

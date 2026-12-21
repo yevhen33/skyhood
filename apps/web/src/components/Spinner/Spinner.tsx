@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react';
 import { useT } from '../../i18n';
 
-const DELAYS = ['', '[animation-delay:150ms]', '[animation-delay:300ms]'];
+const DELAYS = [
+  '',
+  '[animation-delay:var(--sky-stagger)]',
+  '[animation-delay:calc(2*var(--sky-stagger))]'
+];
 
 /** Shown while the code of a page loads. */
 export function Spinner(): ReactElement {

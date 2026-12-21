@@ -205,6 +205,11 @@ describe('saved cities in the search', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Move Lviv up' }));
     expect(names()).toEqual(['Lviv', 'Kyiv']);
+    // Moving down moves the row itself: the focus must come back to its button.
+    await userEvent.click(screen.getByRole('button', { name: 'Move Lviv down' }));
+    expect(names()).toEqual(['Kyiv', 'Lviv']);
+    expect(screen.getByRole('button', { name: 'Move Lviv down' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Lviv up' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Lviv from favorites' }));
     expect(names()).toEqual(['Kyiv']);

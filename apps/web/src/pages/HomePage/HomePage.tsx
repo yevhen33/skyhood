@@ -21,7 +21,7 @@ function LocationNotice({ reason, city, onRetry }: LocationNoticeProps): ReactEl
   // Asking again only helps when the browser tried: a denied permission is picked up on its own.
   const canRetry = reason === 'timeout' || reason === 'unavailable';
   return (
-    <div role="status">
+    <div>
       <Notice
         icon="location"
         title={t.geolocation[reason]}
@@ -54,6 +54,11 @@ export default function HomePage(): ReactElement {
   return (
     <>
       <h1 className="sr-only">{t.home.heading}</h1>
+      {/* Always mounted, so that a fallback after "Detecting your location…" is announced; only
+          its title, not the buttons in the notice. */}
+      <p role="status" className="sr-only">
+        {data?.fallbackReason && t.geolocation[data.fallbackReason]}
+      </p>
       {data ? (
         <WeatherView
           place={data.place}

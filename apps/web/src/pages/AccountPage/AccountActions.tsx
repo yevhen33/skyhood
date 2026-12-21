@@ -32,7 +32,7 @@ export function AccountActions({ email }: { email: string }): ReactElement {
           {text.delete}
         </Button>
       </div>
-      <p role="status" className="text-sm text-danger empty:hidden">
+      <p role="status" className="text-sm text-danger empty:sr-only">
         {signOut.isError && text.failed}
       </p>
 
@@ -45,7 +45,7 @@ export function AccountActions({ email }: { email: string }): ReactElement {
         <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
           {text.deleteConfirm}
         </Button>
-        <p role="status" className="text-sm empty:hidden">
+        <p role="status" className="text-sm empty:sr-only">
           {remove.isPending && text.deleting}
           {remove.isError && <span className="text-danger">{text.failed}</span>}
         </p>

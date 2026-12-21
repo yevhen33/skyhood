@@ -64,7 +64,7 @@ export function PeopleSearch({ relationOf, isBusy, onAct }: PeopleSearchProps): 
           {text.search}
         </Button>
       </form>
-      <p role="status" className="text-sm text-text-secondary empty:hidden">
+      <p role="status" className="text-sm text-text-secondary empty:sr-only">
         {search.isPending && text.searching}
         {search.isSuccess && text.found(search.data.length)}
         {search.isError && <span className="text-danger">{peopleErrorText(search.error, t)}</span>}
