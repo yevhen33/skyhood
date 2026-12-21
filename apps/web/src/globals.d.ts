@@ -1,5 +1,7 @@
-/** ISO timestamp of the build, injected by Vite `define`. */
+/** Commit SHA on Vercel, else the build time; injected by Vite `define`. */
 declare const __BUILD_ID__: string;
+/** Sentry environment: production, develop, preview, local or the Vite mode. */
+declare const __SENTRY_ENVIRONMENT__: string;
 
 interface ImportMetaEnv {
   /** Sentry DSN. Unset: error reporting and Web Vitals are off and Sentry isn't even loaded. */

@@ -30,6 +30,17 @@ const productionHeaders = Object.fromEntries(
 // Identifies this build: busts the persisted query cache and names the Sentry release.
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? new Date().toISOString();
 
+// Sentry environment: production (main), develop (the test site), preview (other branches);
+// outside Vercel, local for a build and the Vite mode otherwise. Vercel builds every deployment
+// in production mode, so the mode alone can't tell them apart.
+function sentryEnvironment(mode: string): string {
+  if (process.env.VERCEL_ENV === 'production') return 'production';
+  if (process.env.VERCEL_ENV === 'preview') {
+    return process.env.VERCEL_GIT_COMMIT_REF === 'develop' ? 'develop' : 'preview';
+  }
+  return mode === 'production' ? 'local' : mode;
+}
+
 // Source maps are built only to be uploaded to Sentry, then deleted: they're never deployed.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
@@ -65,12 +76,13 @@ function seoPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // .env files live in the repository root, shared by all apps.
   envDir: '../..',
   define: {
     // Busts the persisted React Query cache whenever a new build ships (data shapes may change).
-    __BUILD_ID__: JSON.stringify(BUILD_ID)
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __SENTRY_ENVIRONMENT__: JSON.stringify(sentryEnvironment(mode))
   },
   plugins: [
     react(),
@@ -185,4 +197,4 @@ export default defineConfig({
       thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 }
     }
   }
-});
+}));
