@@ -1,0 +1,98 @@
+import {
+  connectionsSchema,
+  foundPeopleSchema,
+  type Connection,
+  type Person
+} from '../lib/peopleSchema';
+import { HttpError } from './http';
+import { getSupabase } from './supabase';
+
+export const FRIENDS_PATH = '/account/friends';
+
+// Messages that the functions in supabase/migrations raise.
+const ERROR_CODES = {
+  person_not_found: 'notFound',
+  request_not_found: 'notFound',
+  username_required: 'usernameRequired',
+  account_not_active: 'notActive',
+  too_many_requests: 'tooMany'
+} as const;
+
+export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES] | 'failed';
+
+export class PeopleError extends HttpError {
+  readonly code: PeopleErrorCode;
+
+  constructor(status: number, message: string) {
+    super(status, message);
+    this.name = 'PeopleError';
+    this.code = Object.hasOwn(ERROR_CODES, message)
+      ? ERROR_CODES[message as keyof typeof ERROR_CODES]
+      : 'failed';
+  }
+}
+
+interface Result {
+  data: unknown;
+  error: { message: string } | null;
+  status: number;
+}
+
+function unwrap({ data, error, status }: Result): unknown {
+  if (error) throw new PeopleError(status, error.message);
+  return data;
+}
+
+export async function searchPeople(query: string): Promise<Person[]> {
+  const supabase = await getSupabase();
+  return foundPeopleSchema.parse(unwrap(await supabase.rpc('search_people', { query })));
+}
+
+/** Everyone the user has something to do with. A friend the profile is hidden from is there twice. */
+export async function loadConnections(): Promise<Connection[]> {
+  const supabase = await getSupabase();
+  return connectionsSchema.parse(unwrap(await supabase.rpc('my_people')));
+}
+
+export type PeopleAction =
+  'ask' | 'accept' | 'decline' | 'cancel' | 'unfriend' | 'hide' | 'unhide' | 'block' | 'unblock';
+
+/** Does `action` of user `me` to `person`. Who may do what is decided by the database. */
+export async function changeConnection(
+  action: PeopleAction,
+  me: string,
+  person: string
+): Promise<void> {
+  const supabase = await getSupabase();
+  const run = (): PromiseLike<Result> => {
+    switch (action) {
+      case 'ask':
+        return supabase.rpc('send_friend_request', { person });
+      case 'accept':
+        return supabase.rpc('accept_friend_request', { person });
+      case 'block':
+        return supabase.rpc('block_person', { person });
+      case 'decline':
+        return supabase.from('friend_requests').delete().match({ from_user: person, to_user: me });
+      case 'cancel':
+        return supabase.from('friend_requests').delete().match({ from_user: me, to_user: person });
+      case 'unfriend': {
+        // Stored once per pair, the smaller id first.
+        const [user_a, user_b] = [me, person].sort();
+        return supabase.from('friendships').delete().match({ user_a, user_b });
+      }
+      case 'hide':
+        return supabase
+          .from('profile_hidden_from')
+          .insert({ owner_id: me, hidden_from_id: person });
+      case 'unhide':
+        return supabase
+          .from('profile_hidden_from')
+          .delete()
+          .match({ owner_id: me, hidden_from_id: person });
+      case 'unblock':
+        return supabase.from('blocks').delete().match({ blocker_id: me, blocked_id: person });
+    }
+  };
+  unwrap(await run());
+}

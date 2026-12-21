@@ -1,0 +1,38 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { changeConnection, loadConnections, searchPeople, type PeopleAction } from '../api/people';
+import { reportError } from '../lib/monitoring';
+import { isUnexpectedQueryError } from '../app/queryClient';
+
+// Not among the persisted queries (queryClient.ts): names of friends stay out of the browser's storage.
+export const PEOPLE_QUERY_KEY = ['people'];
+
+export function useConnections(me: string) {
+  return useQuery({
+    queryKey: [...PEOPLE_QUERY_KEY, me],
+    queryFn: loadConnections,
+    // Requests arrive while the tab is in the background.
+    refetchOnWindowFocus: true
+  });
+}
+
+/** Searches when asked, not on every key: the database counts searches. */
+export function useSearchPeople() {
+  return useMutation({ mutationFn: searchPeople });
+}
+
+export interface PeopleChange {
+  action: PeopleAction;
+  person: string;
+}
+
+export function useChangeConnection(me: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, person }: PeopleChange) => changeConnection(action, me, person),
+    onError: error => {
+      if (isUnexpectedQueryError(error)) reportError('Failed to change a connection', error);
+    },
+    // After an error too: it often means that the other person was faster.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY })
+  });
+}

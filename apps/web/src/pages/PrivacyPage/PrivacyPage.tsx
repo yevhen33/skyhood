@@ -105,6 +105,7 @@ export default function PrivacyPage(): ReactElement {
         {isAccountsEnabled() && (
           <Section title={text.accounts.title}>
             <p>{text.accounts.data}</p>
+            <p>{text.accounts.friends}</p>
             <p>{text.accounts.signIn}</p>
             <p>
               {text.accounts.storageBefore}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   deleteAccount,
   loadAccount,
@@ -10,18 +10,21 @@ import {
   type Account
 } from '../api/account';
 import type { ProfileFormValues } from '../lib/profileSchema';
+import { PEOPLE_QUERY_KEY } from './usePeople';
 
 // Not among the persisted queries (queryClient.ts): the profile is never written to the browser.
 const ACCOUNT_QUERY_KEY = ['account'];
 const SIGNED_OUT: Account = { signedIn: false, signInFailed: false };
 
+function forgetAccount(queryClient: QueryClient): void {
+  queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, SIGNED_OUT);
+  queryClient.removeQueries({ queryKey: PEOPLE_QUERY_KEY });
+}
+
 export function useAccount() {
   const queryClient = useQueryClient();
 
-  useEffect(
-    () => onSignedOut(() => queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, SIGNED_OUT)),
-    [queryClient]
-  );
+  useEffect(() => onSignedOut(() => forgetAccount(queryClient)), [queryClient]);
 
   return useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
 }
@@ -34,7 +37,7 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: signOut,
-    onSuccess: () => queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, SIGNED_OUT)
+    onSuccess: () => forgetAccount(queryClient)
   });
 }
 
@@ -42,7 +45,7 @@ export function useDeleteAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteAccount,
-    onSuccess: () => queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, SIGNED_OUT)
+    onSuccess: () => forgetAccount(queryClient)
   });
 }
 

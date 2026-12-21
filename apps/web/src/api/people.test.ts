@@ -1,0 +1,70 @@
+import { changeConnection, loadConnections, searchPeople, type PeopleAction } from './people';
+import { getSupabase } from './supabase';
+
+vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
+
+// The smaller id first, as friendships store them.
+const ME = 'bbbb';
+const ANN = 'aaaa';
+
+function mockClient(answer: unknown = { data: null, error: null, status: 200 }) {
+  const calls: unknown[] = [];
+  const query = (table: string, method: string) => ({
+    match: async (filter: unknown) => {
+      calls.push([table, method, filter]);
+      return answer;
+    }
+  });
+  vi.mocked(getSupabase).mockResolvedValue({
+    rpc: async (...args: unknown[]) => {
+      calls.push(args);
+      return answer;
+    },
+    from: (table: string) => ({
+      delete: () => query(table, 'delete'),
+      insert: async (row: unknown) => {
+        calls.push([table, 'insert', row]);
+        return answer;
+      }
+    })
+  } as unknown as Awaited<ReturnType<typeof getSupabase>>);
+  return calls;
+}
+
+describe('people', () => {
+  it('searches and loads connections', async () => {
+    const person = { id: ANN, username: 'ann', display_name: null };
+    const calls = mockClient({ data: [{ ...person, avatar: null }], error: null, status: 200 });
+    expect(await searchPeople('ann')).toEqual([person]);
+    mockClient({ data: [{ ...person, relation: 'friend' }], error: null, status: 200 });
+    expect(await loadConnections()).toEqual([{ ...person, relation: 'friend' }]);
+    expect(calls).toEqual([['search_people', { query: 'ann' }]]);
+  });
+
+  it.each<[PeopleAction, unknown[]]>([
+    ['ask', ['send_friend_request', { person: ANN }]],
+    ['accept', ['accept_friend_request', { person: ANN }]],
+    ['block', ['block_person', { person: ANN }]],
+    ['decline', ['friend_requests', 'delete', { from_user: ANN, to_user: ME }]],
+    ['cancel', ['friend_requests', 'delete', { from_user: ME, to_user: ANN }]],
+    ['unfriend', ['friendships', 'delete', { user_a: ANN, user_b: ME }]],
+    ['hide', ['profile_hidden_from', 'insert', { owner_id: ME, hidden_from_id: ANN }]],
+    ['unhide', ['profile_hidden_from', 'delete', { owner_id: ME, hidden_from_id: ANN }]],
+    ['unblock', ['blocks', 'delete', { blocker_id: ME, blocked_id: ANN }]]
+  ])('%s', async (action, call) => {
+    const calls = mockClient();
+    await changeConnection(action, ME, ANN);
+    expect(calls).toEqual([call]);
+  });
+
+  it.each([
+    ['person_not_found', 404, 'notFound'],
+    ['too_many_requests', 429, 'tooMany'],
+    ['username_required', 409, 'usernameRequired'],
+    ['account_not_active', 403, 'notActive'],
+    ['toString', 500, 'failed']
+  ])('turns %s into a code', async (message, status, code) => {
+    mockClient({ data: null, error: { message }, status });
+    await expect(changeConnection('ask', ME, ANN)).rejects.toMatchObject({ code, status });
+  });
+});

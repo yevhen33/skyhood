@@ -1,0 +1,91 @@
+import { useId, type ReactElement } from 'react';
+import { Button, CARD, classNames } from '@skyhood/ui';
+import type { PeopleAction } from '../../api/people';
+import { usePageT } from '../../i18n/pages';
+import { personName, type Person } from '../../lib/peopleSchema';
+
+export type ActOn = (action: PeopleAction, person: Person) => void;
+
+interface PersonRowProps {
+  person: Person;
+  actions: readonly PeopleAction[];
+  /** Said instead of buttons. */
+  note?: string;
+  isBusy: boolean;
+  onAct: ActOn;
+}
+
+export function PersonRow({ person, actions, note, isBusy, onAct }: PersonRowProps): ReactElement {
+  const text = usePageT().friends;
+  const nameId = useId();
+  const buttonId = useId();
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
+      <p id={nameId} className="grid min-w-0 flex-[1_1_10rem] wrap-anywhere">
+        <span className="font-medium">{personName(person)}</span>
+        {person.username && <span className="text-sm text-text-secondary">@{person.username}</span>}
+      </p>
+      {note && <p className="text-sm text-text-secondary">{note}</p>}
+      {actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {actions.map((action, index) => (
+            <Button
+              key={action}
+              id={`${buttonId}-${action}`}
+              // "Accept" alone says nothing in a list of buttons.
+              aria-labelledby={`${buttonId}-${action} ${nameId}`}
+              variant={index === 0 ? 'secondary' : 'text'}
+              disabled={isBusy}
+              onClick={() => onAct(action, person)}>
+              {text.actions[action]}
+            </Button>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+interface PeopleListProps {
+  title: string;
+  people: readonly Person[];
+  actionsFor: (person: Person) => readonly PeopleAction[];
+  /** Without it an empty list isn't shown at all. */
+  emptyText?: string;
+  isBusy: boolean;
+  onAct: ActOn;
+}
+
+export function PeopleList({
+  title,
+  people,
+  actionsFor,
+  emptyText,
+  isBusy,
+  onAct
+}: PeopleListProps): ReactElement | null {
+  const titleId = useId();
+  if (people.length === 0 && !emptyText) return null;
+  return (
+    <section aria-labelledby={titleId} className={classNames(CARD, 'p-5 md:p-8')}>
+      <h2 id={titleId} className="text-lg font-medium">
+        {title}
+      </h2>
+      {people.length === 0 ? (
+        <p className="mt-3 text-text-secondary">{emptyText}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {people.map(person => (
+            <PersonRow
+              key={person.id}
+              person={person}
+              actions={actionsFor(person)}
+              isBusy={isBusy}
+              onAct={onAct}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
