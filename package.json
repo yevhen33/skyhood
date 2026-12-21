@@ -16,6 +16,8 @@
     "build": "npm run build -w @skyhood/web --",
     "preview": "npm run preview -w @skyhood/web --",
     "ui": "npm run preview -w @skyhood/ui --",
+    "admin": "npm run dev -w @skyhood/admin --",
+    "build:admin": "npm run build -w @skyhood/admin --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

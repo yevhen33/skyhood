@@ -24,6 +24,8 @@ The repository uses npm workspaces: the app is in `apps/web`, the shared design 
 | `npm run build`               | Type-check and build to `apps/web/dist/`                 |
 | `npm run preview`             | Serve the production build                               |
 | `npm run ui`                  | Page with every shared component, on port 8009           |
+| `npm run admin`               | Admin panel (`apps/admin`) in development, on port 8010  |
+| `npm run build:admin`         | Production build of the admin panel                      |
 | `npm test`                    | Run unit and component tests (Vitest)                    |
 | `npm run test:coverage`       | Tests with coverage; fails below 90/85/90/90 %           |
 | `npm run e2e`                 | Playwright E2E smoke tests (run `npm run build` first)   |
@@ -115,6 +117,15 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 
 - **Error reporting (optional):** set `VITE_SENTRY_DSN` to send uncaught errors, error-boundary crashes and unexpected query errors (e.g. an API that changed shape) to Sentry, plus Web Vitals for a sample of visits (`VITE_SENTRY_TRACES_SAMPLE_RATE`, default 0.1). Unset, Sentry isn't even downloaded. Events are scrubbed in the browser: no user or IP, cookies, headers or query strings (which hold coordinates and search text), and no console breadcrumbs. Also enable _Prevent storing of IP addresses_ in the Sentry project. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, hidden source maps are uploaded and then deleted from `dist/`, so they are never served. The privacy page lists Sentry only in builds where it's enabled. See `.env.example`.
 
+### Admin panel
+
+`apps/admin` is a separate Next.js app for moderators and admins (#75), with its own Vercel project: **Root Directory** `apps/admin`, framework Next.js, the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and its address in the Supabase project's redirect URLs (`https://<admin address>/auth/callback`).
+
+- **Sign-in:** Google, then a code from an authenticator app (TOTP). The first time, staff scan a QR code to add it. Without the second factor the database refuses staff everything, so the panel can't be opened with a stolen password alone
+- **Who gets in:** `src/proxy.ts` checks every request: guests go to `/sign-in`, signed-in people who aren't active moderators or admins to `/no-access`, staff without the second factor to `/mfa`. The database checks the role and the factor again on every call (#168)
+- **No Supabase in the browser:** everything runs on the panel's server with the staff member's own session in cookies, never with the secret key. The CSP allows only our scripts and styles, with a nonce per request
+- **Locally:** `npm run db:start`, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (or the `VITE_` ones) from `npx supabase status` into `.env.local`, then `npm run admin`. Google sign-in needs the OAuth client from "Database" above. Make yourself an admin with the SQL there
+
 If a deployment breaks production, follow `docs/rollback.md`.
 
 `npm run preview` serves the build with the same headers, so CSP problems show up locally. When the app starts calling a new origin, add it to `connect-src` in `vercel.json` (a test fails if an API URL is missing).
@@ -148,6 +159,7 @@ apps/web/       The weather app
   public/       Icons, sky pictures (scripts/generate-sky.mjs) and static files
   scripts/      Bundle budget, Lighthouse summary, API in dev
   src/          See below
+apps/admin/     Admin panel for moderators and admins (Next.js)
 packages/ui/    Design tokens, Tailwind theme and shared components
 supabase/       Local database: configuration, migrations, permission tests
 ```

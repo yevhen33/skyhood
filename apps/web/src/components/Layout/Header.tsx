@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { classNames, FOCUS_RING, ICON_BUTTON } from '@skyhood/ui';
+import { classNames, FOCUS_RING, ICON_BUTTON, Wordmark } from '@skyhood/ui';
 import { prefetchRoute } from '../../app/routeModules';
+import { APP_NAME } from '../../config/pageHead';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
 import { Icon } from '../Icon/Icon';
 import { SearchBox } from '../SearchBox/SearchBox';
 import { SettingsMenu } from '../SettingsMenu/SettingsMenu';
-import { Wordmark } from '../Wordmark/Wordmark';
 
 // No Home: the wordmark leads there. News is the one item that stays on phones.
 const NAV_ITEMS = [
@@ -40,7 +40,7 @@ export function Header(): ReactElement {
       <div className="mx-auto flex h-14 max-w-308 items-center justify-between gap-4 px-4 text-sm md:h-16">
         <div className="flex items-center gap-4 md:gap-6 lg:gap-12">
           <Link to="/" className={classNames('rounded-sm', FOCUS_RING)}>
-            <Wordmark />
+            <Wordmark label={APP_NAME} />
           </Link>
           <nav aria-label={t.layout.mainNav}>
             <ul className="flex gap-4 lg:gap-8">

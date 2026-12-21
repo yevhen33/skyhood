@@ -47,11 +47,17 @@ jobs:
       - name: Design system tests
         run: npm test -w @skyhood/ui
 
+      - name: Admin panel tests
+        run: npm test -w @skyhood/admin
+
       - name: Build
         run: npm run build
 
       - name: Bundle size budget
         run: npm run size
+
+      - name: Admin panel build
+        run: npm run build:admin
 
   e2e:
     name: E2E (Playwright)

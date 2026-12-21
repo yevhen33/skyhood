@@ -33,3 +33,7 @@ playwright-report/
 
 # Vercel CLI project link
 .vercel/
+
+# Next.js
+.next/
+next-env.d.ts

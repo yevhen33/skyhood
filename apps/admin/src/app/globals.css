@@ -1,0 +1,5 @@
+/* The design system plus the Tailwind utilities used in the panel. */
+@import '@skyhood/ui/fonts.css';
+@import '@skyhood/ui/styles.css';
+
+@source '../**/*.tsx';
