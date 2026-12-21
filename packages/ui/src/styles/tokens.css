@@ -27,7 +27,8 @@
   --sky-warning: light-dark(#8a5a00, #f2be5c);
   --sky-danger: light-dark(#b42318, #ff8a80);
   --sky-track: light-dark(#e9eaee, #232e4b);
-  --sky-scrim: rgb(8 15 46 / 55%);
+  /* Darker in the dark theme: a navy veil is lost on a navy page. */
+  --sky-scrim: light-dark(rgb(8 15 46 / 55%), rgb(0 0 0 / 70%));
   /* Tints pictures of the sky, so white text on them stays readable. */
   --sky-navy: #0e1a42;
 

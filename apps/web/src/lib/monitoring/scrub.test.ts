@@ -26,6 +26,13 @@ describe('monitoring scrubbing', () => {
     });
   });
 
+  it('drops the time zone but keeps the rest of the culture context', () => {
+    const event = scrubEvent({
+      contexts: { culture: { locale: 'uk-UA', timezone: 'Europe/Kyiv' }, react: { version: '19' } }
+    });
+    expect(event.contexts).toEqual({ culture: { locale: 'uk-UA' }, react: { version: '19' } });
+  });
+
   it('removes the user, headers, cookies and query strings from events', () => {
     const event = scrubEvent({
       user: { ip_address: '1.2.3.4' },
@@ -40,7 +47,8 @@ describe('monitoring scrubbing', () => {
         { category: 'xhr', data: { url: FORECAST_URL } }
       ]
     });
-    expect(event.user).toBeUndefined();
+    // An empty geo stops Sentry from looking up the city from the connection.
+    expect(event.user).toEqual({ geo: {} });
     expect(event.request).toEqual({ url: 'https://weather.example/search' });
     expect(event.breadcrumbs).toEqual([
       { category: 'xhr', data: { url: 'https://api.open-meteo.com/v1/forecast' } }

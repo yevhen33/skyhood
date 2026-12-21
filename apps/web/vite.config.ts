@@ -104,7 +104,8 @@ export default defineConfig(({ mode }) => ({
           project: process.env.SENTRY_PROJECT,
           authToken: sentryAuthToken,
           release: { name: BUILD_ID },
-          sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
+          // Every map of the build, also the hidden ones turned on below, and even if the upload fails.
+          sourcemaps: { delete: true },
           telemetry: false
         })
       : null,
@@ -137,6 +138,8 @@ export default defineConfig(({ mode }) => ({
         ]
       },
       workbox: {
+        // Its maps would be built after the Sentry plugin deletes maps, and nothing needs them.
+        sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // Only link-preview bots need the social image.
         // The app shell is index.html; the per-route copies exist only for bots.
