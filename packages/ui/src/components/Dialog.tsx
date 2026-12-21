@@ -2,7 +2,9 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type MouseEvent,
+  type PointerEvent,
   type ReactElement,
   type ReactNode,
   type SyntheticEvent
@@ -19,20 +21,98 @@ interface DialogProps {
   children: ReactNode;
 }
 
+/** A downward flick faster than this (px/ms) closes the sheet wherever it is released. */
+const FLICK_VELOCITY = 0.5;
+/** A slow drag closes the sheet once it is pulled down by this share of its height. */
+const CLOSE_DISTANCE = 0.3;
+/** Pulling the sheet up meets this resistance: it follows the finger less and less. */
+const RUBBER_BAND = 0.55;
+
+interface Drag {
+  pointerId: number;
+  startY: number;
+  lastY: number;
+  lastTime: number;
+  velocity: number;
+}
+
+function rubberBand(offset: number, height: number): number {
+  return (offset * height * RUBBER_BAND) / (height + RUBBER_BAND * Math.abs(offset));
+}
+
 /**
- * A modal: a sheet at the bottom of a phone, a centered window from `sm` up.
- * The native <dialog> traps and returns focus and handles Escape, so there's no library that
- * would add <style> tags, which our CSP blocks.
+ * Calls `done` once the dialog's slide has finished, at once if there is none (reduced motion).
+ * Returns a function that cancels the call, for a dialog opened again while it slides away.
+ */
+function afterTransition(dialog: HTMLDialogElement, done: () => void): () => void {
+  const durations = getComputedStyle(dialog).transitionDuration.split(',').map(parseFloat);
+  if (!durations.some(duration => duration > 0.01)) {
+    done();
+    return () => {};
+  }
+  let finished = false;
+  const stop = () => {
+    finished = true;
+    dialog.removeEventListener('transitionend', onEnd);
+    clearTimeout(timer);
+  };
+  const finish = () => {
+    if (finished) return;
+    stop();
+    done();
+  };
+  const onEnd = (event: TransitionEvent) => {
+    if (event.target === dialog && event.propertyName === 'translate') finish();
+  };
+  dialog.addEventListener('transitionend', onEnd);
+  // transitionend never comes if the transition is interrupted or skipped.
+  const timer = setTimeout(finish, Math.max(...durations) * 1000 + 100);
+  return stop;
+}
+
+/**
+ * A modal: a sheet at the bottom of a phone, which can be pulled down to close it, and a centered
+ * window from `sm` up. The native <dialog> traps and returns focus and handles Escape, so there's
+ * no library that would add <style> tags, which our CSP blocks.
  */
 export function Dialog({ open, onClose, title, closeLabel, children }: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const cancelCloseRef = useRef<() => void>(() => {});
   const titleId = useId();
+  // The content stays while the sheet slides away, after `open` has turned false.
+  const [wasShown, setWasShown] = useState(open);
+  if (open && !wasShown) setWasShown(true);
+  const isShown = open || wasShown;
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog || dialog.open === open) return;
-    if (open) dialog.showModal();
-    else dialog.close();
+    if (!dialog) return;
+    if (open) {
+      cancelCloseRef.current();
+      if (!dialog.open) {
+        // Starts off screen and slides in: Safari doesn't animate @starting-style on a <dialog>.
+        dialog.dataset.offscreen = '';
+        dialog.showModal();
+        // The title, not the first button: a sheet opened by touch shows no focus outline on
+        // "Done", and a screen reader starts from the title.
+        titleRef.current?.focus();
+        // Applies the off-screen position before it is removed, so the move is animated.
+        dialog.getBoundingClientRect();
+      }
+      delete dialog.dataset.offscreen;
+      return;
+    }
+    if (!dialog.open) return;
+    // A sheet let go mid-drag slides away from where the finger left it.
+    dialog.style.translate = '';
+    dialog.dataset.offscreen = '';
+    cancelCloseRef.current = afterTransition(dialog, () => {
+      dialog.close();
+      delete dialog.dataset.offscreen;
+      setWasShown(false);
+    });
   }, [open]);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
@@ -44,6 +124,7 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
 
   // Browsers may close the dialog without asking, for example on a second Escape.
   const handleClose = () => {
+    setWasShown(false);
     if (open) onClose();
   };
 
@@ -52,9 +133,53 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     if (event.target === event.currentTarget) onClose();
   };
 
+  // Dragging the top of the sheet: it follows the finger 1:1, without the CSS transition.
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const dialog = ref.current;
+    // Only touch and pen: a mouse uses the button, and from `sm` up it's a window, not a sheet.
+    if (!dialog || event.pointerType === 'mouse' || 'offscreen' in dialog.dataset) return;
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      lastY: event.clientY,
+      lastTime: event.timeStamp,
+      velocity: 0
+    };
+    dialog.dataset.dragging = '';
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const dialog = ref.current;
+    if (!drag || !dialog || event.pointerId !== drag.pointerId) return;
+    const elapsed = event.timeStamp - drag.lastTime;
+    if (elapsed > 0) drag.velocity = (event.clientY - drag.lastY) / elapsed;
+    drag.lastY = event.clientY;
+    drag.lastTime = event.timeStamp;
+    const offset = event.clientY - drag.startY;
+    const y = offset >= 0 ? offset : rubberBand(offset, dialog.offsetHeight);
+    dialog.style.translate = `0 ${y}px`;
+  };
+
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const dialog = ref.current;
+    if (!drag || !dialog || event.pointerId !== drag.pointerId) return;
+    dragRef.current = null;
+    delete dialog.dataset.dragging;
+    const offset = event.clientY - drag.startY;
+    const flicked = drag.velocity > FLICK_VELOCITY;
+    const pulledFar = offset > dialog.offsetHeight * CLOSE_DISTANCE && drag.velocity >= 0;
+    // Closing keeps the dragged position: the slide away starts there (see the effect above).
+    if (event.type === 'pointerup' && (flicked || pulledFar)) onClose();
+    else dialog.style.translate = '';
+  };
+
   // Next to the app, so it doesn't inherit the colors of the place it was opened from.
   return createPortal(
-    // Escape is the keyboard way to do what a click on the backdrop does.
+    // Escape is the keyboard way to do what a click on the backdrop or a drag does.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
@@ -62,16 +187,32 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
       onCancel={handleCancel}
       onClose={handleClose}
       onClick={handleClick}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-lg border-0 bg-card p-0 font-sans text-text transition duration-300 backdrop:bg-scrim motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg starting:open:translate-y-8 starting:open:opacity-0">
-      {open && (
-        <div className="grid grid-cols-1 gap-4 p-6">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id={titleId} className="font-sans text-lg font-medium">
-              {title}
-            </h2>
-            <Button variant="text" onClick={onClose}>
-              {closeLabel}
-            </Button>
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 pb-[env(safe-area-inset-bottom)] font-sans text-text shadow-popover transition-[translate,opacity] duration-300 backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-300 data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:pb-0 sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0">
+      {isShown && (
+        <div className="grid grid-cols-1 gap-4 px-6 pb-6">
+          <div
+            className="-mx-6 grid touch-none gap-2 px-6 pt-2 sm:pt-6"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}>
+            {/* The grabber: a hint that the sheet can be pulled down. */}
+            <div
+              aria-hidden="true"
+              className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
+            />
+            <div className="flex items-center justify-between gap-4">
+              <h2
+                ref={titleRef}
+                id={titleId}
+                tabIndex={-1}
+                className="font-sans text-lg font-medium outline-none">
+                {title}
+              </h2>
+              <Button variant="text" onClick={onClose}>
+                {closeLabel}
+              </Button>
+            </div>
           </div>
           {children}
         </div>

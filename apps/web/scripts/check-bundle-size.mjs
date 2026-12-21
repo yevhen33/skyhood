@@ -8,7 +8,8 @@ const KB = 1024;
 const BUDGETS = {
   // Everything the browser downloads before the Home page can render.
   initialJs: 125 * KB,
-  initialCss: 8 * KB,
+  // Tailwind utilities for every page and the shared components; 8 kB until the phone sheet (#155).
+  initialCss: 9 * KB,
   // react-hook-form + resolvers, loaded only by the form pages.
   forms: 20 * KB
 };
