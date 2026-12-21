@@ -110,6 +110,8 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 
 - **Error reporting (optional):** set `VITE_SENTRY_DSN` to send uncaught errors, error-boundary crashes and unexpected query errors (e.g. an API that changed shape) to Sentry, plus Web Vitals for a sample of visits (`VITE_SENTRY_TRACES_SAMPLE_RATE`, default 0.1). Unset, Sentry isn't even downloaded. Events are scrubbed in the browser: no user or IP, cookies, headers or query strings (which hold coordinates and search text), and no console breadcrumbs. Also enable _Prevent storing of IP addresses_ in the Sentry project. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, hidden source maps are uploaded and then deleted from `dist/`, so they are never served. The privacy page lists Sentry only in builds where it's enabled. See `.env.example`.
 
+If a deployment breaks production, follow `docs/rollback.md`.
+
 `npm run preview` serves the build with the same headers, so CSP problems show up locally. When the app starts calling a new origin, add it to `connect-src` in `vercel.json` (a test fails if an API URL is missing).
 
 ## Features
