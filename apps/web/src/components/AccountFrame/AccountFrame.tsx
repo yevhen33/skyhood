@@ -38,7 +38,7 @@ function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
       <Button disabled={isLeaving} onClick={() => signIn.mutate(pathname + search)}>
         {text.signIn}
       </Button>
-      <p role="status" className="text-sm text-danger empty:hidden">
+      <p role="status" className="text-sm text-danger empty:sr-only">
         {!isLeaving && (signIn.isError || signInFailed) && text.signInFailed}
       </p>
     </section>

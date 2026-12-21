@@ -1,3 +1,5 @@
+'use client';
+
 import {
   useEffect,
   useId,
@@ -23,6 +25,8 @@ interface DialogProps {
 
 /** A downward flick faster than this (px/ms) closes the sheet wherever it is released. */
 const FLICK_VELOCITY = 0.5;
+/** A finger that stopped this long before letting go was holding, not flicking. */
+const FLICK_MAX_PAUSE_MS = 80;
 /** A slow drag closes the sheet once it is pulled down by this share of its height. */
 const CLOSE_DISTANCE = 0.3;
 /** Pulling the sheet up meets this resistance: it follows the finger less and less. */
@@ -79,6 +83,9 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dragRef = useRef<Drag | null>(null);
+  // A click that ends on the backdrop counts only if it also started there: not a text selection
+  // dragged out of the content.
+  const pressedBackdropRef = useRef(false);
   const cancelCloseRef = useRef<() => void>(() => {});
   const titleId = useId();
   // The content stays while the sheet slides away, after `open` has turned false.
@@ -128,9 +135,15 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     if (open) onClose();
   };
 
-  // The content fills the dialog, so a click that hits the dialog itself is on the backdrop.
+  // The content fills the dialog, padding included, so a click that hits the dialog itself is on
+  // the backdrop.
+  const handleBackdropPress = (event: PointerEvent<HTMLDialogElement>) => {
+    pressedBackdropRef.current = event.target === event.currentTarget;
+  };
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) onClose();
+    const pressedBackdrop = pressedBackdropRef.current;
+    pressedBackdropRef.current = false;
+    if (event.target === event.currentTarget && pressedBackdrop) onClose();
   };
 
   // Dragging the top of the sheet: it follows the finger 1:1, without the CSS transition.
@@ -170,12 +183,17 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     dragRef.current = null;
     delete dialog.dataset.dragging;
     const offset = event.clientY - drag.startY;
-    const flicked = drag.velocity > FLICK_VELOCITY;
-    const pulledFar = offset > dialog.offsetHeight * CLOSE_DISTANCE && drag.velocity >= 0;
+    const velocity = event.timeStamp - drag.lastTime > FLICK_MAX_PAUSE_MS ? 0 : drag.velocity;
+    const flicked = velocity > FLICK_VELOCITY;
+    const pulledFar = offset > dialog.offsetHeight * CLOSE_DISTANCE && velocity >= 0;
     // Closing keeps the dragged position: the slide away starts there (see the effect above).
     if (event.type === 'pointerup' && (flicked || pulledFar)) onClose();
     else dialog.style.translate = '';
   };
+
+  // Server rendering (the admin app): there is no body to portal into until the browser takes over,
+  // and a closed dialog shows nothing anyway.
+  if (typeof document === 'undefined') return <></>;
 
   // Next to the app, so it doesn't inherit the colors of the place it was opened from.
   return createPortal(
@@ -186,10 +204,12 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
       aria-labelledby={titleId}
       onCancel={handleCancel}
       onClose={handleClose}
+      onPointerDown={handleBackdropPress}
       onClick={handleClick}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 pb-[env(safe-area-inset-bottom)] font-sans text-text shadow-popover transition-[translate,opacity] duration-300 backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-300 data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:pb-0 sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0">
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0">
       {isShown && (
-        <div className="grid grid-cols-1 gap-4 px-6 pb-6">
+        // The safe area is padding of the content, not of the dialog: a tap there isn't on the backdrop.
+        <div className="grid grid-cols-1 gap-4 px-6 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))] sm:pb-6">
           <div
             className="-mx-6 grid touch-none gap-2 px-6 pt-2 sm:pt-6"
             onPointerDown={handlePointerDown}

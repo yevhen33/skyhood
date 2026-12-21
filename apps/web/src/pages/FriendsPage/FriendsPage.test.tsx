@@ -239,7 +239,7 @@ describe('friends page', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: 'Details' }), '  links ');
     await userEvent.click(dialog.getByRole('checkbox', { name: /also block/i }));
     await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
-    expect(await dialog.findByText(/report has been sent/i)).toBeVisible();
+    expect(await dialog.findByText(/report has been sent/i)).toHaveFocus();
     expect(api.reportPerson).toHaveBeenCalledWith('bob', 'spam', 'links');
     expect(api.changeConnection).toHaveBeenCalledWith('block', 'me', 'bob');
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }));

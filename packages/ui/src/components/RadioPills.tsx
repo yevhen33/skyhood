@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, type ComponentProps, type ReactElement } from 'react';
 import { classNames } from './classNames.ts';
 

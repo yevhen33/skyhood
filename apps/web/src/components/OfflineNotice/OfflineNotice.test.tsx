@@ -3,17 +3,17 @@ import { onlineManager } from '@tanstack/react-query';
 import { OfflineNotice } from './OfflineNotice';
 
 describe('OfflineNotice', () => {
-  it('appears while offline and disappears when the connection returns', () => {
+  it('fills its live region while offline and empties it when the connection returns', () => {
     render(<OfflineNotice />);
-    const banner = screen.getByRole('status', { hidden: true });
-    expect(banner).not.toBeVisible();
+    // Not hidden: screen readers announce only a region that was already in the tree.
+    const banner = screen.getByRole('status');
+    expect(banner).toBeEmptyDOMElement();
 
     act(() => onlineManager.setOnline(false));
-    expect(banner).toBeVisible();
     expect(banner).toHaveTextContent(/you're offline/i);
 
     act(() => onlineManager.setOnline(true));
-    expect(banner).not.toBeVisible();
+    expect(banner).toBeEmptyDOMElement();
   });
 
   it('follows the browser online/offline events', () => {

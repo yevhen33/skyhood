@@ -40,10 +40,12 @@ export function Footer({ className }: FooterProps): ReactElement {
           {t.layout.weatherDataBy}{' '}
           <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className={LINK}>
             Open-Meteo.com
+            <span className="sr-only">{t.common.opensInNewTab}</span>
           </a>
           , {t.layout.placesDataBy}{' '}
           <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className={LINK}>
             GeoNames
+            <span className="sr-only">{t.common.opensInNewTab}</span>
           </a>
         </p>
       </div>

@@ -12,6 +12,8 @@ import {
   shouldPersistQuery
 } from './queryClient';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
+import { AccountError } from '../api/account';
+import { PeopleError } from '../api/people';
 
 function getRetry() {
   const retry = createQueryClient().getDefaultOptions().queries?.retry;
@@ -27,6 +29,15 @@ describe('isUnexpectedQueryError', () => {
     expect(isUnexpectedQueryError(new HttpError(503, 'Unavailable'))).toBe(false);
     expect(isUnexpectedQueryError(new TypeError('Failed to fetch'))).toBe(false);
     expect(isUnexpectedQueryError(new DOMException('Aborted', 'AbortError'))).toBe(false);
+  });
+
+  it('reports database answers without a known code, not known ones or lost connections', () => {
+    expect(isUnexpectedQueryError(new PeopleError(403, 'permission denied for table'))).toBe(true);
+    expect(isUnexpectedQueryError(new AccountError(500, 'failed', 'boom'))).toBe(true);
+    expect(isUnexpectedQueryError(new PeopleError(404, 'person_not_found'))).toBe(false);
+    expect(isUnexpectedQueryError(new AccountError(409, 'usernameTaken', 'taken'))).toBe(false);
+    expect(isUnexpectedQueryError(new AccountError(0, 'failed', 'Failed to fetch'))).toBe(false);
+    expect(isUnexpectedQueryError(new PeopleError(429, 'too many'))).toBe(false);
   });
 });
 
@@ -65,6 +76,18 @@ describe('query cache persistence', () => {
       .filter(shouldPersistQuery)
       .map(query => query.queryKey[0]);
     expect(persisted.sort()).toEqual(['air-quality', 'current-place', 'forecast', 'place']);
+  });
+
+  it('persists a refused location, but not one that timed out', () => {
+    const client = new QueryClient();
+    const persisted = (fallbackReason: string) => {
+      client.setQueryData(CURRENT_PLACE_QUERY_KEY, { place: { name: 'Kyiv' }, fallbackReason });
+      const query = client.getQueryCache().find({ queryKey: CURRENT_PLACE_QUERY_KEY });
+      return query ? shouldPersistQuery(query) : undefined;
+    };
+    expect(persisted('denied')).toBe(true);
+    expect(persisted('timeout')).toBe(false);
+    expect(persisted('unavailable')).toBe(false);
   });
 
   it('does not persist failed or pending queries', () => {

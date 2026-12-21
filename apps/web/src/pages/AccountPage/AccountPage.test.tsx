@@ -231,6 +231,9 @@ describe('builds with and without accounts', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back to initials' }));
     expect(screen.getByRole('radio', { name: 'Winking' })).not.toBeChecked();
+    // The button is gone: the focus moves to the characters, and the old "Saved" goes too.
+    expect(screen.getByRole('radio', { name: 'Smiling' })).toHaveFocus();
+    expect(screen.queryByText('Saved')).toBeNull();
     await user.click(save());
     expect(api.updateAvatar).toHaveBeenLastCalledWith('user-1', null);
   });

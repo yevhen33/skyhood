@@ -39,8 +39,10 @@ describe('HomePage', () => {
 
     renderWithProviders(<HomePage />);
 
-    const notice = (await screen.findByText('Location access was denied')).closest('[role=status]');
-    expect(notice).toHaveTextContent('Showing weather for Kyiv.');
+    expect(await screen.findByText('Showing weather for Kyiv.')).toBeVisible();
+    // Only the title is announced, not the buttons in the notice.
+    const announced = screen.getAllByRole('status').map(region => region.textContent);
+    expect(announced).toContain('Location access was denied');
     // Asking again can't help until the browser allows it.
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Find your city' })).toHaveAttribute('href', '/search');
@@ -56,10 +58,9 @@ describe('HomePage', () => {
 
     renderWithProviders(<HomePage />);
 
-    const notice = (await screen.findByText('Доступ к местоположению запрещён')).closest(
-      '[role=status]'
-    );
-    expect(notice).toHaveTextContent('Показываем погоду для города Киев.');
+    expect(await screen.findByText('Показываем погоду для города Киев.')).toBeVisible();
+    const announced = screen.getAllByRole('status').map(region => region.textContent);
+    expect(announced).toContain('Доступ к местоположению запрещён');
     expect(await screen.findByRole('heading', { name: 'Киев' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: '7 дней' })).toBeInTheDocument();
   });

@@ -51,6 +51,8 @@
   /* p-1 is 4px, p-4 is 16px: keep to the steps 1, 2, 4, 6, 8, 12, 16 and 24. */
   --spacing: 0.25rem;
 
+  --radius-2xs: 0.125rem;
+  --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
@@ -113,6 +115,12 @@
   --sky-primary: #f1f3f8;
   --sky-on-primary: #0a1020;
   --sky-accent: #ffffff;
+  --sky-accent-soft: rgb(255 255 255 / 16%);
+  /* The dark theme's status colors: readable on the dark glass in either theme. */
+  --sky-good: #6fcf9b;
+  --sky-warning: #f2be5c;
+  --sky-danger: #ff8a80;
+  --sky-track: rgb(255 255 255 / 25%);
   --sky-sun: #ffc22e;
   --sky-moon: #ffffff;
   --sky-moon-disc: #7fa0ff;

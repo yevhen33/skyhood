@@ -1,3 +1,5 @@
+'use client';
+
 import {
   useEffect,
   useId,
@@ -44,8 +46,19 @@ export function Popover({
     function handlePointerDown(event: PointerEvent): void {
       if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
     }
+    // Safari doesn't focus a clicked button, so focus may be outside the popover and its own
+    // keydown never fires: Escape is caught on the document too.
+    function handleDocumentKeyDown(event: globalThis.KeyboardEvent): void {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (rootRef.current?.contains(document.activeElement)) return;
+      setIsOpen(false);
+    }
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+    };
   }, [isOpen]);
 
   const close = () => {

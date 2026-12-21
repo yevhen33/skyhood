@@ -43,7 +43,8 @@ function json(
   return Response.json(body, {
     status,
     headers: {
-      'Cache-Control': 'public, max-age=60',
+      // A browser or proxy keeps no error: "Retry" must reach us.
+      'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store',
       'Vercel-CDN-Cache-Control': `max-age=${cacheSeconds}, stale-while-revalidate=${4 * cacheSeconds}`
     }
   });

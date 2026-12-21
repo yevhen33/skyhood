@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, classNames, FOCUS_RING, IconButton } from '@skyhood/ui';
 import { useCityTemperatures } from '../../hooks/queries';
@@ -81,6 +81,19 @@ export function FavoritesEditor({ onDone }: FavoritesEditorProps): ReactElement 
   const moveFavorite = usePlacesStore(state => state.moveFavorite);
   const removeFavorite = usePlacesStore(state => state.removeFavorite);
   const doneRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  // React moves a city down by moving its own row, and moving a node drops the focus inside it.
+  const movedRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const moved = movedRef.current;
+    movedRef.current = null;
+    if (!moved) return;
+    listRef.current?.querySelector<HTMLButtonElement>(`[data-move="${moved}"]`)?.focus();
+  }, [favorites]);
+  const move = (id: number, direction: -1 | 1) => {
+    movedRef.current = `${id}:${direction}`;
+    moveFavorite(id, direction);
+  };
 
   return (
     <section aria-label={t.places.favoriteCities}>
@@ -90,7 +103,7 @@ export function FavoritesEditor({ onDone }: FavoritesEditorProps): ReactElement 
           {t.common.done}
         </Button>
       </div>
-      <ul>
+      <ul ref={listRef}>
         {favorites.map((place, index) => {
           const isFirst = index === 0;
           const isLast = index === favorites.length - 1;
@@ -101,13 +114,15 @@ export function FavoritesEditor({ onDone }: FavoritesEditorProps): ReactElement 
               <IconButton
                 label={t.places.moveUp(place.name)}
                 aria-disabled={isFirst || undefined}
-                onClick={() => moveFavorite(place.id, -1)}>
+                data-move={`${place.id}:-1`}
+                onClick={() => move(place.id, -1)}>
                 <Icon name="chevron-up" size={20} />
               </IconButton>
               <IconButton
                 label={t.places.moveDown(place.name)}
                 aria-disabled={isLast || undefined}
-                onClick={() => moveFavorite(place.id, 1)}>
+                data-move={`${place.id}:1`}
+                onClick={() => move(place.id, 1)}>
                 <Icon name="chevron-down" size={20} />
               </IconButton>
               <IconButton

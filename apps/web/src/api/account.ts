@@ -17,7 +17,7 @@ const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
 export type AccountErrorCode = 'usernameTaken' | 'notActive' | 'failed';
 
-/** An HttpError, so that React Query treats it like the other APIs: retries and reports. */
+/** An HttpError, so that React Query retries it like the other APIs; only `failed` is reported. */
 export class AccountError extends HttpError {
   readonly code: AccountErrorCode;
 
@@ -63,7 +63,11 @@ export async function loadAccount(): Promise<Account> {
   clearCallback();
 
   const { data, error } = await supabase.auth.getSession();
-  if (error) throw new AccountError(error.status ?? 0, 'failed', error.message);
+  // Only a lost connection is worth a retry. A refresh token that expired or was revoked (signed
+  // out everywhere, account deleted elsewhere) has already been cleared: that's just signed out.
+  if (error?.name === 'AuthRetryableFetchError') {
+    throw new AccountError(0, 'failed', error.message);
+  }
   if (!data.session) {
     return { signedIn: false, signInFailed: isFailedCallback || initError !== null };
   }

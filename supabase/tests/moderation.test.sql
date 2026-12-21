@@ -168,5 +168,46 @@ select results_eq(
   'deleting an account keeps the decisions about it, without the person'
 );
 
+-- From the code review (#178)
+
+reset role;
+update public.profiles set username = 'bee' where id = pg_temp.id('b');
+set local role authenticated;
+select pg_temp.sign_in('w', 'aal1');
+select public.report_person(pg_temp.id('m'), 'spam');
+select public.report_person(pg_temp.id('a'), 'spam');
+
+select pg_temp.sign_in('m');
+select throws_ok($$ select public.take_reports(pg_temp.id('m')) $$, 'PT403', 'not_yourself',
+  'a moderator cannot take reports about themselves');
+select throws_ok($$ select public.close_reports(pg_temp.id('m'), 'no_violation', 'all fine') $$, 'PT403',
+  'not_yourself', 'or close them as no violation');
+select throws_ok($$ select public.close_reports(pg_temp.id('a'), 'no_violation', 'all fine') $$, 'PT403',
+  'not_allowed', 'or close reports about an admin');
+select pg_temp.sign_in('v');
+select throws_ok($$ select public.take_reports(pg_temp.id('m')) $$, 'PT403', 'not_allowed',
+  'or about another moderator');
+select pg_temp.sign_in('a');
+select results_eq($$ select public.take_reports(pg_temp.id('m')) $$, array[1], 'an admin takes them');
+
+reset role;
+update public.user_access set status = 'suspended', suspended_until = now() - interval '1 day'
+where user_id = pg_temp.id('v');
+set local role authenticated;
+select pg_temp.sign_in('v');
+select ok((select count(*) from public.user_access) > 1, 'a moderator whose suspension ran out reads again');
+
+reset role;
+insert into public.friend_requests (from_user, to_user) values (pg_temp.id('w'), pg_temp.id('b'));
+update public.user_access set status = 'banned' where user_id = pg_temp.id('w');
+set local role authenticated;
+select pg_temp.sign_in('b', 'aal1');
+select throws_ok($$ select public.accept_friend_request(pg_temp.id('w')) $$, 'PT404', 'request_not_found',
+  'a request from a banned person cannot be accepted');
+select throws_ok($$ select public.send_friend_request(pg_temp.id('w')) $$, 'PT404', 'person_not_found',
+  'and asking them back does not make friends');
+reset role;
+select results_eq($$ select count(*)::int from public.friendships $$, array[0], 'no friendship was made');
+
 select * from finish();
 rollback;

@@ -8,7 +8,7 @@ export const FOCUS_RING =
 
 /** The look of a link inside a text. */
 export const TEXT_LINK = classNames(
-  'rounded-[0.125rem] text-accent underline underline-offset-2 hover:decoration-2',
+  'rounded-2xs text-accent underline underline-offset-2 hover:decoration-2',
   FOCUS_RING
 );
 

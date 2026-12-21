@@ -52,4 +52,52 @@ describe('Dialog', () => {
     await user.click(dialog);
     expect(screen.queryByText('Units')).not.toBeInTheDocument();
   });
+
+  it('stays open when a text selection started inside ends on the backdrop', async () => {
+    const { dialog } = await openDialog();
+    fireEvent.pointerDown(screen.getByText('Units'));
+    fireEvent.click(dialog);
+    expect(screen.getByText('Units')).toBeInTheDocument();
+  });
+
+  describe('dragged down by a finger', () => {
+    HTMLElement.prototype.setPointerCapture ??= () => {};
+
+    function touch(target: Element, type: string, clientY: number, timeStamp: number) {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperties(event, {
+        pointerType: { value: 'touch' },
+        pointerId: { value: 1 },
+        clientY: { value: clientY },
+        timeStamp: { value: timeStamp }
+      });
+      fireEvent(target, event);
+    }
+
+    // jsdom has no layout: a 400 px sheet, so 40 px is a short pull.
+    async function openSheet() {
+      const opened = await openDialog();
+      Object.defineProperty(opened.dialog, 'offsetHeight', { value: 400 });
+      return opened;
+    }
+
+    it('closes after a quick flick', async () => {
+      const { dialog } = await openSheet();
+      const grip = screen.getByRole('heading', { name: 'Settings' });
+      touch(grip, 'pointerdown', 100, 1000);
+      touch(grip, 'pointermove', 140, 1040);
+      touch(grip, 'pointerup', 140, 1050);
+      expect(dialog).not.toHaveAttribute('data-dragging');
+      expect(screen.queryByText('Units')).not.toBeInTheDocument();
+    });
+
+    it('stays open when the finger stopped before letting go', async () => {
+      await openSheet();
+      const grip = screen.getByRole('heading', { name: 'Settings' });
+      touch(grip, 'pointerdown', 100, 1000);
+      touch(grip, 'pointermove', 140, 1040);
+      touch(grip, 'pointerup', 140, 2000);
+      expect(screen.getByText('Units')).toBeInTheDocument();
+    });
+  });
 });

@@ -11,6 +11,7 @@ describe('toUserMessage', () => {
     [new TypeError('Failed to fetch'), /check your internet connection/i],
     [new InvalidResponseError('https://x', 'bad'), /unexpected data/],
     [new Error('Cannot read properties of undefined'), new RegExp(GENERIC_ERROR_MESSAGE)],
+    [new TypeError('Cannot read properties of undefined'), new RegExp(GENERIC_ERROR_MESSAGE)],
     ['a string', new RegExp(GENERIC_ERROR_MESSAGE)]
   ])('maps %o to a friendly message', (error, expected) => {
     const message = toUserMessage(error);

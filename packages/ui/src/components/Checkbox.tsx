@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { classNames, FOCUS_RING } from './classNames.ts';
 
@@ -23,7 +25,7 @@ export function Checkbox({ label, error, id, className, ...rest }: CheckboxProps
             aria-describedby={error ? `${fieldId}-error` : undefined}
             className={classNames(
               // The area to hit is larger than the box.
-              'peer size-5 cursor-pointer appearance-none rounded-[0.25rem] border border-border-strong bg-card transition-colors before:absolute before:-inset-3 checked:border-primary checked:bg-primary enabled:hover:border-text aria-invalid:border-danger',
+              'peer size-5 cursor-pointer appearance-none rounded-xs border border-border-strong bg-card transition-colors before:absolute before:-inset-3 checked:border-primary checked:bg-primary enabled:hover:border-text aria-invalid:border-danger',
               FOCUS_RING,
               className
             )}

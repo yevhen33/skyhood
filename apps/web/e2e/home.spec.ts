@@ -15,7 +15,11 @@ test.describe('Home', () => {
 
   test('falls back to Kyiv and explains why when location is denied', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText(/Location access was denied/)).toBeVisible();
+    await expect(page.getByText(/Showing weather for Kyiv/)).toBeVisible();
+    // The reason is shown in the notice and announced once.
+    await expect(
+      page.getByRole('status').filter({ hasText: /Location access was denied/ })
+    ).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Kyiv', level: 2 })).toBeVisible();
   });
 });
