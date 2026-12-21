@@ -36,11 +36,24 @@ export interface EventLike {
   };
   user?: unknown;
   breadcrumbs?: BreadcrumbLike[];
+  contexts?: { culture?: Record<string, unknown> } & Record<string, unknown>;
 }
 
-/** No user, no IP, no cookies or headers, no query strings, scrubbed breadcrumbs. */
+/**
+ * Sentry looks up the sender's city from the connection for an event with no `user.geo`, even
+ * when told not to keep the IP (checked on 2026-12-21). An empty one leaves nothing to look up.
+ */
+const NO_USER = { geo: {} };
+
+/** No user or location, no cookies or headers, no query strings, scrubbed breadcrumbs. */
 export function scrubEvent<T extends EventLike>(event: T): T {
-  const scrubbed: T = { ...event, user: undefined };
+  const scrubbed: T = { ...event, user: NO_USER };
+  if (event.contexts?.culture) {
+    // The time zone tells the region the person is in.
+    const culture = { ...event.contexts.culture };
+    delete culture.timezone;
+    scrubbed.contexts = { ...event.contexts, culture };
+  }
   if (event.request) {
     scrubbed.request = {
       url: event.request.url === undefined ? undefined : stripQuery(event.request.url)
