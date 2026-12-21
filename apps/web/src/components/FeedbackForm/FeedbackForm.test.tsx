@@ -18,7 +18,7 @@ async function fillValidForm() {
 describe('FeedbackForm', () => {
   it('shows accessible validation errors for an empty form', async () => {
     const fetchMock = mockFetch({});
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -33,7 +33,7 @@ describe('FeedbackForm', () => {
   });
 
   it('validates the email format and the optional message length', async () => {
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
 
     await userEvent.type(screen.getByLabelText(/email/i), 'not-an-email');
     await userEvent.type(screen.getByLabelText(/your message/i), 'short');
@@ -45,7 +45,7 @@ describe('FeedbackForm', () => {
 
   it('sends a valid submission, trims values and resets the form', async () => {
     const fetchMock = mockFetch({ '/api/contact': () => jsonResponse({ ok: true }) });
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
     await fillValidForm();
     await userEvent.type(screen.getByLabelText(/full name/i), '  ');
 
@@ -70,7 +70,7 @@ describe('FeedbackForm', () => {
   it('shows progress and blocks a second submit while sending', async () => {
     let answer: (response: Response) => void = () => {};
     mockFetch({ '/api/contact': () => new Promise<Response>(resolve => (answer = resolve)) });
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
     await fillValidForm();
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -84,7 +84,7 @@ describe('FeedbackForm', () => {
   it('keeps what was typed when sending fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockFetch({ '/api/contact': () => jsonResponse({ error: 'send_failed' }, 502) });
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
     await fillValidForm();
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -96,7 +96,7 @@ describe('FeedbackForm', () => {
   });
 
   it('translates validation errors already on screen when the language changes', async () => {
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(screen.getByText('Email is required')).toBeInTheDocument();
 
@@ -110,7 +110,7 @@ describe('FeedbackForm', () => {
   });
 
   it('links the consent checkbox to our own privacy page', () => {
-    renderWithProviders(<FeedbackForm />);
+    renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
     expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute(
       'href',
       '/privacy'

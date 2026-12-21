@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('IdeaForm', () => {
   it('keeps submit focusable and explains what is missing on submit', async () => {
     const fetchMock = mockFetch({});
-    renderWithProviders(<IdeaForm />);
+    renderWithProviders(<IdeaForm labelledBy="idea-title" />);
     const submit = screen.getByRole('button', { name: 'Send' });
     expect(submit).toBeEnabled();
 
@@ -26,7 +26,7 @@ describe('IdeaForm', () => {
 
   it('allows spaces while typing and sends trimmed values', async () => {
     const fetchMock = mockFetch({ '/api/contact': () => jsonResponse({ ok: true }) });
-    renderWithProviders(<IdeaForm />);
+    renderWithProviders(<IdeaForm labelledBy="idea-title" />);
 
     await userEvent.type(screen.getByLabelText(/full name/i), ' Ann Lee ');
     await userEvent.type(screen.getByLabelText(/^your idea/i), 'Add hourly forecast');
@@ -46,7 +46,7 @@ describe('IdeaForm', () => {
   });
 
   it('says up front that ideas are emailed and links to the privacy page', () => {
-    renderWithProviders(<IdeaForm />);
+    renderWithProviders(<IdeaForm labelledBy="idea-title" />);
     expect(screen.getByText(/sent to the author by email/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'privacy page' })).toHaveAttribute('href', '/privacy');
   });

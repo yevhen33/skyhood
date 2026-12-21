@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react';
 import { CARD, classNames } from '@skyhood/ui';
+import { Disclosure } from '../../components/Disclosure/Disclosure';
+import { FeedbackForm } from '../../components/FeedbackForm/FeedbackForm';
 import { IdeaForm } from '../../components/IdeaForm/IdeaForm';
+import { ProjectLinks } from '../../components/ProjectLinks/ProjectLinks';
 import { TextPage } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import type { PageMessages } from '../../i18n';
@@ -17,7 +20,8 @@ function securityText(texts: PageMessages['about']['features']['security']): str
 }
 
 export default function AboutPage(): ReactElement {
-  const text = usePageT().about;
+  const t = usePageT();
+  const text = t.about;
   usePageMeta(text.meta.title, text.meta.description);
 
   return (
@@ -39,7 +43,27 @@ export default function AboutPage(): ReactElement {
         ))}
       </ul>
 
-      <IdeaForm />
+      <section
+        aria-labelledby="contact-title"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-12">
+        <div className="grid content-start gap-4">
+          <div className="grid gap-2">
+            <h2 id="contact-title" className="text-xl">
+              {text.contactTitle}
+            </h2>
+            <p className="text-sm text-pretty text-text-secondary">{text.contactLead}</p>
+          </div>
+          <ProjectLinks />
+        </div>
+        <div className="grid content-start gap-4 lg:col-span-2">
+          <Disclosure id="feedback" title={t.forms.feedback.title} titleId="feedback-title">
+            <FeedbackForm labelledBy="feedback-title" />
+          </Disclosure>
+          <Disclosure id="idea" title={t.forms.idea.title} titleId="idea-title">
+            <IdeaForm labelledBy="idea-title" />
+          </Disclosure>
+        </div>
+      </section>
     </TextPage>
   );
 }
