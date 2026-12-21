@@ -50,7 +50,7 @@ describe('NewsPage', () => {
   it('lists droughts beside the events and credits GDACS', async () => {
     renderNews();
     const drought = await screen.findByRole('link', {
-      name: /^Angola, Congo - Kinshasa, Congo - Brazzaville and 3 more/
+      name: /^Central Africa/
     });
     expect(drought).toHaveAttribute('href', expect.stringContaining('eventtype=DR'));
     expect(screen.getByText('since December 21, 2025')).toBeInTheDocument();
