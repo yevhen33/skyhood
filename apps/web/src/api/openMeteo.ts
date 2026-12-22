@@ -66,7 +66,8 @@ const HOURLY_FIELDS = [
   'wind_speed_10m',
   'is_day',
   'pressure_msl',
-  'uv_index'
+  'uv_index',
+  'wind_gusts_10m'
 ].join(',');
 
 export const MIN_SEARCH_LENGTH = 2;
@@ -191,7 +192,7 @@ function dayPrecipitation(hours: HourlyForecast[]): DayPrecipitation | null {
 export function toForecast(data: ForecastResponse): Forecast {
   const { current, daily, hourly } = data;
 
-  // Open-Meteo gives precipitation and UV for the hour that ends at `time`, the rest for `time`
+  // Open-Meteo gives precipitation, UV and gusts for the hour that ends at `time`, the rest for `time`
   // itself. An hour of ours starts at `time`, so those come from the next entry; the very last hour
   // has none.
   const hours: HourlyForecast[] = hourly.time.map((time, i) => ({
@@ -205,7 +206,8 @@ export function toForecast(data: ForecastResponse): Forecast {
     // Unknown counts as day: a sun icon is a safer default than a moon at noon.
     isDay: (hourly.is_day[i] ?? 1) !== 0,
     pressure: hourly.pressure_msl[i] ?? null,
-    uvIndex: hourly.uv_index[i + 1] ?? null
+    uvIndex: hourly.uv_index[i + 1] ?? null,
+    windGusts: hourly.wind_gusts_10m[i + 1] ?? null
   }));
 
   const days: DailyForecast[] = daily.time.map((date, i) => ({

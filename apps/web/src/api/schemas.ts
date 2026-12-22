@@ -86,7 +86,8 @@ export const forecastResponseSchema = z.object({
     wind_speed_10m: nullableNumbers,
     is_day: nullableNumbers,
     pressure_msl: nullableNumbers,
-    uv_index: nullableNumbers
+    uv_index: nullableNumbers,
+    wind_gusts_10m: nullableNumbers
   })
 });
 

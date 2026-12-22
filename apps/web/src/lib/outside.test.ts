@@ -23,6 +23,7 @@ function hourly(changes: Record<number, HourChanges> = {}, all: HourChanges = {}
       isDay: hour >= 5 && hour < 21,
       pressure: 1015,
       uvIndex: 3,
+      windGusts: 5,
       ...all,
       ...(date === TODAY ? changes[hour] : undefined)
     }))
