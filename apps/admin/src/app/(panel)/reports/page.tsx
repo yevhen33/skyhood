@@ -43,7 +43,7 @@ export default async function ReportsPage({
   return (
     <div className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-2xl md:text-3xl">{messages.nav.reports}</h1>
+        <h1 className="text-2xl">{messages.nav.reports}</h1>
         <p className="text-text-secondary">{text.lead}</p>
       </header>
       {queue ? (

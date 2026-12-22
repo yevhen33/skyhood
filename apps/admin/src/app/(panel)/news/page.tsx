@@ -112,7 +112,7 @@ export default async function NewsPage(): Promise<ReactElement> {
   return (
     <div className="grid max-w-5xl gap-6">
       <header className="grid gap-2">
-        <h1 className="text-2xl md:text-3xl">{messages.nav.news}</h1>
+        <h1 className="text-2xl">{messages.nav.news}</h1>
         <p className="text-text-secondary">{text.lead}</p>
       </header>
 

@@ -64,7 +64,7 @@ export default async function ActionLogPage({ searchParams }: LogPageProps): Pro
   return (
     <div className="grid gap-6">
       <header className="grid max-w-3xl gap-2">
-        <h1 className="text-2xl md:text-3xl">{messages.nav.log}</h1>
+        <h1 className="text-2xl">{messages.nav.log}</h1>
         <p className="text-text-secondary">{text.lead}</p>
       </header>
 

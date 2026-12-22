@@ -35,7 +35,7 @@ export default async function MessagesPage({
   const text = messages.inbox;
   const header = (
     <header className="grid gap-2">
-      <h1 className="text-2xl md:text-3xl">{messages.nav.messages}</h1>
+      <h1 className="text-2xl">{messages.nav.messages}</h1>
       <p className="text-text-secondary">{text.lead}</p>
     </header>
   );
