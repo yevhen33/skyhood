@@ -36,7 +36,7 @@
         { "key": "Referrer-Policy", "value": "strict-origin" },
         {
           "key": "Permissions-Policy",
-          "value": "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+          "value": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
         },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         {

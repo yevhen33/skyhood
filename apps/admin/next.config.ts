@@ -14,7 +14,7 @@ const SECURITY_HEADERS = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   {
     key: 'Permissions-Policy',
-    value: 'geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()'
+    value: 'geolocation=(), camera=(), microphone=(), payment=(), usb=()'
   },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
