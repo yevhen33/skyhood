@@ -12,6 +12,8 @@ const FEEDBACK = {
 } as const;
 const IDEA = { kind: 'idea', name: 'Ann Lee', idea: 'Add a radar map', website: '' } as const;
 
+const hostOf = (url: string) => new URL(url).host;
+
 function submit(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
   return POST(
     new Request(`${SITE}/api/contact`, {
@@ -152,7 +154,7 @@ describe('contact function', () => {
     });
 
     const toDatabase = (fetchMock: ReturnType<typeof mockResend>) =>
-      fetchMock.mock.calls.find(([url]) => url.startsWith('https://db.example'));
+      fetchMock.mock.calls.find(([url]) => hostOf(url) === 'db.example');
 
     it('stores the message and emails only a notice, without what was written', async () => {
       vi.stubEnv('SKYHOOD_ADMIN_URL', 'https://admin.example/');
@@ -170,8 +172,7 @@ describe('contact function', () => {
         body: 'Great forecast, thanks!'
       });
 
-      const [, email] =
-        fetchMock.mock.calls.find(([to]) => to.startsWith('https://api.resend.com')) ?? [];
+      const [, email] = fetchMock.mock.calls.find(([to]) => hostOf(to) === 'api.resend.com') ?? [];
       const sent = JSON.parse(String(email?.body)) as Record<string, unknown>;
       expect(sent).toMatchObject({
         subject: 'Skyhood: new feedback',
@@ -207,7 +208,7 @@ describe('contact function', () => {
       vi.stubEnv('RESEND_API_KEY', 'test-key');
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
-        url.startsWith('https://db.example')
+        hostOf(url) === 'db.example'
           ? new Response('{}', { status: 500 })
           : Response.json({ id: '1' })
       );
@@ -215,8 +216,7 @@ describe('contact function', () => {
       expect((await submit(FEEDBACK)).status).toBe(200);
       expect(log).toHaveBeenCalledOnce();
       // Not stored, so the email carries the message: it is the only copy.
-      const [, email] =
-        fetchMock.mock.calls.find(([to]) => to.startsWith('https://api.resend.com')) ?? [];
+      const [, email] = fetchMock.mock.calls.find(([to]) => hostOf(to) === 'api.resend.com') ?? [];
       expect(String(email?.body)).toContain('Great forecast');
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
     });
