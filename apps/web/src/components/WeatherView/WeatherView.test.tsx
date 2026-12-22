@@ -24,8 +24,8 @@ describe('WeatherView', () => {
     expect(screen.getByTestId('current-temp')).toHaveTextContent('-2°');
     expect(within(now).getByText('Overcast')).toBeInTheDocument();
     expect(within(now).getByText('Feels like -5°')).toBeInTheDocument();
-    // The fixture's chance of rain reaches 50% at 13:00.
-    expect(within(now).getByText(/^Rain from 2[1-3]:00$/)).toBeInTheDocument();
+    // The fixture's chance of rain stays above 50% from 12:00 to midnight.
+    expect(within(now).getByText(/^Rain soon$/)).toBeInTheDocument();
     expect(within(now).getByText('Wear a warm coat')).toBeInTheDocument();
     expect(within(now).getByText('Take an umbrella')).toBeInTheDocument();
     expect(container.querySelector('[data-sky]')).toHaveAttribute('data-sky', 'cloudy night');
@@ -39,7 +39,7 @@ describe('WeatherView', () => {
     expect(days).toHaveLength(7);
     expect(days[0]).toHaveTextContent('Today');
     expect(days[2]).toHaveTextContent('Thu, 17');
-    expect(days[2]).toHaveTextContent('Slight snowfall');
+    expect(days[2]).toHaveTextContent('Overcast');
     expect(days[2]).toHaveTextContent('High 0 degrees Celsius, low minus 4 degrees Celsius');
 
     const row = within(days[2] as HTMLElement).getByRole('button');
@@ -67,7 +67,7 @@ describe('WeatherView', () => {
     await userEvent.click(within(second as HTMLElement).getByRole('button'));
 
     const sheet = screen.getByRole('dialog', { name: 'Wednesday, December 16' });
-    expect(sheet).toHaveTextContent('Slight snowfall, -4° at night');
+    expect(sheet).toHaveTextContent('Overcast, -4° at night');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

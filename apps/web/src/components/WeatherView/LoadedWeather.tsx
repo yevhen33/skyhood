@@ -110,7 +110,7 @@ export default function LoadedWeather({
   const today = localNow.slice(0, 10);
   const days = remainingDays(forecast.daily, today);
   const hours = upcomingHours(forecast.hourly, localNow);
-  const outlook = precipitationOutlook(current.weatherCode, hours, days);
+  const outlook = precipitationOutlook(current.weatherCode, hours, days, localNow);
   // The air can rule out an hour, so the advice waits for it, but not forever.
   const air = useAirQuality(place);
   const bestTime =

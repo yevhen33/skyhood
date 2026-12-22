@@ -29,8 +29,12 @@ function daysWith(probabilities: number[]): DailyForecast[] {
   }));
 }
 
-const outlook = (code: number, hours: HourlyForecast[], days = daysWith([0, 0, 0])) =>
-  describeOutlook(precipitationOutlook(code, hours, days), TODAY);
+const outlook = (
+  code: number,
+  hours: HourlyForecast[],
+  days = daysWith([0, 0, 0]),
+  localNow = `${TODAY}T12:10`
+) => describeOutlook(precipitationOutlook(code, hours, days, localNow), TODAY);
 
 describe('precipitation outlook', () => {
   it('says when the current rain or snow ends', () => {
@@ -46,6 +50,20 @@ describe('precipitation outlook', () => {
     expect(outlook(3, hoursFrom(12, { 18: 61, 19: 95 }))).toBe('Thunderstorm from 18:00');
   });
 
+  it('expects rain soon when it is likely this hour but has not started', () => {
+    expect(outlook(3, hoursFrom(12, { 12: 61 }))).toBe('Rain soon');
+    // Not the kind of a later hour.
+    expect(outlook(3, hoursFrom(12, { 12: 61, 13: 95 }))).toBe('Rain soon');
+    expect(outlook(3, hoursFrom(12, { 12: 71, 13: 71 }), daysWith([90, 90]))).toBe('Snow soon');
+  });
+
+  it('stops expecting rain that has not come by the end of its hour', () => {
+    const late = (wet: Record<number, number>) =>
+      outlook(3, hoursFrom(12, wet), undefined, `${TODAY}T12:50`);
+    expect(late({ 12: 61, 18: 61 })).toBe('Rain from 18:00');
+    expect(late({ 12: 61, 13: 61 })).toBe('Rain soon');
+  });
+
   it('names the next wet day, from a 50% chance on', () => {
     const dry = hoursFrom(12);
     // 2026-12-15 is a Tuesday.
@@ -54,6 +72,34 @@ describe('precipitation outlook', () => {
     expect(outlook(3, dry, daysWith([0, 0, 0, 0, 0, 0, 50]))).toBe('No rain or snow until Monday');
     expect(outlook(3, dry, daysWith([0, 0, 0, 0, 0, 0, 0, 50]))).toBe('No rain or snow all week');
     expect(outlook(3, dry)).toBe('No rain or snow all week');
+  });
+});
+
+describe("Open-Meteo's hours, which end at their time", () => {
+  /** The raw series of two days with these values at the given indexes. */
+  function rainAt(indexes: number[]): HourlyForecast[] {
+    const raw = makeForecastResponse(2);
+    raw.hourly.precipitation_probability = raw.hourly.time.map((_, i) =>
+      indexes.includes(i) ? 90 : 0
+    );
+    raw.hourly.weather_code = raw.hourly.time.map((_, i) => (indexes.includes(i) ? 61 : 3));
+    return toForecast(raw).hourly;
+  }
+
+  it('starts and ends the rain on time', () => {
+    // Reported at 14:00 and 15:00: it falls from 13:00 to 15:00.
+    const hours = rainAt([14, 15]);
+    expect(outlook(3, hours.slice(11))).toBe('Rain from 13:00');
+    expect(outlook(61, hours.slice(13))).toBe('Rain until 15:00');
+  });
+
+  it('puts rain into the right part of the day and the right day', () => {
+    const day = { ...(forecast.daily[0] as DailyForecast), weatherCode: 3 };
+    expect(describeDay(day, rainAt([12]).slice(0, 24))).toBe('Rain in the morning');
+    // Reported at midnight: it falls in the last hour of the day before.
+    const hours = rainAt([24]);
+    expect(describeDay(day, hours.slice(0, 24))).toBe('Rain in the evening');
+    expect(wetParts(hours.slice(24))).toBeNull();
   });
 });
 
