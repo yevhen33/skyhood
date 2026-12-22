@@ -14,7 +14,7 @@ const LVIV = { coords: { latitude: 49.84, longitude: 24.03 } } as GeolocationPos
 const REFUSED: CurrentPlace = { place: defaultPlace('en'), fallbackReason: 'denied' };
 
 function setUp(restored: CurrentPlace, permission: PermissionState | 'unknown') {
-  const getCurrentPosition = vi.fn((success: PositionCallback) => success(LVIV));
+  const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>(success => success(LVIV));
   const query =
     permission === 'unknown'
       ? vi.fn().mockRejectedValue(new TypeError('Unknown permission'))
@@ -58,6 +58,26 @@ describe('refreshRestoredPlace', () => {
       expect(getCurrentPosition).not.toHaveBeenCalled();
     }
   );
+
+  it('keeps the default city on screen when the system refuses what the site is allowed', async () => {
+    const { queryClient, result, getCurrentPosition } = setUp(REFUSED, 'granted');
+    getCurrentPosition.mockImplementation((_success, failure) =>
+      failure?.({ code: 1 } as GeolocationPositionError)
+    );
+    const reset = vi.spyOn(queryClient, 'resetQueries');
+    await act(() => refreshRestoredPlace(queryClient));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(reset).not.toHaveBeenCalled();
+    expect(result.current.data).toEqual(REFUSED);
+  });
+
+  it('keeps the default city offline, where only its forecast is saved', async () => {
+    const { queryClient, result, getCurrentPosition } = setUp(REFUSED, 'granted');
+    onlineManager.setOnline(false);
+    await act(() => refreshRestoredPlace(queryClient));
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(result.current.data).toEqual(REFUSED);
+  });
 
   it('detects a known location again, but only online', async () => {
     const kyiv: CurrentPlace = { place: { name: 'Kyiv', latitude: 50.45, longitude: 30.52 } };
