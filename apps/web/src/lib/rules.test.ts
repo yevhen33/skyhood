@@ -169,6 +169,23 @@ describe('advice', () => {
     expect(advice(changes, hoursFrom(12, wet))?.hint).toBe(hint);
   });
 
+  it('warns in the morning about the sun and the wind of the day, but not once they are over', () => {
+    const during = (changes: Partial<HourlyForecast>, from: number, to: number, start: number) =>
+      hoursFrom(start).map(hour => {
+        const time = Number(hour.time.slice(11, 13));
+        const isToday = hour.time.startsWith(TODAY);
+        return isToday && time >= from && time < to ? { ...hour, ...changes } : hour;
+      });
+    const sunny = (start: number) =>
+      advice({ weatherCode: 0 }, during({ uvIndex: 9 }, 11, 15, start));
+    expect(sunny(8)?.hint).toBe('uv');
+    expect(sunny(15)?.hint).toBe('sunny');
+
+    const windy = (start: number) => advice({}, during({ windGusts: 20 }, 16, 19, start));
+    expect(windy(8)?.hint).toBe('wind');
+    expect(windy(19)?.hint).toBe('noUmbrella');
+  });
+
   it('looks a few hours ahead late in the evening', () => {
     expect(advice({}, hoursFrom(23, { 4: 61 }))?.hint).toBe('umbrella');
     expect(advice({}, hoursFrom(23, { 5: 61 }))?.hint).toBe('noUmbrella');

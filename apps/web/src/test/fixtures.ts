@@ -96,7 +96,8 @@ export function makeForecastResponse(days = 3): ForecastResponse {
       is_day: fillHours(i => (i % 24 >= 8 && i % 24 < 16 ? 1 : 0)),
       // Falling 0.5 hPa per hour, so the 3-hour trend at any hour is -1.5 hPa.
       pressure_msl: fillHours(i => 1030 - i * 0.5),
-      uv_index: fillHours(() => 0)
+      uv_index: fillHours(() => 0),
+      wind_gusts_10m: fillHours(() => 4.2)
     }
   };
 }

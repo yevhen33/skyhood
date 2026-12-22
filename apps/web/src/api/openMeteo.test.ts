@@ -142,6 +142,7 @@ describe('pressureTrend', () => {
     windSpeed: 0,
     isDay: true,
     uvIndex: null,
+    windGusts: null,
     pressure: i === 1 ? null : 1010 + i
   }));
 
@@ -256,6 +257,7 @@ describe('toForecast', () => {
     raw.hourly.precipitation = Array.from({ length: count }, (_, i) => i);
     raw.hourly.precipitation_probability = Array.from({ length: count }, (_, i) => i * 2);
     raw.hourly.uv_index = Array.from({ length: count }, (_, i) => i / 10);
+    raw.hourly.wind_gusts_10m = Array.from({ length: count }, (_, i) => i * 3);
     raw.hourly.weather_code = Array.from({ length: count }, () => 3);
     // Clear, fog, then rain reported at 14:00 and 15:00, clear again from 15:00 on.
     raw.hourly.weather_code.splice(11, 6, 0, 45, 45, 61, 61, 0);
@@ -267,7 +269,8 @@ describe('toForecast', () => {
       temperature: 1.5,
       precipitation: 14,
       precipitationProbability: 28,
-      uvIndex: 1.4
+      uvIndex: 1.4,
+      windGusts: 42
     });
     expect(hourly.slice(11, 17).map(hour => hour.weatherCode)).toEqual([0, 45, 61, 61, 0, 0]);
     // Nothing is known about the hour after the last entry.
@@ -275,6 +278,7 @@ describe('toForecast', () => {
       precipitation: null,
       precipitationProbability: null,
       uvIndex: null,
+      windGusts: null,
       weatherCode: 3
     });
   });

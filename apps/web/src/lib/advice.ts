@@ -29,6 +29,11 @@ const FREEZING_CODES = [56, 57, 66, 67];
 /** Late in the evening "today" is too short to plan for. */
 const MIN_HOURS_AHEAD = 6;
 
+/** The highest known value, 0 when there is none. */
+function highest(...values: (number | null)[]): number {
+  return Math.max(0, ...values.map(value => value ?? 0));
+}
+
 function hintFor(
   current: CurrentWeather,
   hours: HourlyForecast[],
@@ -41,7 +46,11 @@ function hintFor(
   );
   const codes = [current.weatherCode, ...wet.map(hour => hour.weatherCode)];
   const kinds = new Set(codes.map(precipitationKind));
-  const gusts = toMetresPerSecond(current.windGusts ?? 0, units.windSpeed);
+  const gusts = toMetresPerSecond(
+    highest(current.windGusts, ...hours.map(hour => hour.windGusts)),
+    units.windSpeed
+  );
+  const uv = highest(current.uvIndex, ...hours.map(hour => hour.uvIndex));
 
   if (kinds.has('storm')) return 'storm';
   if (codes.some(code => code !== null && FREEZING_CODES.includes(code))) return 'ice';
@@ -50,7 +59,7 @@ function hintFor(
   if (kinds.has('snow')) return 'snow';
   // A high chance without a code for what it will be.
   if (wet.length > 0) return 'umbrella';
-  if ((current.uvIndex ?? 0) >= HIGH_UV) return 'uv';
+  if (uv >= HIGH_UV) return 'uv';
   const isSunny = current.isDay && describeWeatherCode(current.weatherCode).icon === 'clear';
   if (isSunny && current.weatherCode !== null) {
     return clothing === 'freezing' || clothing === 'cold' ? 'sunnyCold' : 'sunny';
