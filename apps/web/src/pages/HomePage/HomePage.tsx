@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Button, buttonClassName } from '@skyhood/ui';
 import { useCurrentPlace, useRedetectLocation, type CurrentPlace } from '../../hooks/queries';
-import { useOnLocationAllowed } from '../../hooks/useOnLocationAllowed';
+import { useLocationPermission } from '../../hooks/useLocationPermission';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { Notice } from '../../components/Notice/Notice';
 import { WeatherSkeleton } from '../../components/WeatherView/WeatherSkeleton';
@@ -13,19 +13,22 @@ import { useT } from '../../i18n';
 interface LocationNoticeProps {
   reason: NonNullable<CurrentPlace['fallbackReason']>;
   city: string;
+  /** The browser refuses without asking: only its settings can change that. */
+  isBlocked: boolean;
   onRetry: () => void;
 }
 
-function LocationNotice({ reason, city, onRetry }: LocationNoticeProps): ReactElement {
+function LocationNotice({ reason, city, isBlocked, onRetry }: LocationNoticeProps): ReactElement {
   const t = useT();
-  // Asking again only helps when the browser tried: a denied permission is picked up on its own.
-  const canRetry = reason === 'timeout' || reason === 'unavailable';
+  const canRetry = reason !== 'unsupported' && !isBlocked;
   return (
     <div>
       <Notice
         icon="location"
         title={t.geolocation[reason]}
-        text={t.home.fallback(city)}
+        text={
+          isBlocked ? `${t.home.fallback(city)} ${t.home.allowInSettings}` : t.home.fallback(city)
+        }
         action={
           <div className="flex flex-wrap gap-2">
             {canRetry && (
@@ -49,7 +52,11 @@ export default function HomePage(): ReactElement {
   const { data } = useCurrentPlace();
   const redetectLocation = useRedetectLocation();
 
-  useOnLocationAllowed(data?.fallbackReason !== undefined, () => void redetectLocation());
+  const permission = useLocationPermission(() => {
+    if (data?.fallbackReason) void redetectLocation();
+  });
+  // The notice depends on the permission: shown earlier, it would change and move the page.
+  const isReady = data !== undefined && (!data.fallbackReason || permission !== undefined);
 
   return (
     <>
@@ -59,7 +66,7 @@ export default function HomePage(): ReactElement {
       <p role="status" className="sr-only">
         {data?.fallbackReason && t.geolocation[data.fallbackReason]}
       </p>
-      {data ? (
+      {isReady ? (
         <WeatherView
           place={data.place}
           notice={
@@ -67,6 +74,7 @@ export default function HomePage(): ReactElement {
               <LocationNotice
                 reason={data.fallbackReason}
                 city={data.place.name}
+                isBlocked={data.fallbackReason === 'denied' && permission === 'denied'}
                 onRetry={() => void redetectLocation()}
               />
             )

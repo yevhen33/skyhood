@@ -43,8 +43,8 @@ describe('HomePage', () => {
     // Only the title is announced, not the buttons in the notice.
     const announced = screen.getAllByRole('status').map(region => region.textContent);
     expect(announced).toContain('Location access was denied');
-    // Asking again can't help until the browser allows it.
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // The prompt may only have been closed, so it can be asked again.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Find your city' })).toHaveAttribute('href', '/search');
     expect(await screen.findByRole('heading', { name: 'Kyiv' })).toBeInTheDocument();
   });
@@ -143,7 +143,9 @@ describe('HomePage', () => {
 
     renderWithProviders(<HomePage />);
     expect(await screen.findByRole('heading', { name: 'Kyiv' })).toBeInTheDocument();
-    await vi.waitFor(() => expect(navigator.permissions.query).toHaveBeenCalled());
+    // Asking again can't help until the browser allows it.
+    expect(await screen.findByText(/allow location access in your browser settings/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 
     allowed = true;
     permission.state = 'granted';
