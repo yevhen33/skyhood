@@ -1,6 +1,7 @@
 import { buildUrl, fetchJson } from './http';
 import type { TemperatureUnit, Units } from '../store/unitsStore';
 import { DEFAULT_LANGUAGE, type Language } from '../i18n/languages';
+import { precipitationKind } from '../lib/precipitation';
 import type {
   AirQuality,
   AirQualityResponse,
@@ -153,6 +154,15 @@ function visibilityInMetres(value: number | null, unit: string | undefined): num
   return unit === 'ft' ? value * METRES_PER_FOOT : value;
 }
 
+/**
+ * The code of the hour that starts at `own`. A rain, snow or storm code tells about the hour before
+ * it, a cloud or fog code about the moment itself.
+ */
+function codeOfHour(own: number | null, next: number | null | undefined): number | null {
+  if (next === null || next === undefined) return own;
+  return precipitationKind(next) || precipitationKind(own) ? next : own;
+}
+
 export function toForecast(data: ForecastResponse): Forecast {
   const { current, daily, hourly } = data;
 
@@ -175,18 +185,21 @@ export function toForecast(data: ForecastResponse): Forecast {
     daylightDuration: daily.daylight_duration[i] ?? null
   }));
 
+  // Open-Meteo gives precipitation and UV for the hour that ends at `time`, the rest for `time`
+  // itself. An hour of ours starts at `time`, so those come from the next entry; the very last hour
+  // has none.
   const hours: HourlyForecast[] = hourly.time.map((time, i) => ({
     time,
     temperature: hourly.temperature_2m[i] ?? null,
     feelsLike: hourly.apparent_temperature[i] ?? null,
-    precipitationProbability: hourly.precipitation_probability[i] ?? null,
-    precipitation: hourly.precipitation[i] ?? null,
-    weatherCode: hourly.weather_code[i] ?? null,
+    precipitationProbability: hourly.precipitation_probability[i + 1] ?? null,
+    precipitation: hourly.precipitation[i + 1] ?? null,
+    weatherCode: codeOfHour(hourly.weather_code[i] ?? null, hourly.weather_code[i + 1]),
     windSpeed: hourly.wind_speed_10m[i] ?? null,
     // Unknown counts as day: a sun icon is a safer default than a moon at noon.
     isDay: (hourly.is_day[i] ?? 1) !== 0,
     pressure: hourly.pressure_msl[i] ?? null,
-    uvIndex: hourly.uv_index[i] ?? null
+    uvIndex: hourly.uv_index[i + 1] ?? null
   }));
 
   return {

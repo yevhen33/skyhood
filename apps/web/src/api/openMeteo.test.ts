@@ -250,6 +250,35 @@ describe('toForecast', () => {
     });
   });
 
+  it('takes what is reported for the past hour from the next entry, and the rest as it is', () => {
+    const raw = makeForecastResponse(1);
+    const count = raw.hourly.time.length;
+    raw.hourly.precipitation = Array.from({ length: count }, (_, i) => i);
+    raw.hourly.precipitation_probability = Array.from({ length: count }, (_, i) => i * 2);
+    raw.hourly.uv_index = Array.from({ length: count }, (_, i) => i / 10);
+    raw.hourly.weather_code = Array.from({ length: count }, () => 3);
+    // Clear, fog, then rain reported at 14:00 and 15:00, clear again from 15:00 on.
+    raw.hourly.weather_code.splice(11, 6, 0, 45, 45, 61, 61, 0);
+
+    const { hourly } = toForecast(raw);
+
+    expect(hourly[13]).toMatchObject({
+      time: '2026-12-15T13:00',
+      temperature: 1.5,
+      precipitation: 14,
+      precipitationProbability: 28,
+      uvIndex: 1.4
+    });
+    expect(hourly.slice(11, 17).map(hour => hour.weatherCode)).toEqual([0, 45, 61, 61, 0, 0]);
+    // Nothing is known about the hour after the last entry.
+    expect(hourly.at(-1)).toMatchObject({
+      precipitation: null,
+      precipitationProbability: null,
+      uvIndex: null,
+      weatherCode: 3
+    });
+  });
+
   it('keeps missing values as null instead of inventing zeros', () => {
     const raw = makeForecastResponse(1);
     raw.daily.precipitation_probability_max = [null];

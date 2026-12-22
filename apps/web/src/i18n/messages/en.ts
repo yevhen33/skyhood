@@ -177,6 +177,7 @@ export const en = {
     kinds: { rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' },
     until: (kind: string, time: string) => `${kind} until ${time}`,
     allDay: (kind: string) => `${kind} for the next 24 hours`,
+    soon: (kind: string) => `${kind} within the hour`,
     starts: (kind: string, time: string) => `${kind} from ${time}`,
     dryToday: 'No rain or snow today',
     /** `weekday`: 0 is Sunday. */

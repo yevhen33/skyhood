@@ -10,6 +10,7 @@ export type PrecipitationKind = 'rain' | 'snow' | 'storm';
 
 export type Outlook =
   | { type: 'now'; kind: PrecipitationKind; until: string | null }
+  | { type: 'soon'; kind: PrecipitationKind }
   | { type: 'starts'; kind: PrecipitationKind; at: string }
   | { type: 'dryUntil'; date: string }
   | { type: 'dry' };
@@ -58,6 +59,9 @@ export function precipitationOutlook(
     };
   }
 
+  // Dry so far, but expected before the hour is over: a start time would already have passed.
+  if (hours[0] && isWetHour(hours[0])) return { type: 'soon', kind: kindOf(hours.slice(0, 3)) };
+
   const start = later.findIndex(isWetHour);
   const first = later[start];
   if (first) return { type: 'starts', kind: kindOf(later.slice(start, start + 3)), at: first.time };
@@ -74,6 +78,8 @@ export function describeOutlook(outlook: Outlook, today: string, t: Messages = e
       const kind = text.kinds[outlook.kind];
       return outlook.until ? text.until(kind, formatTime(outlook.until)) : text.allDay(kind);
     }
+    case 'soon':
+      return text.soon(text.kinds[outlook.kind]);
     case 'starts':
       return text.starts(text.kinds[outlook.kind], formatTime(outlook.at));
     case 'dry':

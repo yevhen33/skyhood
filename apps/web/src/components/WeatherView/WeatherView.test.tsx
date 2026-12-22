@@ -24,8 +24,8 @@ describe('WeatherView', () => {
     expect(screen.getByTestId('current-temp')).toHaveTextContent('-2°');
     expect(within(now).getByText('Overcast')).toBeInTheDocument();
     expect(within(now).getByText('Feels like -5°')).toBeInTheDocument();
-    // The fixture's chance of rain reaches 50% at 13:00.
-    expect(within(now).getByText(/^Rain from 2[1-3]:00$/)).toBeInTheDocument();
+    // The fixture's chance of rain stays above 50% from 12:00 to midnight.
+    expect(within(now).getByText('Rain within the hour')).toBeInTheDocument();
     expect(within(now).getByText('Wear a warm coat')).toBeInTheDocument();
     expect(within(now).getByText('Take an umbrella')).toBeInTheDocument();
     expect(container.querySelector('[data-sky]')).toHaveAttribute('data-sky', 'cloudy night');

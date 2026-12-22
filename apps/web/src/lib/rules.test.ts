@@ -46,6 +46,13 @@ describe('precipitation outlook', () => {
     expect(outlook(3, hoursFrom(12, { 18: 61, 19: 95 }))).toBe('Thunderstorm from 18:00');
   });
 
+  it('expects rain within the hour when it is likely now but has not started', () => {
+    expect(outlook(3, hoursFrom(12, { 12: 61 }))).toBe('Rain within the hour');
+    expect(outlook(3, hoursFrom(12, { 12: 71, 13: 71 }), daysWith([90, 90]))).toBe(
+      'Snow within the hour'
+    );
+  });
+
   it('names the next wet day, from a 50% chance on', () => {
     const dry = hoursFrom(12);
     // 2026-12-15 is a Tuesday.
@@ -54,6 +61,34 @@ describe('precipitation outlook', () => {
     expect(outlook(3, dry, daysWith([0, 0, 0, 0, 0, 0, 50]))).toBe('No rain or snow until Monday');
     expect(outlook(3, dry, daysWith([0, 0, 0, 0, 0, 0, 0, 50]))).toBe('No rain or snow all week');
     expect(outlook(3, dry)).toBe('No rain or snow all week');
+  });
+});
+
+describe("Open-Meteo's hours, which end at their time", () => {
+  /** The raw series of two days with these values at the given indexes. */
+  function rainAt(indexes: number[]): HourlyForecast[] {
+    const raw = makeForecastResponse(2);
+    raw.hourly.precipitation_probability = raw.hourly.time.map((_, i) =>
+      indexes.includes(i) ? 90 : 0
+    );
+    raw.hourly.weather_code = raw.hourly.time.map((_, i) => (indexes.includes(i) ? 61 : 3));
+    return toForecast(raw).hourly;
+  }
+
+  it('starts and ends the rain on time', () => {
+    // Reported at 14:00 and 15:00: it falls from 13:00 to 15:00.
+    const hours = rainAt([14, 15]);
+    expect(outlook(3, hours.slice(11))).toBe('Rain from 13:00');
+    expect(outlook(61, hours.slice(13))).toBe('Rain until 15:00');
+  });
+
+  it('puts rain into the right part of the day and the right day', () => {
+    const day = { ...(forecast.daily[0] as DailyForecast), weatherCode: 3 };
+    expect(describeDay(day, rainAt([12]).slice(0, 24))).toBe('Rain in the morning');
+    // Reported at midnight: it falls in the last hour of the day before.
+    const hours = rainAt([24]);
+    expect(describeDay(day, hours.slice(0, 24))).toBe('Rain in the evening');
+    expect(wetParts(hours.slice(24))).toBeNull();
   });
 });
 
