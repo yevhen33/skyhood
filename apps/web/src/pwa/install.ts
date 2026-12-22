@@ -38,12 +38,25 @@ export function initInstall(): void {
   );
 }
 
+/**
+ * Browsers inside other iPhone apps (Instagram, say) can't add to the home screen. They leave out the
+ * names that real browsers have.
+ */
+function canAddToHomeScreen(): boolean {
+  const { userAgent } = navigator;
+  return (
+    detectBrowserKind().startsWith('ios') &&
+    userAgent.includes('Safari/') &&
+    /Version\/|CriOS|FxiOS|EdgiOS/.test(userAgent)
+  );
+}
+
 /** Undefined: already installed, or this browser can't. */
 export function useInstallWay(): InstallWay | undefined {
   const { promptEvent, isInstalled } = useInstallStore();
   if (isInstalled) return undefined;
   if (promptEvent) return 'prompt';
-  return detectBrowserKind().startsWith('ios') ? 'steps' : undefined;
+  return canAddToHomeScreen() ? 'steps' : undefined;
 }
 
 /** Opens the browser's own dialog. Each offer of the browser works once. */

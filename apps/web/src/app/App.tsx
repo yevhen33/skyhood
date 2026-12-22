@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createPersistOptions, createQueryClient } from './queryClient';
 import { refreshRestoredPlace } from './refreshRestoredPlace';
+import { ErrorBoundary } from 'react-error-boundary';
 import { AppRoutes } from './AppRoutes';
 import { useApplyTheme } from '../hooks/useApplyTheme';
 import { useApplyLanguage } from '../hooks/useApplyLanguage';
@@ -25,10 +26,14 @@ export function App(): ReactElement {
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
-      <Suspense fallback={null}>
-        <UpdatePrompt />
-        <InstallOffer />
-      </Suspense>
+      {/* Extras: if one fails to load, the weather stays. */}
+      {[UpdatePrompt, InstallOffer].map((Extra, index) => (
+        <ErrorBoundary key={index} fallback={null}>
+          <Suspense fallback={null}>
+            <Extra />
+          </Suspense>
+        </ErrorBoundary>
+      ))}
     </PersistQueryClientProvider>
   );
 }

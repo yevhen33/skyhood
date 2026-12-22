@@ -15,8 +15,8 @@ const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1';
 const TITLE = 'Install Skyhood';
 
-function stubIphone() {
-  vi.stubGlobal('navigator', { ...navigator, userAgent: IPHONE, maxTouchPoints: 5 });
+function stubIphone(userAgent = IPHONE) {
+  vi.stubGlobal('navigator', { ...navigator, userAgent, maxTouchPoints: 5 });
 }
 
 function browserOffers() {
@@ -81,6 +81,25 @@ describe('InstallOffer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('says nothing inside another iPhone app', () => {
+    cameBack();
+    stubIphone(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 390.0'
+    );
+    renderWithProviders(<InstallOffer />);
+    wait();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+  });
+
+  it('is not repeated by a second tab', () => {
+    cameBack();
+    renderWithProviders(<InstallOffer />);
+    browserOffers();
+    localStorage.setItem(INSTALL_STORAGE_KEY, 'offered');
+    wait();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
   });
 
   it('can be closed', async () => {

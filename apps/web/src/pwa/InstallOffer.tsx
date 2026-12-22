@@ -27,6 +27,8 @@ export default function InstallOffer(): ReactElement | null {
   useEffect(() => {
     if (!isWaiting) return;
     const timer = setTimeout(() => {
+      // Another tab may have shown it meanwhile.
+      if (!shouldOfferInstall()) return;
       setIsShown(true);
       rememberInstallOffered();
     }, DELAY_MS);
