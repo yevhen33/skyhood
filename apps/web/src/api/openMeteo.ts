@@ -255,7 +255,12 @@ export function toForecast(data: ForecastResponse): Forecast {
   };
 }
 
-export const METRIC_UNITS: Units = { temperature: 'celsius', windSpeed: 'ms', precipitation: 'mm' };
+export const METRIC_UNITS: Units = {
+  temperature: 'celsius',
+  windSpeed: 'ms',
+  precipitation: 'mm',
+  pressure: 'hpa'
+};
 
 export async function getForecast(
   latitude: number,

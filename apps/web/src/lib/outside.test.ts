@@ -148,7 +148,12 @@ describe('bestTimeOutside', () => {
   });
 
   it('converts Fahrenheit and miles per hour', () => {
-    const units = { temperature: 'fahrenheit', windSpeed: 'mph', precipitation: 'inch' } as const;
+    const units = {
+      temperature: 'fahrenheit',
+      windSpeed: 'mph',
+      precipitation: 'inch',
+      pressure: 'inhg'
+    } as const;
     expect(best(hourly({}, { feelsLike: 64, windSpeed: 22 }), { units })).toBe(
       'Best time to go out: now, until 12:00'
     );

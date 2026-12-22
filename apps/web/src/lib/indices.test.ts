@@ -75,8 +75,10 @@ describe('formatting', () => {
   });
 
   it('formats pressure', () => {
-    expect(formatPressure(1018.6)).toBe('1019 hPa');
-    expect(formatPressure(null)).toBe('—');
+    expect(formatPressure(1018.6, METRIC_UNITS)).toBe('1019 hPa');
+    expect(formatPressure(1013.25, { ...METRIC_UNITS, pressure: 'mmhg' })).toBe('760 mmHg');
+    expect(formatPressure(1013.25, { ...METRIC_UNITS, pressure: 'inhg' })).toBe('29.92 inHg');
+    expect(formatPressure(null, METRIC_UNITS)).toBe('—');
   });
 });
 

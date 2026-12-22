@@ -124,7 +124,8 @@ describe('unit formatting', () => {
     const imperial = {
       temperature: 'fahrenheit',
       windSpeed: 'mph',
-      precipitation: 'inch'
+      precipitation: 'inch',
+      pressure: 'inhg'
     } as const;
     expect(formatWindSpeed(4.25, imperial)).toBe('4.3 mph');
     expect(formatPrecipitation(0.04, imperial)).toBe('0.04 in');

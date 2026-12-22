@@ -195,7 +195,8 @@ describe('advice', () => {
     const imperial = {
       temperature: 'fahrenheit',
       windSpeed: 'mph',
-      precipitation: 'inch'
+      precipitation: 'inch',
+      pressure: 'inhg'
     } as const;
     expect(advice({ feelsLike: 40, windGusts: 34 }, hoursFrom(12), imperial)).toEqual({
       clothing: 'cold',

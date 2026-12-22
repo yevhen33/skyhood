@@ -5,15 +5,20 @@ export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
 export const WIND_SPEED_UNITS = ['ms', 'kmh', 'mph'] as const;
 export const PRECIPITATION_UNITS = ['mm', 'inch'] as const;
 
+export const PRESSURE_UNITS = ['hpa', 'mmhg', 'inhg'] as const;
+
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 export type WindSpeedUnit = (typeof WIND_SPEED_UNITS)[number];
 export type PrecipitationUnit = (typeof PRECIPITATION_UNITS)[number];
+export type PressureUnit = (typeof PRESSURE_UNITS)[number];
 
 /** Values match Open-Meteo's temperature_unit / wind_speed_unit / precipitation_unit params. */
 export interface Units {
   temperature: TemperatureUnit;
   windSpeed: WindSpeedUnit;
   precipitation: PrecipitationUnit;
+  /** Open-Meteo has no parameter for it: lib/units.ts converts from hPa. */
+  pressure: PressureUnit;
 }
 
 export const UNITS_STORAGE_KEY = 'skyhood:units';
@@ -24,6 +29,9 @@ const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
 const MPH_REGIONS = new Set(['GB']);
 // Wind in metres per second is the norm in these languages' weather reports.
 const MS_LANGUAGES = new Set(['uk', 'ru', 'be', 'kk', 'fi', 'sv', 'nb', 'nn', 'no', 'da', 'pl']);
+
+// Pressure in millimetres of mercury is what weather reports and doctors use here.
+const MMHG_REGIONS = new Set(['UA', 'BY', 'RU', 'KZ', 'KG', 'UZ', 'TJ', 'TM', 'AM', 'AZ', 'MD']);
 
 export function defaultUnitsForLocale(locale: string): Units {
   let language = '';
@@ -37,15 +45,16 @@ export function defaultUnitsForLocale(locale: string): Units {
   }
 
   if (IMPERIAL_REGIONS.has(region)) {
-    return { temperature: 'fahrenheit', windSpeed: 'mph', precipitation: 'inch' };
+    return { temperature: 'fahrenheit', windSpeed: 'mph', precipitation: 'inch', pressure: 'inhg' };
   }
   if (MPH_REGIONS.has(region)) {
-    return { temperature: 'celsius', windSpeed: 'mph', precipitation: 'mm' };
+    return { temperature: 'celsius', windSpeed: 'mph', precipitation: 'mm', pressure: 'hpa' };
   }
   return {
     temperature: 'celsius',
     windSpeed: MS_LANGUAGES.has(language) ? 'ms' : 'kmh',
-    precipitation: 'mm'
+    precipitation: 'mm',
+    pressure: MMHG_REGIONS.has(region) ? 'mmhg' : 'hpa'
   };
 }
 
@@ -75,6 +84,11 @@ export function sanitizeUnits(stored: unknown, fallback: Units): Units {
       PRECIPITATION_UNITS,
       'precipitation' in value ? value.precipitation : undefined,
       fallback.precipitation
+    ),
+    pressure: pick(
+      PRESSURE_UNITS,
+      'pressure' in value ? value.pressure : undefined,
+      fallback.pressure
     )
   };
 }
@@ -91,20 +105,22 @@ export const useUnitsStore = create<UnitsState>()(
     }),
     {
       name: UNITS_STORAGE_KEY,
-      partialize: ({ temperature, windSpeed, precipitation }) => ({
+      partialize: ({ temperature, windSpeed, precipitation, pressure }) => ({
         temperature,
         windSpeed,
-        precipitation
+        precipitation,
+        pressure
       }),
       merge: (persisted, current) => ({ ...current, ...sanitizeUnits(persisted, current) })
     }
   )
 );
 
-/** The three unit choices only (stable selector output for React). */
+/** The unit choices only (stable selector output for React). */
 export function useUnits(): Units {
   const temperature = useUnitsStore(state => state.temperature);
   const windSpeed = useUnitsStore(state => state.windSpeed);
   const precipitation = useUnitsStore(state => state.precipitation);
-  return { temperature, windSpeed, precipitation };
+  const pressure = useUnitsStore(state => state.pressure);
+  return { temperature, windSpeed, precipitation, pressure };
 }

@@ -58,6 +58,16 @@ export function formatDistance(km: number, units: Units, t: Messages = en): stri
   return `${formatNumber(rounded, 0, t)} ${isImperial ? t.units.miles : t.units.kilometres}`;
 }
 
-export function formatPressure(hpa: number | null, t: Messages = en): string {
-  return hpa === null ? MISSING : `${Math.round(hpa)} ${t.units.hectopascals}`;
+const PER_HECTOPASCAL: Record<Units['pressure'], number> = {
+  hpa: 1,
+  mmhg: 0.750062,
+  inhg: 0.02953
+};
+
+export function formatPressure(hpa: number | null, units: Units, t: Messages = en): string {
+  if (hpa === null) return MISSING;
+  // A whole inch of mercury is 34 hPa: the usual weather would all look the same.
+  const digits = units.pressure === 'inhg' ? 2 : 0;
+  const value = formatNumber(hpa * PER_HECTOPASCAL[units.pressure], digits, t);
+  return `${value} ${t.units.pressureLabels[units.pressure]}`;
 }
