@@ -3,6 +3,8 @@ import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { SearchBox } from './SearchBox';
 import UndoToast from '../UndoToast/UndoToast';
+import { toPlace } from '../../api/openMeteo';
+import { useLanguageStore } from '../../store/languageStore';
 import { usePlacesStore } from '../../store/placesStore';
 import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
 import { kyivResult, lvivResult } from '../../test/fixtures';
@@ -28,6 +30,21 @@ describe('SearchBox', () => {
     expect(options[0]).toHaveTextContent('Kyiv');
     expect(options[0]).toHaveTextContent('Kyiv City, Ukraine');
     expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('offers popular cities until there are saved ones', async () => {
+    const fetchMock = mockFetch({});
+    useLanguageStore.setState({ language: 'uk' });
+    renderSearch('page');
+
+    const popular = await screen.findByRole('region', { name: 'Популярні міста' });
+    const warsaw = within(popular).getByRole('link', { name: /Варшава/ });
+    expect(warsaw).toHaveAttribute('href', '/search/756135');
+    expect(warsaw).toHaveTextContent('Польща');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    act(() => usePlacesStore.getState().addRecent({ ...toPlace(lvivResult), id: lvivResult.id }));
+    expect(screen.queryByRole('region', { name: 'Популярні міста' })).not.toBeInTheDocument();
   });
 
   it('does not search for a single character', async () => {

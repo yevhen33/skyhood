@@ -408,6 +408,7 @@ export const uk: Messages = {
   },
 
   places: {
+    popular: 'Популярні міста',
     favoriteCities: 'Обрані міста',
     recent: 'Нещодавно переглянуті',
     clear: 'Очистити',

@@ -1,5 +1,7 @@
 import indexHtml from '../../index.html?raw';
 import vercelConfig from '../../vercel.json';
+import { POPULAR_CITIES } from '../components/SearchBox/popularCities';
+import { LISTED_CITIES } from './cities';
 import { STATIC_PAGES } from './pageHead';
 import {
   absoluteHeadTags,
@@ -47,13 +49,31 @@ describe('sitemap.xml and absolute tags', () => {
     const xml = sitemapXml('https://weather.example');
     expect(xml).toContain('<loc>https://weather.example/</loc>');
     expect(xml).toContain('<loc>https://weather.example/search</loc>');
-    expect(xml).not.toContain('/search/');
+    expect(xml).toContain('<loc>https://weather.example/search/703448</loc>');
   });
 
   it('points og:image and og:url at the site', () => {
     const tags = absoluteHeadTags('https://weather.example');
     expect(tags).toContain('property="og:image" content="https://weather.example/og-image.png"');
     expect(tags).toContain('property="og:url" content="https://weather.example/"');
+  });
+});
+
+describe('listed cities', () => {
+  it('are different places and include the popular ones', () => {
+    const ids = LISTED_CITIES.map(([id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { id, names } of POPULAR_CITIES) {
+      expect(LISTED_CITIES).toContainEqual([id, names.en]);
+    }
+  });
+
+  it('are linked in the HTML of the search page only', () => {
+    for (const { fileName, source } of staticPages(indexHtml, undefined)) {
+      expect(source.includes('<a href="/search/703448">Weather in Kyiv</a>')).toBe(
+        fileName === 'search.html'
+      );
+    }
   });
 });
 

@@ -390,6 +390,7 @@ export const en = {
   },
 
   places: {
+    popular: 'Popular cities',
     favoriteCities: 'Favorite cities',
     recent: 'Recently viewed',
     clear: 'Clear',
