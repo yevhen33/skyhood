@@ -66,6 +66,20 @@ describe('AppRoutes', () => {
     );
   });
 
+  it('describes the visit counts on the privacy page only where visits are counted', async () => {
+    vi.stubEnv('VITE_COUNT_VISITS', '');
+    const { unmount } = renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    await screen.findByRole('heading', { level: 1, name: 'Privacy' });
+    expect(screen.queryByRole('heading', { name: 'Visit counts' })).not.toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('VITE_COUNT_VISITS', 'true');
+    renderWithProviders(<AppRoutes />, { route: '/privacy' });
+    expect(await screen.findByRole('heading', { name: 'Visit counts' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Vercel Web Analytics/ })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   it.each([
     ['/search', 'Search cities · Skyhood'],
     ['/about', 'About · Skyhood'],

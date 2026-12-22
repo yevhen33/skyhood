@@ -60,7 +60,7 @@ export function WeatherSkeleton({ label }: { label: string }): ReactElement {
         ))}
       </div>
       <Card title={t.hourly.title(UPCOMING_HOURS)} className="lg:col-span-2" aria-busy="true">
-        <div aria-hidden="true" className="mt-4 flex h-46 justify-between overflow-hidden">
+        <div aria-hidden="true" className="mt-4 flex h-57 justify-between overflow-hidden">
           {times(12).map(index => (
             <div
               key={index}

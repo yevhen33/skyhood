@@ -70,7 +70,10 @@ export interface DailyForecast {
 }
 
 export interface HourlyForecast {
-  /** Local time of the place, e.g. "2026-12-16T20:00". */
+  /**
+   * Local time of the place, e.g. "2026-12-16T20:00". Precipitation, its code, UV and gusts are for the
+   * hour that starts then; temperature, wind and pressure for the moment itself.
+   */
   time: string;
   temperature: number | null;
   feelsLike: number | null;
@@ -81,6 +84,7 @@ export interface HourlyForecast {
   isDay: boolean;
   pressure: number | null;
   uvIndex: number | null;
+  windGusts: number | null;
 }
 
 export interface Forecast {

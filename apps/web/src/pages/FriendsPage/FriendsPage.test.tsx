@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/people';
+import * as presenceApi from '../../api/presence';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import type { Connection } from '../../lib/peopleSchema';
@@ -14,6 +15,11 @@ vi.mock('../../api/account', async importOriginal => ({
   loadAccount: vi.fn(),
   signOut: vi.fn(),
   onSignedOut: vi.fn(() => () => {})
+}));
+vi.mock('../../api/presence', async importOriginal => ({
+  ...(await importOriginal<typeof presenceApi>()),
+  loadPresenceFriends: vi.fn(),
+  watchPresence: vi.fn()
 }));
 vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof api>()),
@@ -46,6 +52,12 @@ async function open(people: Connection[] = EVERYONE, route = '/account/friends')
 }
 const list = (name: string) => within(screen.getByRole('region', { name }));
 
+/** Less common steps are in the "More" menu of the person. */
+async function fromMenu(region: string, name: string, item: string) {
+  await userEvent.click(list(region).getByRole('button', { name: `More for ${name}` }));
+  await userEvent.click(list(region).getByRole('button', { name: item }));
+}
+
 async function search(query: string) {
   await userEvent.type(screen.getByRole('textbox', { name: 'Username' }), query);
   await userEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -57,11 +69,13 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
   vi.mocked(api.changeConnection).mockResolvedValue();
   vi.mocked(api.reportPerson).mockResolvedValue();
+  vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([]);
+  vi.mocked(presenceApi.watchPresence).mockReturnValue(() => {});
   vi.mocked(accountApi.loadAccount).mockResolvedValue({
     signedIn: true,
     id: 'me',
     email: 'me@example.com',
-    profile: { username: 'me', display_name: 'Me', visibility: 'everyone' },
+    profile: { username: 'me', display_name: 'Me', avatar: null, visibility: 'everyone' },
     access: { status: 'active', suspended_until: null }
   });
 });
@@ -87,8 +101,6 @@ describe('friends page', () => {
   it.each([
     ['Friend requests', /^Accept BOB/, 'accept', 'bob'],
     ['Friend requests', /^Decline BOB/, 'decline', 'bob'],
-    ['Your friends', /^Hide my profile ANN/, 'hide', 'ann'],
-    ['Your friends', /^Show my profile FAY/, 'unhide', 'fay'],
     ['Requests you sent', /^Cancel request CAT/, 'cancel', 'cat'],
     ['Your profile is hidden from', /^Show my profile EVE/, 'unhide', 'eve'],
     ['Blocked', /^Unblock DAN/, 'unblock', 'dan']
@@ -101,18 +113,42 @@ describe('friends page', () => {
   });
 
   it.each([
+    ['ANN', 'Hide my profile', 'hide', 'ann'],
+    ['FAY', 'Show my profile', 'unhide', 'fay']
+  ])('Your friends: %s, %s from the menu', async (name, item, action, id) => {
+    await open();
+    await fromMenu('Your friends', name, item);
+    expect(api.changeConnection).toHaveBeenCalledWith(action, 'me', id);
+    expect(await screen.findByText('Done')).toBeInTheDocument();
+    // The menu closes and gives the focus back to its button.
+    expect(list('Your friends').getByRole('button', { name: `More for ${name}` })).toHaveFocus();
+  });
+
+  it.each([
     ['Remove friend', /remove ann/i, 'unfriend'],
     ['Block', /block ann/i, 'block']
   ])('%s asks first', async (button, title, action) => {
     await open();
-    await userEvent.click(
-      list('Your friends').getByRole('button', { name: new RegExp(`^${button} ANN`) })
-    );
+    await fromMenu('Your friends', 'ANN', button);
     const dialog = within(screen.getByRole('dialog', { name: title }));
     expect(api.changeConnection).not.toHaveBeenCalled();
     await userEvent.click(dialog.getByRole('button', { name: button }));
     expect(api.changeConnection).toHaveBeenCalledWith(action, 'me', 'ann');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows which friends are online, watching only those it may', async () => {
+    const ann = { id: 'ann', topic: 'presence:ann:0' };
+    vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([ann]);
+    vi.mocked(presenceApi.watchPresence).mockImplementation((_friends, onChange) => {
+      onChange(new Set(['ann']));
+      return () => {};
+    });
+    await open();
+    const friends = screen.getByRole('region', { name: 'Your friends' });
+    expect(await within(friends).findByText('online')).toBeVisible();
+    expect(within(friends).getAllByText('online')).toHaveLength(1);
+    expect(presenceApi.watchPresence).toHaveBeenCalledWith([ann], expect.any(Function));
   });
 
   it('shows only the friends list when there is nobody', async () => {
@@ -132,7 +168,7 @@ describe('friends page', () => {
     expect(found.getByText('Request sent')).toBeVisible();
     expect(found.getByRole('button', { name: /^Accept BOB/ })).toBeVisible();
     expect(found.getAllByRole('button', { name: /^Add friend/ })).toHaveLength(2);
-    expect(found.getAllByRole('button', { name: /^Report/ })).toHaveLength(5);
+    expect(found.getAllByRole('button', { name: /^More for/ })).toHaveLength(5);
     await userEvent.click(found.getByRole('button', { name: /^Add friend NEW/ }));
     expect(api.changeConnection).toHaveBeenCalledWith('ask', 'me', 'new');
   });
@@ -206,7 +242,7 @@ describe('friends page', () => {
       signedIn: true,
       id: 'me',
       email: 'me@example.com',
-      profile: { username: null, display_name: 'Me', visibility: 'everyone' },
+      profile: { username: null, display_name: 'Me', avatar: null, visibility: 'everyone' },
       access: { status: 'active', suspended_until: null }
     });
     await open();
@@ -215,7 +251,7 @@ describe('friends page', () => {
 
   it('reports a person with a reason, and blocks them when asked', async () => {
     await open();
-    await userEvent.click(list('Friend requests').getByRole('button', { name: /^Report BOB/ }));
+    await fromMenu('Friend requests', 'BOB', 'Report');
     const dialog = within(screen.getByRole('dialog', { name: 'Report BOB' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
     expect(dialog.getByRole('radiogroup')).toHaveAccessibleDescription(/choose what happened/i);
@@ -225,7 +261,7 @@ describe('friends page', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: 'Details' }), '  links ');
     await userEvent.click(dialog.getByRole('checkbox', { name: /also block/i }));
     await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
-    expect(await dialog.findByText(/report has been sent/i)).toBeVisible();
+    expect(await dialog.findByText(/report has been sent/i)).toHaveFocus();
     expect(api.reportPerson).toHaveBeenCalledWith('bob', 'spam', 'links');
     expect(api.changeConnection).toHaveBeenCalledWith('block', 'me', 'bob');
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
@@ -235,7 +271,7 @@ describe('friends page', () => {
   it('says when a report was not sent, and does not block', async () => {
     vi.mocked(api.reportPerson).mockRejectedValue(new api.PeopleError(429, 'too_many_requests'));
     await open();
-    await userEvent.click(list('Your friends').getByRole('button', { name: /^Report ANN/ }));
+    await fromMenu('Your friends', 'ANN', 'Report');
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('radio', { name: 'Something else' }));
     await userEvent.click(dialog.getByRole('checkbox', { name: /also block/i }));

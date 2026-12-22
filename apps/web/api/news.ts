@@ -19,6 +19,8 @@ const CACHE_SECONDS = 15 * 60;
 /** A missing source may be back soon. */
 const PARTIAL_CACHE_SECONDS = 2 * 60;
 const ERROR_CACHE_SECONDS = 30;
+/** Staff decisions are a nicety: the news never waits long for them. */
+const DECISIONS_TIMEOUT_MS = 2000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_EVENTS = 20;
@@ -104,6 +106,9 @@ const eventsSchema = z.object({ events: z.array(z.unknown()) });
 
 type EonetEvent = z.infer<typeof eonetEventSchema>;
 type Storm = Extract<NewsEvent, { type: 'storm' }>;
+
+/** EONET can list one storm twice: staff may have decided about it under its other id. */
+type ListedEvent = NewsEvent & { otherIds?: string[] };
 
 async function request(url: string | URL, headers?: HeadersInit): Promise<Response> {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
@@ -203,8 +208,8 @@ function toVolcano({ id, title, geometry, sources }: EonetEvent): NewsEvent | nu
 }
 
 /** Keeps the newest entry of each storm, with its strongest wind. */
-function mergeStorms(storms: Storm[]): Storm[] {
-  const merged: Storm[] = [];
+function mergeStorms(storms: Storm[]): (Storm & { otherIds?: string[] })[] {
+  const merged: (Storm & { otherIds?: string[] })[] = [];
   for (const storm of storms.toSorted((a, b) => b.time.localeCompare(a.time))) {
     const same = merged.find(
       ({ name, time }) =>
@@ -214,12 +219,13 @@ function mergeStorms(storms: Storm[]): Storm[] {
     else {
       same.maxWind = Math.max(same.maxWind, storm.maxWind);
       same.isMajor ||= storm.isMajor;
+      same.otherIds = [...(same.otherIds ?? []), storm.id];
     }
   }
   return merged;
 }
 
-export function toStormsAndVolcanoes(body: unknown, now: number): NewsEvent[] {
+export function toStormsAndVolcanoes(body: unknown, now: number): ListedEvent[] {
   const events = parseEach(eventsSchema.parse(body).events, eonetEventSchema, 'stormsAndVolcanoes');
   const ofCategory = (id: string) =>
     events.filter(event => event.categories.some(category => category.id === id));
@@ -325,7 +331,7 @@ async function fetchEarthquakes(now: number): Promise<NewsEvent[]> {
   return toEarthquakes(await (await request(USGS_URL)).json(), now);
 }
 
-async function fetchStormsAndVolcanoes(now: number): Promise<NewsEvent[]> {
+async function fetchStormsAndVolcanoes(now: number): Promise<ListedEvent[]> {
   const url = new URL(EONET_URL);
   url.search = new URLSearchParams({
     category: 'severeStorms,volcanoes',
@@ -349,23 +355,33 @@ async function searchGdacs(params: Record<string, string>): Promise<unknown[]> {
 
 const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-async function fetchGdacs(now: number): Promise<Gdacs> {
+/** `isPartial`: one of the two searches failed, so some kinds of events are missing. */
+async function fetchGdacs(now: number): Promise<Gdacs & { isPartial: boolean }> {
   const fires = async () => {
     const all: unknown[] = [];
     for (let page = 1; page <= MAX_FIRE_PAGES; page++) {
-      const features = await searchGdacs({
-        eventlist: 'WF',
-        alertlevel: 'Green;Orange;Red',
-        fromdate: day(now - FIRE_DAYS * DAY_MS),
-        todate: day(now),
-        pagenumber: String(page)
-      });
+      let features: unknown[];
+      try {
+        features = await searchGdacs({
+          eventlist: 'WF',
+          alertlevel: 'Green;Orange;Red',
+          fromdate: day(now - FIRE_DAYS * DAY_MS),
+          todate: day(now),
+          pagenumber: String(page)
+        });
+      } catch (error) {
+        // The pages that arrived are still the largest fires: keep them.
+        if (page === 1) throw error;
+        console.error(`GDACS wildfire page ${page} failed`, error);
+        break;
+      }
       all.push(...features);
       if (features.length < GDACS_PAGE_SIZE) break;
     }
     return all;
   };
-  const [alerts, wildfires] = await Promise.all([
+  // Floods and droughts don't depend on the wildfire pages, nor those on them.
+  const [alerts, wildfires] = await Promise.allSettled([
     searchGdacs({
       eventlist: 'FL;DR',
       alertlevel: 'Orange;Red',
@@ -374,18 +390,65 @@ async function fetchGdacs(now: number): Promise<Gdacs> {
     }),
     fires()
   ]);
-  return toGdacs([...alerts, ...wildfires], now);
+  if (alerts.status === 'rejected' && wildfires.status === 'rejected') throw alerts.reason;
+  for (const result of [alerts, wildfires]) {
+    if (result.status === 'rejected') console.error('GDACS search failed', result.reason);
+  }
+  const found = (result: PromiseSettledResult<unknown[]>) =>
+    result.status === 'fulfilled' ? result.value : [];
+  return {
+    ...toGdacs([...found(alerts), ...found(wildfires)], now),
+    isPartial: alerts.status === 'rejected' || wildfires.status === 'rejected'
+  };
 }
 
 async function fetchEnso(): Promise<Enso> {
   return toEnso(await (await request(ENSO_URL)).text());
 }
 
+const decisionsSchema = z.array(
+  z.object({ event_id: z.string(), decision: z.enum(['hidden', 'pinned']) })
+);
+export type NewsDecisions = z.infer<typeof decisionsSchema>;
+
+/** Hidden and pinned events from the admin panel (#173). Without Supabase there are none. */
+async function fetchDecisions(): Promise<NewsDecisions> {
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+  if (!url || !key) return [];
+  const response = await fetch(`${url}/rest/v1/rpc/public_news_decisions`, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(DECISIONS_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Decisions failed with status ${response.status}`);
+  return decisionsSchema.parse(await response.json());
+}
+
+/**
+ * Hidden events leave the list; pinned ones come first, in the order they already had. An event keeps
+ * the id it was decided under, so that the admin panel finds it.
+ */
+export function applyDecisions(events: ListedEvent[], decisions: NewsDecisions): NewsEvent[] {
+  const decided = new Map(decisions.map(({ event_id, decision }) => [event_id, decision]));
+  const pinned: NewsEvent[] = [];
+  const others: NewsEvent[] = [];
+  for (const { otherIds = [], ...event } of events) {
+    const ids = [event.id, ...otherIds];
+    if (ids.some(id => decided.get(id) === 'hidden')) continue;
+    const pinnedId = ids.find(id => decided.get(id) === 'pinned');
+    if (pinnedId) pinned.push({ ...event, id: pinnedId });
+    else others.push(event);
+  }
+  return [...pinned, ...others];
+}
+
 function json(body: NewsResponse | { error: string }, status: number, cacheSeconds: number) {
   return Response.json(body, {
     status,
     headers: {
-      'Cache-Control': 'public, max-age=30',
+      // A browser or proxy keeps no error: "Retry" must reach us.
+      'Cache-Control': status === 200 ? 'public, max-age=30' : 'no-store',
       // The CDN's own rule: an old list is answered at once while it's being renewed.
       'Vercel-CDN-Cache-Control': `max-age=${cacheSeconds}, stale-while-revalidate=${4 * cacheSeconds}`
     }
@@ -404,17 +467,28 @@ export async function GET(request: Request): Promise<Response> {
       unavailable.push(source);
       return fallback;
     });
-  const [earthquakes, stormsAndVolcanoes, enso, gdacs] = await Promise.all([
+  let decisionsFailed = false;
+  const [earthquakes, stormsAndVolcanoes, enso, gdacs, decisions] = await Promise.all([
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
     orMissing('enso', fetchEnso(), null),
-    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [] })
+    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [], isPartial: false }),
+    fetchDecisions().catch((error: unknown) => {
+      // The news goes out without them, and the short cache asks again soon.
+      console.error('News decisions failed', error);
+      decisionsFailed = true;
+      return [];
+    })
   ]);
-  if (unavailable.length === 4) return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
+  // Its other events are shown, but people should know that some are missing.
+  if (gdacs.isPartial) unavailable.push('gdacs');
+  if (unavailable.length === 4 && !gdacs.isPartial)
+    return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
-  const events = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events]
-    .sort((a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time))
-    .slice(0, MAX_EVENTS);
+  const sorted = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events].sort(
+    (a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time)
+  );
+  const events = applyDecisions(sorted, decisions).slice(0, MAX_EVENTS);
   return json(
     {
       updatedAt: new Date(now).toISOString(),
@@ -424,6 +498,6 @@ export async function GET(request: Request): Promise<Response> {
       unavailable
     },
     200,
-    unavailable.length > 0 ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
+    unavailable.length > 0 || decisionsFailed ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
   );
 }

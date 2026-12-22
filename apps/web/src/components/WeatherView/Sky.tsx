@@ -29,7 +29,7 @@ export function Sky({ kind, time }: SkyProps): ReactElement {
           decoding="async"
           onLoad={() => setLoadedUrl(url)}
           className={classNames(
-            'size-full object-cover transition-opacity duration-500',
+            'size-full object-cover transition-opacity duration-(--sky-duration-slower)',
             loadedUrl !== url && 'opacity-0'
           )}
         />

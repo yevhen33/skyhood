@@ -1,10 +1,17 @@
 import type { ReactElement } from 'react';
 import { Card, classNames, FOCUS_RING } from '@skyhood/ui';
-import type { HourlyForecast } from '../../api/types';
-import { describeTemperature, formatTemperature, formatTime } from '../../lib/format';
+import type { CurrentWeather, HourlyForecast } from '../../api/types';
+import {
+  describeTemperature,
+  formatPercent,
+  formatTemperature,
+  formatTime
+} from '../../lib/format';
 import { UPCOMING_HOURS } from '../../lib/hourly';
+import { hasRainMissed, mainHour, SHOWN_PROBABILITY } from '../../lib/precipitation';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
+import { WeatherIcon } from '../WeatherIcon/WeatherIcon';
 
 /** One point every two hours. */
 const STEP = 2;
@@ -19,21 +26,42 @@ interface Point {
   hour: HourlyForecast;
   /** Null without a temperature: the line has a gap there. */
   y: number | null;
+  /** The higher chance of the hours up to the next point, so that no rain is lost. */
+  chance: number;
+  weatherCode: number | null;
 }
 
-function toPoints(hours: HourlyForecast[]): Point[] {
+function toPoints(hourly: HourlyForecast[], current: CurrentWeather, localNow: string): Point[] {
+  const isFirstHourDry = hasRainMissed(current.weatherCode, hourly, localNow);
+  const hours = hourly
+    .filter((_, index) => index % STEP === 0)
+    .map((hour, index) =>
+      index === 0 && current.temperature !== null
+        ? { ...hour, temperature: current.temperature }
+        : hour
+    );
   const values = hours.flatMap(hour => (hour.temperature === null ? [] : [hour.temperature]));
   const max = Math.max(...values);
   const range = Math.max(max - Math.min(...values), MIN_RANGE);
   // A flat line sits in the lower half, like a rise from the minimum would.
   const offset = range === MIN_RANGE ? (MIN_RANGE - (max - Math.min(...values))) / 2 : 0;
-  return hours.map(hour => ({
-    hour,
-    y:
-      hour.temperature === null
-        ? null
-        : LINE_TOP + ((max - hour.temperature + offset) / range) * (LINE_BOTTOM - LINE_TOP)
-  }));
+  return hours.map((hour, index) => {
+    const covered = hourly.slice(index * STEP, (index + 1) * STEP);
+    const ahead = index === 0 && isFirstHourDry ? covered.slice(1) : covered;
+    return {
+      hour,
+      y:
+        hour.temperature === null
+          ? null
+          : LINE_TOP + ((max - hour.temperature + offset) / range) * (LINE_BOTTOM - LINE_TOP),
+      chance: Math.max(
+        0,
+        ...ahead.map(({ precipitationProbability }) => precipitationProbability ?? 0)
+      ),
+      weatherCode:
+        (index === 0 ? current.weatherCode : null) ?? mainHour(hour, ...covered).weatherCode
+    };
+  });
 }
 
 /** A smooth line through the points; x is a column, with the point in its middle. */
@@ -51,8 +79,10 @@ function linePath(points: Point[]): string {
 interface HoursCardProps {
   /** Starts with the current hour. */
   hours: HourlyForecast[];
-  /** The measured temperature, so that "Now" is the same as above. */
-  currentTemperature: number | null;
+  /** The measured weather, so that "Now" is the same as above. */
+  current: CurrentWeather;
+  /** Local date and time of the place. */
+  localNow: string;
   note: string;
   /** When to go outside. Null while it's unknown: its line stays empty, so nothing moves. */
   advice: string | null;
@@ -61,7 +91,8 @@ interface HoursCardProps {
 
 export function HoursCard({
   hours,
-  currentTemperature,
+  current,
+  localNow,
   note,
   advice,
   className
@@ -69,16 +100,9 @@ export function HoursCard({
   const t = useT();
   const unit = useUnits().temperature;
   const title = t.hourly.title(UPCOMING_HOURS);
-  const points = toPoints(
-    hours
-      .filter((_, index) => index % STEP === 0)
-      .map((hour, index) =>
-        index === 0 && currentTemperature !== null
-          ? { ...hour, temperature: currentTemperature }
-          : hour
-      )
-  );
+  const points = toPoints(hours, current, localNow);
   if (points.length === 0) return null;
+  const isRainPossible = points.some(({ chance }) => chance >= SHOWN_PROBABILITY);
 
   return (
     <Card title={title} note={note} className={className}>
@@ -100,7 +124,7 @@ export function HoursCard({
             <path d={linePath(points)} vectorEffect="non-scaling-stroke" strokeLinecap="round" />
           </svg>
           <ol className="grid auto-cols-fr grid-flow-col text-center">
-            {points.map(({ hour, y }, index) => (
+            {points.map(({ hour, y, chance, weatherCode }, index) => (
               <li key={hour.time} className="relative">
                 <p className="relative" style={{ height: CHART_HEIGHT }}>
                   <span
@@ -118,6 +142,21 @@ export function HoursCard({
                     />
                   )}
                 </p>
+                <div className="grid justify-items-center gap-1 pb-3">
+                  <WeatherIcon code={weatherCode} isDay={hour.isDay} size={24} />
+                  {isRainPossible && (
+                    <p className="min-h-4.5 text-xs text-accent">
+                      {chance >= SHOWN_PROBABILITY && (
+                        <>
+                          <span aria-hidden="true">{formatPercent(chance)}</span>
+                          <span className="sr-only">
+                            {t.daily.precipitationChance(formatPercent(chance))}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
                 <p
                   className={classNames(
                     'border-t border-border pt-3 text-xs',

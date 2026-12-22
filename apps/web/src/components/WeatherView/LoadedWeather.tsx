@@ -13,13 +13,19 @@ import { aqiScaleFor } from '../../lib/indices';
 import { reportError } from '../../lib/monitoring';
 import { eventsInReach } from '../../lib/nearby';
 import { bestTimeOutside, describeBestTime } from '../../lib/outside';
-import { describeOutlook, precipitationOutlook } from '../../lib/precipitation';
+import {
+  describeOutlook,
+  hasRainMissed,
+  precipitationOutlook,
+  SHOWN_PROBABILITY
+} from '../../lib/precipitation';
 import { skyTime } from '../../lib/sky';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
 import { AirCard } from './AirCard';
 import { DaysCard } from './DaysCard';
 import { DetailsCard } from './DetailsCard';
+import { GeomagneticCard } from './GeomagneticCard';
 import { HoursCard } from './HoursCard';
 import { NowPanel } from './NowPanel';
 import { SunCard } from './SunCard';
@@ -109,7 +115,7 @@ export default function LoadedWeather({
   const today = localNow.slice(0, 10);
   const days = remainingDays(forecast.daily, today);
   const hours = upcomingHours(forecast.hourly, localNow);
-  const outlook = precipitationOutlook(current.weatherCode, hours, days);
+  const outlook = precipitationOutlook(current.weatherCode, hours, days, localNow);
   // The air can rule out an hour, so the advice waits for it, but not forever.
   const air = useAirQuality(place);
   const bestTime =
@@ -127,6 +133,11 @@ export default function LoadedWeather({
   const { data: news } = useNews();
   const nearby = eventsInReach(news?.events ?? [], place);
   const isDryNow = outlook.type === 'dry' || outlook.type === 'dryUntil';
+  const hoursAhead = hasRainMissed(current.weatherCode, hours, localNow) ? hours.slice(1) : hours;
+  // The card shows lower chances than the outlook counts as rain, so it can't promise a dry day.
+  const dryNote = hoursAhead.some(hour => (hour.precipitationProbability ?? 0) >= SHOWN_PROBABILITY)
+    ? t.outlook.possibleHours
+    : t.outlook.dryHours;
 
   return (
     // The wrappers exist for the sky and the sheet on phones; on desktop all cards share one grid.
@@ -145,8 +156,9 @@ export default function LoadedWeather({
       <div className="max-md:relative max-md:-mx-4 max-md:grid max-md:grid-cols-1 max-md:gap-4 max-md:rounded-t-lg max-md:bg-bg max-md:px-4 max-md:pt-4 max-md:pb-8 md:contents">
         <HoursCard
           hours={hours}
-          currentTemperature={current.temperature}
-          note={isDryNow ? t.outlook.dryHours : describeOutlook(outlook, today, t)}
+          current={current}
+          localNow={localNow}
+          note={isDryNow ? dryNote : describeOutlook(outlook, today, t)}
           advice={bestTime && describeBestTime(bestTime, t)}
           className="lg:order-3 lg:col-span-2"
         />
@@ -173,6 +185,7 @@ export default function LoadedWeather({
         <div className="grid gap-4 md:gap-6 lg:order-5 lg:self-start">
           <AirCard place={place} />
           {days[0] && <SunCard day={days[0]} localNow={localNow} />}
+          <GeomagneticCard now={now} timeZone={timezone} today={today} />
         </div>
         <DetailsCard current={current} className="lg:order-2" />
         <Freshness

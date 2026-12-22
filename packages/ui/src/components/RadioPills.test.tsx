@@ -22,6 +22,19 @@ describe('RadioPills', () => {
     expect(screen.getByRole('radio', { name: 'Bad' })).toBeChecked();
   });
 
+  it('starts on the default value when there is one', () => {
+    render(
+      <RadioPills
+        label="Rating"
+        options={OPTIONS}
+        defaultValue="bad"
+        inputProps={{ name: 'rating' }}
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Bad' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Good' })).not.toBeChecked();
+  });
+
   it('ties the error to the group and to its radio buttons', () => {
     render(
       <RadioPills

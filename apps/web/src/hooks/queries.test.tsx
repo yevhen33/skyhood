@@ -5,16 +5,12 @@ import { useCurrentPlace, usePlace, useSavedPlaceNames } from './queries';
 import { usePlacesStore, useSavedPlaces } from '../store/placesStore';
 import { useLanguageStore } from '../store/languageStore';
 import { act } from '@testing-library/react';
-import { createTestQueryClient, jsonResponse } from '../test/utils';
+import { createTestQueryClient, jsonResponse, stubLocation } from '../test/utils';
 
 function stubGeolocation() {
-  vi.stubGlobal('navigator', {
-    ...navigator,
-    geolocation: {
-      getCurrentPosition: (success: PositionCallback) =>
-        success({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
-    }
-  });
+  stubLocation(success =>
+    success({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
+  );
 }
 
 afterEach(() => {
@@ -92,7 +88,7 @@ describe('language switch', () => {
     const getCurrentPosition = vi.fn((success: PositionCallback) =>
       success({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
     );
-    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    stubLocation(getCurrentPosition);
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) =>
@@ -130,7 +126,7 @@ describe('language switch', () => {
       .mockImplementation((_success: PositionCallback, failure: PositionErrorCallback) =>
         failure({ code: 3 } as GeolocationPositionError)
       );
-    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    stubLocation(getCurrentPosition);
     const fetchMock = vi.fn(() =>
       Promise.resolve(jsonResponse({ city: 'Lviv', countryName: 'Ukraine' }))
     );

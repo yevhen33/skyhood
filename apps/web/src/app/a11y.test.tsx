@@ -1,7 +1,13 @@
 import axe from 'axe-core';
 import { screen } from '@testing-library/react';
 import { AppRoutes } from './AppRoutes';
-import { jsonResponse, mockFetch, renderWithProviders } from '../test/utils';
+import {
+  jsonResponse,
+  mockFetch,
+  renderWithProviders,
+  stubLocation,
+  stubTimeZone
+} from '../test/utils';
 import { kyivResult, makeForecastResponse } from '../test/fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -18,13 +24,8 @@ async function axeViolations(container: Element): Promise<string[]> {
 
 describe('automated accessibility checks (axe)', () => {
   beforeEach(() => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      geolocation: {
-        getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) =>
-          failure({ code: 1, message: 'denied' } as GeolocationPositionError)
-      }
-    });
+    stubTimeZone('Europe/Kyiv');
+    stubLocation(() => {}, 'denied');
     mockFetch({
       'v1/get': () => jsonResponse(kyivResult),
       'v1/forecast': () => jsonResponse(makeForecastResponse(14))

@@ -13,11 +13,14 @@ import {
   absoluteHeadTags,
   resolveSiteUrl,
   robotsTxt,
+  sharedHomeFile,
+  sharedHomePages,
   sitemapXml,
   PRERENDERED_PATHS,
   staticPageFile,
   staticPages
 } from './src/config/seo.ts';
+import { SHARED_HOME_LANGUAGES } from './src/config/sharedLinks.ts';
 
 // `vite preview` serves the production headers from vercel.json so the CSP can be checked locally.
 const productionHeaders = Object.fromEntries(
@@ -40,6 +43,9 @@ function sentryEnvironment(mode: string): string {
   }
   return mode === 'production' ? 'local' : mode;
 }
+
+// Visits are counted only on the production site; set in the environment, the value wins.
+if (process.env.VERCEL_ENV === 'production') process.env.VITE_COUNT_VISITS ??= 'true';
 
 // Source maps are built only to be uploaded to Sentry, then deleted: they're never deployed.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
@@ -66,7 +72,10 @@ function seoPlugin(): Plugin {
       if (index?.type !== 'asset' || typeof index.source !== 'string') {
         this.error('index.html is missing from the bundle');
       }
-      for (const page of staticPages(index.source, siteUrl)) {
+      for (const page of [
+        ...staticPages(index.source, siteUrl),
+        ...sharedHomePages(index.source, siteUrl)
+      ]) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
       if (siteUrl) {
@@ -125,6 +134,27 @@ export default defineConfig(({ mode }) => ({
         theme_color: '#fdfcfb',
         background_color: '#fdfcfb',
         categories: ['weather', 'utilities'],
+        shortcuts: [
+          { name: 'Search', url: '/search' },
+          { name: 'News', url: '/news' }
+        ],
+        // Android shows them in a larger install dialog.
+        screenshots: [
+          {
+            src: 'screenshots/phone.jpg',
+            sizes: '780x1688',
+            type: 'image/jpeg',
+            form_factor: 'narrow',
+            label: 'The weather now and for the next 24 hours'
+          },
+          {
+            src: 'screenshots/desktop.jpg',
+            sizes: '1280x800',
+            type: 'image/jpeg',
+            form_factor: 'wide',
+            label: 'The weather now and for the next 24 hours'
+          }
+        ],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -141,9 +171,11 @@ export default defineConfig(({ mode }) => ({
         // Its maps would be built after the Sentry plugin deletes maps, and nothing needs them.
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
-        // Only link-preview bots need the social image.
         // The app shell is index.html; the per-route copies exist only for bots.
-        globIgnores: ['og-image.png', ...PRERENDERED_PATHS.map(staticPageFile)],
+        globIgnores: [
+          ...PRERENDERED_PATHS.map(staticPageFile),
+          ...SHARED_HOME_LANGUAGES.map(sharedHomeFile)
+        ],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching
@@ -184,6 +216,8 @@ export default defineConfig(({ mode }) => ({
     // e2e/*.spec.ts are Playwright tests (npm run e2e).
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
     css: false,
+    // Longer than asyncUtilTimeout in setup.ts, so that a failed wait says what it waited for.
+    testTimeout: 20_000,
     restoreMocks: true,
     coverage: {
       provider: 'v8',

@@ -23,6 +23,7 @@ function hourly(changes: Record<number, HourChanges> = {}, all: HourChanges = {}
       isDay: hour >= 5 && hour < 21,
       pressure: 1015,
       uvIndex: 3,
+      windGusts: 5,
       ...all,
       ...(date === TODAY ? changes[hour] : undefined)
     }))
@@ -147,7 +148,12 @@ describe('bestTimeOutside', () => {
   });
 
   it('converts Fahrenheit and miles per hour', () => {
-    const units = { temperature: 'fahrenheit', windSpeed: 'mph', precipitation: 'inch' } as const;
+    const units = {
+      temperature: 'fahrenheit',
+      windSpeed: 'mph',
+      precipitation: 'inch',
+      pressure: 'inhg'
+    } as const;
     expect(best(hourly({}, { feelsLike: 64, windSpeed: 22 }), { units })).toBe(
       'Best time to go out: now, until 12:00'
     );

@@ -1,0 +1,326 @@
+import { plural } from './plural';
+
+export const en = {
+  admin: 'Admin',
+  skipToContent: 'Skip to content',
+  sections: 'Sections',
+  nav: {
+    overview: 'Overview',
+    reports: 'Reports',
+    users: 'Users',
+    news: 'News',
+    messages: 'Messages',
+    log: 'Action log'
+  },
+  roles: { moderator: 'Moderator', admin: 'Admin' },
+  withSecondFactor: 'signed in with 2FA',
+  signOut: 'Sign out',
+  theme: { legend: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
+  signIn: {
+    title: 'Staff sign-in',
+    lead: 'Only moderators and admins can open the panel. After Google you will need a code from an authenticator app.',
+    google: 'Continue with Google',
+    failed: 'Signing in failed. Try again.'
+  },
+  mfa: {
+    setupTitle: 'Set up two-factor sign-in',
+    setupLead:
+      'Staff sign in with a second factor. Install an authenticator app, such as Google Authenticator, 1Password or Aegis, and add Skyhood to it.',
+    start: 'Show the QR code',
+    qr: 'QR code for the authenticator app',
+    secret: 'Or enter this key by hand',
+    verifyTitle: 'Enter your code',
+    verifyLead: 'Open your authenticator app and enter the 6-digit code for Skyhood.',
+    code: 'Code',
+    codeHint: '6 digits',
+    confirm: 'Confirm',
+    wrongCode:
+      'This code did not work. Check that the time on your phone is right and try the next code.',
+    failed: 'Something went wrong. Try again.'
+  },
+  noAccess: {
+    title: 'No access',
+    lead: 'This account is not an active moderator or admin. Sign out and use a staff account, or ask an admin for a role.'
+  },
+  reports: {
+    newBadge: (count: number) => `, ${count} new`,
+    lead: 'Newest first. Moderators see the reason and the note, but no conversation: nobody keeps one.',
+    tabsLabel: 'Report status',
+    tabs: { new: 'New', in_progress: 'In progress', closed: 'Closed' },
+    columns: { person: 'Reported person', reason: 'Reason', count: 'Reports', when: 'When' },
+    empty: {
+      new: 'No new reports.',
+      in_progress: 'Nobody is working on reports right now.',
+      closed: 'No closed reports yet.'
+    },
+    choose: 'Choose a person to see their reports and decide.',
+    reasons: {
+      spam: 'Spam or ads',
+      harassment: 'Insults',
+      impersonation: 'Pretends to be someone else',
+      inappropriate: 'Offensive name',
+      other: 'Something else'
+    },
+    reportCount: (count: number) =>
+      plural('en', count, { one: '1 report', other: `${count} reports` }),
+    accountSince: (date: string) => `account since ${date}`,
+    deletedAccount: 'Deleted account',
+    notesTitle: 'Notes from the reporters',
+    noNote: 'No note.',
+    noEvidence:
+      'Reports carry no messages or screenshots: nobody stores conversations. Decide by the profile and the notes.',
+    decisionTitle: 'Decision',
+    decisions: {
+      no_violation: 'No violation',
+      hide_name: 'Hide name',
+      suspend: 'Suspend',
+      ban: 'Ban'
+    },
+    daysTitle: 'For how long',
+    days: (count: number) => plural('en', count, { one: '1 day', other: `${count} days` }),
+    reasonLabel: 'Reason for the log',
+    reasonHint: 'The person does not see it. Other staff do.',
+    apply: 'Apply',
+    take: 'Take',
+    takenBy: (name: string) => `${name} is working on these reports.`,
+    takenByYou: 'You are working on these reports.',
+    notYourRank:
+      'Only an admin can decide on reports about a moderator or an admin, and nobody on reports about themselves.',
+    closedBy: (decision: string, name: string, date: string) => `${decision} · ${name} · ${date}`,
+    loadFailed: 'The reports did not load. Reload the page in a minute.'
+  },
+  users: {
+    lead: 'Find a person by username or name, then act on their account.',
+    search: 'Username or name',
+    searchButton: 'Search',
+    results: 'Found people',
+    noResults: (query: string) => `Nobody found for “${query}”.`,
+    roleNames: { user: 'User', moderator: 'Moderator', admin: 'Admin' },
+    status: {
+      active: 'Active',
+      suspendedUntil: (date: string) => `Suspended until ${date}`,
+      banned: 'Banned'
+    },
+    emailAdminsOnly: 'only admins see the email',
+    statusTitle: 'Status',
+    counters: {
+      reportsAbout: 'Reports about them',
+      reportsBy: 'Their reports',
+      friends: 'Friends'
+    },
+    actions: {
+      lift: 'Lift restriction',
+      hide_name: 'Hide name',
+      ban: 'Ban permanently',
+      delete: 'Delete account'
+    },
+    confirm: {
+      lift: (name: string) => `Lift the restriction of ${name}?`,
+      hide_name: (name: string) => `Hide the name of ${name}?`,
+      ban: (name: string) => `Ban ${name} permanently?`,
+      delete: (name: string) => `Delete the account of ${name}?`
+    },
+    effects: {
+      lift: 'The person can use their account again at once.',
+      hide_name: 'The name is removed. The person can choose a new one.',
+      ban: 'The person can no longer use their account or delete it. An admin can lift the ban.',
+      delete:
+        'The profile and everything connected to it are deleted at once. This cannot be undone. The log keeps the decision.'
+    },
+    cancel: 'Cancel',
+    logTitle: 'Log',
+    logLead: 'Entries cannot be changed or deleted from the panel.',
+    accountCreated: 'Account created',
+    system: 'System',
+    deletedStaff: 'Deleted account',
+    logActions: {
+      take_reports: (count: number) =>
+        plural('en', count, { one: 'Took 1 report', other: `Took ${count} reports` }),
+      close_reports: (decision: string) => `Closed reports: ${decision}`,
+      suspend: (days: number) =>
+        plural('en', days, { one: 'Suspended for 1 day', other: `Suspended for ${days} days` }),
+      ban: 'Banned',
+      lift: 'Lifted the restriction',
+      hide_name: 'Hid the name',
+      set_role: (role: string) => `Changed the role to ${role}`,
+      delete_account: 'Deleted the account',
+      hide_news: (title: string) => `Hid the news: ${title}`,
+      unhide_news: (title: string) => `Brought the news back: ${title}`,
+      pin_news: (title: string) => `Pinned the news: ${title}`,
+      unpin_news: (title: string) => `Unpinned the news: ${title}`
+    },
+    roleTitle: 'Role',
+    roleLead: 'Only admins change roles. A moderator cannot act on an admin.',
+    roleSave: 'Change role',
+    profileTitle: 'Profile',
+    nameLabel: 'Name',
+    noName: 'No name',
+    visibilityLabel: 'Who sees the profile',
+    visibility: { everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' },
+    lastSignIn: 'Last sign-in',
+    never: 'Never',
+    emailLabel: 'Email',
+    notFound: 'This account does not exist or was deleted.',
+    loadFailed: 'The person did not load. Reload the page in a minute.',
+    back: 'All users',
+    openCard: 'Open the user card'
+  },
+  news: {
+    lead: 'The events people see on the News page now. A decision reaches the site within 15 minutes.',
+    currentTitle: 'On the page now',
+    currentLead: 'Pinned events first, then major and recent ones. At most 3 can be pinned.',
+    oldPinsTitle: 'Pinned, not in the list above',
+    oldPinsLead: 'They still count toward the limit of 3.',
+    hiddenTitle: 'Hidden',
+    hiddenLead: 'Not on the site. Only staff see the reason.',
+    noHidden: 'No hidden events.',
+    noEvents: 'The News page has no events right now.',
+    feedFailed: 'The news did not load from the site. Reload the page in a minute.',
+    notConfigured: 'Set SKYHOOD_WEB_URL to the weather app address to see its news.',
+    decisionsFailed: 'The decisions did not load. Reload the page in a minute.',
+    types: {
+      earthquake: 'Earthquake',
+      storm: 'Storm',
+      flood: 'Flood',
+      wildfire: 'Wildfire',
+      volcano: 'Volcano'
+    },
+    major: 'Major',
+    pinned: 'Pinned',
+    hiddenSoon: 'Hidden, leaves the site within 15 minutes',
+    source: 'Source',
+    decidedBy: (who: string, when: string) => `${who} · ${when}`,
+    actions: { pin: 'Pin', hide: 'Hide', unpin: 'Unpin', unhide: 'Bring back' },
+    confirm: {
+      pin: (title: string) => `Pin “${title}”?`,
+      hide: (title: string) => `Hide “${title}”?`,
+      unpin: (title: string) => `Unpin “${title}”?`,
+      unhide: (title: string) => `Bring back “${title}”?`
+    },
+    effects: {
+      pin: 'The event goes to the top of the News page within 15 minutes.',
+      hide: 'The event leaves the News page within 15 minutes. You can bring it back.',
+      unpin: 'The event takes its usual place within 15 minutes.',
+      unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
+    }
+  },
+  overview: {
+    lead: 'Totals only, nothing about single people. Updated every time you open the page.',
+    loadFailed: 'The overview did not load. Reload the page in a minute.',
+    accounts: 'Accounts',
+    accountsNew: (week: string, month: string) => `+${week} in 7 days · +${month} in 30`,
+    active: 'Active',
+    activeSub: (week: string) => `signed in within 30 days · ${week} within 7`,
+    reports: 'Reports',
+    reportsSub: (fresh: string, taken: string) => `${fresh} new · ${taken} in progress`,
+    restricted: 'Restricted',
+    restrictedSub: 'suspended or banned now',
+    messages: 'Messages',
+    messagesSub: 'new, waiting to be read',
+    signupsTitle: 'Sign-ups by day',
+    signupsLead: 'The last 30 days, UTC.',
+    signupsDay: (day: string, count: string) => `${day}: ${count}`,
+    open: 'Open'
+  },
+  inbox: {
+    lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
+    adminsOnly: 'Only admins read messages: they contain email addresses.',
+    tabsLabel: 'Messages by status',
+    tabs: { new: 'New', read: 'Read', archived: 'Archive' },
+    newCount: (count: number) =>
+      plural('en', count, { one: '1 new message', other: `${count} new messages` }),
+    empty: {
+      new: 'No new messages.',
+      read: 'No read messages.',
+      archived: 'The archive is empty.'
+    },
+    loadFailed: 'The messages did not load. Reload the page in a minute.',
+    kinds: { feedback: 'Feedback', idea: 'Idea' },
+    ratings: { 'very-good': 'Very good', good: 'Good', bad: 'Bad', 'very-bad': 'Very bad' },
+    kept: 'Kept',
+    keptUntilDeleted: 'Kept until you delete it',
+    deletedOn: (date: string) => `Deleted on ${date}`,
+    noText: 'No message, only the rating.',
+    reply: 'Reply',
+    intents: {
+      read: 'Mark read',
+      unread: 'Mark unread',
+      archive: 'Archive',
+      restore: 'Back to read',
+      keep: 'Keep',
+      unkeep: "Don't keep",
+      delete: 'Delete'
+    },
+    deleteTitle: (name: string) => `Delete the message from ${name}?`,
+    deleteEffect:
+      'It is deleted at once and cannot be brought back. The email notice stays in the mailbox.'
+  },
+  log: {
+    lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel. Times and days are in Kyiv time.',
+    filters: 'Filters',
+    staff: 'Staff member',
+    person: 'Person',
+    personHint: 'Username',
+    action: 'Action',
+    from: 'From',
+    to: 'To',
+    all: 'All',
+    show: 'Show',
+    reset: 'Reset',
+    actionNames: {
+      close_reports: 'Reports closed',
+      take_reports: 'Reports taken',
+      suspend: 'Suspension',
+      ban: 'Ban',
+      lift: 'Restriction lifted',
+      hide_name: 'Name hidden',
+      set_role: 'Role changed',
+      delete_account: 'Account deleted',
+      hide_news: 'News hidden',
+      unhide_news: 'News brought back',
+      pin_news: 'News pinned',
+      unpin_news: 'News unpinned'
+    },
+    columns: {
+      when: 'When',
+      action: 'Action',
+      staff: 'Staff member',
+      person: 'Person',
+      reason: 'Reason'
+    },
+    noReason: 'No reason',
+    empty: 'No entries match these filters.',
+    personUnknown: (username: string) => `Nobody has the username @${username}.`,
+    older: 'Older',
+    newest: 'Newest',
+    allOfPerson: 'The whole log about this person',
+    loadFailed: 'The log did not load. Reload the page in a minute.'
+  },
+  actionErrors: {
+    not_staff: 'Your session no longer has staff access. Sign in again.',
+    second_factor_required: 'Sign in again with your authenticator app.',
+    not_yourself: 'You cannot act on yourself.',
+    not_allowed: 'Only an admin can act on a moderator, and nobody on another admin.',
+    person_not_found: 'This account no longer exists.',
+    taken_by_someone_else:
+      'Someone else is working on reports about this person: see “In progress”.',
+    already_banned: 'The person is already banned. Lift the ban first to suspend them.',
+    no_open_reports: 'These reports are already closed. Reload the page.',
+    invalid_decision: 'Choose a decision.',
+    invalid_days: 'Choose for how long.',
+    reason_required: 'Write the reason for the log.',
+    reason_too_long: 'The reason is too long: 500 characters at most.',
+    nothing_to_lift: 'There is no restriction to lift. Reload the page.',
+    invalid_role: 'Choose a role.',
+    role_unchanged: 'The person already has this role.',
+    last_admin: 'This is the last admin. Make someone else an admin first.',
+    invalid_event: 'This event cannot be read. Reload the page.',
+    too_many_pinned: 'At most 3 events can be pinned. Unpin one first.',
+    no_decision: 'This decision is already gone. Reload the page.',
+    message_not_found: 'This message is already gone. Reload the page.',
+    invalid_status: 'That did not work. Reload the page.',
+    failed: 'That did not work. Try again in a minute.'
+  }
+};
+
+export type Messages = typeof en;

@@ -147,5 +147,13 @@ select is_empty(
   'deleting an account removes its rows'
 );
 
+-- The account function reads only whether an account is restricted, and changes nothing.
+select ok(has_column_privilege('service_role', 'public.user_access', 'status', 'select'),
+  'the secret key reads the account status');
+select ok(not has_column_privilege('service_role', 'public.user_access', 'role', 'select'),
+  'but not the role');
+select ok(not has_table_privilege('service_role', 'public.user_access', 'insert, update, delete'),
+  'and changes nothing');
+
 select * from finish();
 rollback;

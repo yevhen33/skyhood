@@ -14,11 +14,11 @@ export const enPages = {
       },
       security: {
         title: 'Private by design',
-        text: 'No accounts, no cookies and no tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services, and this site has no database.',
+        text: 'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services, and this site has no database.',
         textWithMonitoring:
           'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. Anonymous error reports help us fix bugs.',
         textWithAccounts:
-          'Weather and news work without an account, and there are no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. An optional account keeps only what it needs, and you can delete it at any time.'
+          'Weather and news work without an account, and there are no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. An optional account keeps only what it needs, and you can delete it.'
       },
       tool: {
         title: 'Made for every screen',
@@ -27,7 +27,7 @@ export const enPages = {
     },
     contactTitle: 'Contact us',
     contactLead:
-      'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author by email.',
+      'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author.',
     projectLinksTitle: 'Open source on GitHub',
     sourceCode: 'Source code',
     reportIssue: 'Report an issue'
@@ -166,7 +166,7 @@ export const enPages = {
 
   forms: {
     fullName: 'Full name',
-    emailNoteBefore: 'This is sent to the author by email. See the ',
+    emailNoteBefore: 'This goes straight to the author. See the ',
     emailNoteLink: 'privacy page',
     emailNoteAfter: ' for details.',
     send: 'Send',
@@ -219,25 +219,63 @@ export const enPages = {
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
+    sections: 'Account sections',
+    avatarTitle: 'Avatar',
+    avatarPreview: 'Preview',
+    avatarCharacter: 'Character',
+    avatarBackground: 'Background',
+    avatarInitials: 'Back to initials',
+    avatarSave: 'Save avatar',
+    avatarCharacters: {
+      smile: 'Smiling',
+      wink: 'Winking',
+      calm: 'Calm',
+      sleep: 'Sleepy',
+      surprise: 'Surprised',
+      cool: 'Cool',
+      happy: 'Happy',
+      shy: 'Shy'
+    },
+    avatarColors: {
+      blue: 'Blue',
+      amber: 'Amber',
+      green: 'Green',
+      navy: 'Navy',
+      red: 'Red',
+      violet: 'Violet',
+      sky: 'Sky blue',
+      orange: 'Orange'
+    },
     friendsTitle: 'Friends',
     displayName: 'Name',
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
     visibility: 'Who can see your profile',
     visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    presence: {
+      title: 'Online status',
+      label: 'Who sees that I’m online',
+      options: { friends: 'All friends', chosen: 'Chosen friends', nobody: 'Nobody' },
+      hint: 'People who aren’t your friends never see it. If you hide your status from someone, you don’t see theirs either. When you were last online is not kept anywhere.',
+      chosenLabel: 'Friends who see it',
+      noFriends: 'You have no friends yet. Add them on the Friends page.'
+    },
     save: 'Save',
     saving: 'Saving…',
     saved: 'Saved',
     errors: {
       nameRequired: 'Enter a name',
       nameTooLong: 'The name can have up to 50 characters',
+      nameReserved: 'This name looks like the Skyhood team. Choose another one',
       usernameInvalid: 'Use 3 to 20 Latin letters, digits or _',
-      usernameTaken: 'This username is taken'
+      usernameTaken: 'This username is taken',
+      usernameReserved: 'This username looks like the Skyhood team. Choose another one'
     },
     suspendedTitle: (date: string) => `Your account is suspended until ${date}`,
     bannedTitle: 'Your account is blocked',
     inactiveText:
-      "You can't change your profile, but you can still sign out or delete the account.",
+      "You can't change your profile or delete the account while it is restricted, but you can sign out.",
+    deleteRestricted: "A suspended or blocked account can't be deleted.",
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
@@ -251,6 +289,10 @@ export const enPages = {
   },
 
   friends: {
+    requestsCount: (count: number) =>
+      count === 1 ? '1 friend request' : `${count} friend requests`,
+    more: (name: string) => `More for ${name}`,
+    online: 'online',
     meta: { title: 'Friends', description: 'Find people on Skyhood and manage your friends.' },
     title: 'Friends',
     lead: 'Find people by their username and choose who sees your profile.',
@@ -342,7 +384,7 @@ export const enPages = {
     ],
     warningsTitle: 'Forecasts and news are not warnings',
     warnings: [
-      'Forecasts come from Open-Meteo, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Weather forecasts come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
     ],
@@ -369,7 +411,7 @@ export const enPages = {
     ],
     leavingTitle: 'Leaving',
     leaving: [
-      'You can delete your account at any time on your profile page. Its data is deleted at once, as the privacy page describes.',
+      'You can delete your account on your profile page, except while it is suspended or blocked, so that a decision of our moderators cannot be undone by signing up again. Its data is deleted at once, as the privacy page describes.',
       'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
     ],
     changesTitle: 'Changes to these terms',
@@ -384,10 +426,10 @@ export const enPages = {
   privacy: {
     meta: page(STATIC_PAGES['/privacy']),
     title: 'Privacy',
-    lead: 'Skyhood has no accounts, no cookies, no analytics and no database of its own. Here is exactly what leaves your browser and what stays in it.',
+    lead: 'Skyhood has no accounts, no cookies, no ad tracking and no database of its own. Here is exactly what leaves your browser and what stays in it.',
     locationTitle: 'Your location',
     locationText: (precision: number) =>
-      `The Home page asks your browser for your location. If you allow it, the coordinates are rounded to ${precision} decimal places (about 1 km) before they are used, so your exact position never leaves your device. If you deny access, we show Kyiv instead.`,
+      `The Home page first shows a big city of your device's time zone, or your first favorite city; working that out sends nothing anywhere. It asks your browser for your location only when you press the button, or if you have already allowed it. The coordinates are rounded to ${precision} decimal places (about 1 km) before they are used, so your exact position never leaves your device.`,
     servicesTitle: 'Services we call',
     servicesIntro: 'Your browser talks to these services directly. They also see your IP address.',
     services: {
@@ -401,14 +443,26 @@ export const enPages = {
     newsText:
       'The News page asks only this site, which collects the events from public US agencies. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
+    visits: {
+      title: 'Visit counts',
+      purpose:
+        'We only look at how many people visit Skyhood, from which countries and cities, and which types of pages they open, to decide what to improve and for which regions. We don’t follow what a particular person does.',
+      dataBefore: 'The counting is done by ',
+      dataAfter:
+        ', part of our hosting. For each page view it records the time, the type of page (for example “a city page”, never which city), the site you came from, your approximate place by IP address (country, region, city), and your browser, operating system and type of device.',
+      notCollected:
+        'There are no cookies, and nothing is saved in your browser. To avoid counting one visitor twice, Vercel makes a code from the browser’s request and discards it after 24 hours. Your name, email, coordinates, saved cities and search text are not sent.'
+    },
     accounts: {
-      lead: 'Weather and news work without an account. Skyhood has no cookies and no analytics. Here is exactly what leaves your browser and what stays in it.',
+      lead: 'Weather and news work without an account. Skyhood has no cookies and no ad tracking. Here is exactly what leaves your browser and what stays in it.',
       title: 'Your account',
-      data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username and who may see your profile. Other people never see your email, and we do not show the Google picture.',
+      data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
+      presence:
+        'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
       reports:
-        'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name.',
+        'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       storageBefore: 'The data is kept in a database at ',
@@ -418,7 +472,7 @@ export const enPages = {
       deletionBefore: 'You can delete the account on the ',
       deletionLink: 'account page',
       deletionAfter:
-        '. Everything listed here is deleted at once; technical logs expire a little later.'
+        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends.'
     },
     messagesTitle: 'Messages you send',
     messagesContent:
@@ -427,6 +481,12 @@ export const enPages = {
       'The message passes through our hosting provider and is delivered to the author by email with ',
     messagesDeliveryAfter:
       ", which processes it on our behalf. This site keeps no copy; the email stays in the author's mailbox.",
+    messagesStoredDeliveryBefore:
+      'The message passes through our hosting provider into our database. The author gets only a notice by email with ',
+    messagesStoredDeliveryAfter:
+      ", without your message or details. If storing fails, the message is emailed to the author in full instead and stays in the author's mailbox.",
+    messagesStored:
+      "A copy is kept in our database so that admins can read it in the admin panel; moderators don't see it. It is deleted automatically 90 days after it arrives, unless we save it to come back to, such as an idea we plan to build. A saved message is kept until we delete it.",
     messagesDeletionBefore: 'To have your message deleted, ask through the ',
     messagesDeletionLink: 'contact form',
     messagesDeletionAfter: ' and use the same email or name.',
@@ -436,7 +496,11 @@ export const enPages = {
     stored: {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
-      units: 'your temperature, wind and precipitation units',
+      units: 'your temperature, wind, precipitation and pressure units',
+      install:
+        'the day of your first visit, until we have suggested installing the app; after that, only that we did',
+      locationAllowed:
+        'whether you have allowed access to your location before (not the location itself)',
       places: 'your favorite and recently viewed cities',
       queryCache:
         'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'

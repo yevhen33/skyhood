@@ -14,11 +14,13 @@ function remove(headers: Record<string, string> = {}): Promise<Response> {
 
 function mockSupabase({
   user = () => Response.json({ id: USER_ID }),
+  access = () => Response.json([{ status: 'active', suspended_until: null }]),
   deletion = () => Response.json({})
-}: { user?: () => Response; deletion?: () => Response } = {}) {
-  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
-    init.method === 'DELETE' ? deletion() : user()
-  );
+}: { user?: () => Response; access?: () => Response; deletion?: () => Response } = {}) {
+  const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method === 'DELETE') return deletion();
+    return url.includes('/rest/v1/user_access') ? access() : user();
+  });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -41,13 +43,38 @@ describe('account function', () => {
     expect(response.status).toBe(204);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
 
-    const [check, deletion] = fetchMock.mock.calls;
+    const [check, accessCheck, deletion] = fetchMock.mock.calls;
+    expect(accessCheck?.[0]).toBe(
+      `https://project.supabase.co/rest/v1/user_access?user_id=eq.${USER_ID}&select=status%2Csuspended_until`
+    );
+    expect(new Headers(accessCheck?.[1].headers).get('apikey')).toBe('secret');
     expect(check?.[0]).toBe('https://project.supabase.co/auth/v1/user');
     const checkHeaders = new Headers(check?.[1].headers);
     expect(checkHeaders.get('Authorization')).toBe('Bearer user-token');
     expect(checkHeaders.get('apikey')).toBe('publishable');
     expect(deletion?.[0]).toBe(`https://project.supabase.co/auth/v1/admin/users/${USER_ID}`);
     expect(new Headers(deletion?.[1].headers).get('apikey')).toBe('secret');
+  });
+
+  it.each([
+    ['banned', null],
+    ['suspended', '2999-01-01T00:00:00Z']
+  ])('keeps a %s account', async (status, until) => {
+    const fetchMock = mockSupabase({
+      access: () => Response.json([{ status, suspended_until: until }])
+    });
+    const response = await remove();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'restricted' });
+    expect(fetchMock.mock.calls.some(([, init]) => init.method === 'DELETE')).toBe(false);
+  });
+
+  it('deletes an account whose suspension has run out', async () => {
+    mockSupabase({
+      access: () =>
+        Response.json([{ status: 'suspended', suspended_until: '2000-01-01T00:00:00Z' }])
+    });
+    expect((await remove()).status).toBe(204);
   });
 
   it('answers a repeated request as done', async () => {
@@ -74,6 +101,7 @@ describe('account function', () => {
   it.each([
     ['the check fails', { user: () => new Response(null, { status: 500 }) }],
     ['the check answers without an id', { user: () => Response.json({ id: '../other' }) }],
+    ['the account check fails', { access: () => new Response(null, { status: 500 }) }],
     ['the deletion fails', { deletion: () => new Response(null, { status: 500 }) }]
   ])('reports a failure when %s', async (_name, answers) => {
     mockSupabase(answers);

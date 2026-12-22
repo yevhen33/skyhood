@@ -5,7 +5,8 @@ import {
   lvivResult,
   makeAirQualityResponse,
   makeForecastResponse,
-  makeNewsResponse
+  makeNewsResponse,
+  makeSpaceWeatherResponse
 } from '../src/test/fixtures';
 
 export const LVIV_COORDS = { latitude: 49.84, longitude: 24.03 };
@@ -67,6 +68,9 @@ async function mockApis(page: Page): Promise<string[]> {
   // `vite preview` doesn't run functions.
   await page.route('**/api/contact', route => route.fulfill(json({ ok: true })));
   await page.route('**/api/news', route => route.fulfill(json(makeNewsResponse())));
+  await page.route('**/api/space-weather', route =>
+    route.fulfill(json(makeSpaceWeatherResponse()))
+  );
 
   return unexpected;
 }

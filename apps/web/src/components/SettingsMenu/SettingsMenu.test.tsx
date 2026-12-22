@@ -27,11 +27,13 @@ describe('SettingsMenu on desktop', () => {
     await userEvent.click(screen.getByRole('radio', { name: '°F' }));
     await userEvent.click(screen.getByRole('radio', { name: 'km/h' }));
     await userEvent.click(screen.getByRole('radio', { name: 'in' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'mmHg' }));
 
     expect(useUnitsStore.getState()).toMatchObject({
       temperature: 'fahrenheit',
       windSpeed: 'kmh',
-      precipitation: 'inch'
+      precipitation: 'inch',
+      pressure: 'mmhg'
     });
     expect(button).toHaveAccessibleName('Settings: °F · EN');
 

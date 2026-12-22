@@ -4,3 +4,20 @@ export function isAccountsEnabled(): boolean {
     import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
   );
 }
+
+/** Where supabase-js keeps the session in localStorage. */
+export const SESSION_STORAGE_KEY = 'skyhood:session';
+
+/** A session is stored: worth loading supabase-js for. Says nothing about whether it's still valid. */
+export function hasStoredSession(): boolean {
+  if (!isAccountsEnabled()) return false;
+  try {
+    return window.localStorage.getItem(SESSION_STORAGE_KEY) !== null;
+  } catch {
+    // Storage blocked: supabase-js could not have kept a session either.
+    return false;
+  }
+}
+
+/** Sent on `window` once a sign-in has finished in this tab: the session is stored by then. */
+export const SIGNED_IN_EVENT = 'skyhood:signed-in';

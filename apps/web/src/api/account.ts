@@ -5,6 +5,7 @@ import {
   type ProfileFormValues,
   type ProfileRow
 } from '../lib/profileSchema';
+import { SIGNED_IN_EVENT } from '../lib/accounts';
 import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
@@ -13,11 +14,13 @@ export const ACCOUNT_API_URL = '/api/account';
 const DELETE_TIMEOUT_MS = 15_000;
 
 const UNIQUE_VIOLATION = '23505';
-const PROFILE_COLUMNS = 'username, display_name, visibility';
+const CHECK_VIOLATION = '23514';
+const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
-export type AccountErrorCode = 'usernameTaken' | 'notActive' | 'failed';
+export type AccountErrorCode =
+  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'failed';
 
-/** An HttpError, so that React Query treats it like the other APIs: retries and reports. */
+/** An HttpError, so that React Query retries it like the other APIs; only `failed` is reported. */
 export class AccountError extends HttpError {
   readonly code: AccountErrorCode;
 
@@ -63,11 +66,17 @@ export async function loadAccount(): Promise<Account> {
   clearCallback();
 
   const { data, error } = await supabase.auth.getSession();
-  if (error) throw new AccountError(error.status ?? 0, 'failed', error.message);
+  // Only a lost connection is worth a retry. A refresh token that expired or was revoked (signed
+  // out everywhere, account deleted elsewhere) has already been cleared: that's just signed out.
+  if (error?.name === 'AuthRetryableFetchError') {
+    throw new AccountError(0, 'failed', error.message);
+  }
   if (!data.session) {
     return { signedIn: false, signInFailed: isFailedCallback || initError !== null };
   }
 
+  // Pages that wait for a session, such as the online status, can start now.
+  window.dispatchEvent(new Event(SIGNED_IN_EVENT));
   const { id, email } = data.session.user;
   const [profile, access] = await Promise.all([
     supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle(),
@@ -109,6 +118,16 @@ export async function signOut(): Promise<void> {
   if (error) throw new AccountError(error.status ?? 0, 'failed', error.message);
 }
 
+function profileErrorCode({ code, message }: { code: string; message: string }): AccountErrorCode {
+  if (code === UNIQUE_VIOLATION) return 'usernameTaken';
+  if (code === CHECK_VIOLATION) {
+    // The message names the check from supabase/migrations.
+    if (message.includes('profiles_username_not_reserved')) return 'usernameReserved';
+    if (message.includes('profiles_display_name_not_reserved')) return 'nameReserved';
+  }
+  return 'failed';
+}
+
 export async function updateProfile(id: string, values: ProfileFormValues): Promise<ProfileRow> {
   const supabase = await getSupabase();
   const { data, error, status } = await supabase
@@ -122,10 +141,23 @@ export async function updateProfile(id: string, values: ProfileFormValues): Prom
     .select(PROFILE_COLUMNS)
     .maybeSingle();
   if (error) {
-    const code = error.code === UNIQUE_VIOLATION ? 'usernameTaken' : 'failed';
-    throw new AccountError(status, code, 'The profile was not saved');
+    throw new AccountError(status, profileErrorCode(error), 'The profile was not saved');
   }
   // RLS answers a suspended or banned user with "no such row" instead of an error.
+  if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
+  return profileRowSchema.parse(data);
+}
+
+/** `avatar` comes from formatAvatar(); null goes back to initials. The database checks the value. */
+export async function updateAvatar(id: string, avatar: string | null): Promise<ProfileRow> {
+  const supabase = await getSupabase();
+  const { data, error, status } = await supabase
+    .from('profiles')
+    .update({ avatar })
+    .eq('id', id)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+  if (error) throw new AccountError(status, 'failed', 'The avatar was not saved');
   if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
   return profileRowSchema.parse(data);
 }
@@ -140,7 +172,19 @@ export async function deleteAccount(): Promise<void> {
   });
   // 204 and nothing else: a captive portal can answer 200 with its own page.
   if (response.status !== 204) {
-    throw new AccountError(response.status, 'failed', 'The account was not deleted');
+    const isRestricted =
+      response.status === 403 &&
+      (await response.json().then(
+        (body: unknown) =>
+          typeof body === 'object' &&
+          body !== null &&
+          'error' in body &&
+          body.error === 'restricted',
+        () => false
+      ));
+    throw isRestricted
+      ? new AccountError(403, 'notActive', 'A restricted account is not deleted')
+      : new AccountError(response.status, 'failed', 'The account was not deleted');
   }
   await supabase.auth.signOut({ scope: 'local' });
 }

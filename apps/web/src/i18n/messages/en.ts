@@ -31,7 +31,7 @@ export const en = {
     skipToContent: 'Skip to content',
     mainNav: 'Main',
     footerNav: 'Footer',
-    nav: { home: 'Home', news: 'News', about: 'About' },
+    nav: { news: 'News', about: 'About' },
     copyright: (year: number) => `Skyhood © ${year}`,
     privacy: 'Privacy',
     terms: 'Terms',
@@ -61,12 +61,13 @@ export const en = {
     temperature: 'Temperature',
     windSpeed: 'Wind speed',
     precipitation: 'Precipitation',
+    pressure: 'Pressure',
     windSpeedLabels: { ms: 'm/s', kmh: 'km/h', mph: 'mph' },
     precipitationLabels: { mm: 'mm', inch: 'in' },
     metres: 'm',
     kilometres: 'km',
     miles: 'mi',
-    hectopascals: 'hPa',
+    pressureLabels: { hpa: 'hPa', mmhg: 'mmHg', inhg: 'inHg' },
     hours: 'h',
     minutes: 'min',
     micrograms: 'μg/m³',
@@ -177,12 +178,14 @@ export const en = {
     kinds: { rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' },
     until: (kind: string, time: string) => `${kind} until ${time}`,
     allDay: (kind: string) => `${kind} for the next 24 hours`,
+    soon: (kind: string) => `${kind} soon`,
     starts: (kind: string, time: string) => `${kind} from ${time}`,
     dryToday: 'No rain or snow today',
     /** `weekday`: 0 is Sunday. */
     dryUntil: (weekday: number) => `No rain or snow until ${WEEKDAYS[weekday] ?? ''}`,
     dryWeek: 'No rain or snow all week',
-    dryHours: 'No precipitation'
+    dryHours: 'No precipitation',
+    possibleHours: 'Precipitation possible'
   },
 
   advice: {
@@ -299,6 +302,28 @@ export const en = {
     sunset: 'Sunset'
   },
 
+  geomagnetic: {
+    title: 'Magnetic storms',
+    note: 'Kp index, NOAA',
+    loading: 'Loading geomagnetic data…',
+    unavailable: 'Geomagnetic data is unavailable right now.',
+    quiet: 'Calm',
+    active: 'Unsettled',
+    storm: (scale: number) => `G${scale} storm`,
+    about: {
+      quiet: 'No magnetic storm',
+      active: 'Raised activity, but no storm',
+      storm: {
+        1: 'Minor storm, auroras possible at high latitudes',
+        2: 'Moderate storm, auroras possible at high latitudes',
+        3: 'Strong storm, auroras possible at mid latitudes too',
+        4: 'Severe storm, auroras possible at mid latitudes too',
+        5: 'Extreme storm, auroras possible far from the poles'
+      }
+    },
+    forecast: 'Highest by day'
+  },
+
   forecast: {
     loading: 'Loading forecast…',
     offline: "The forecast will load as soon as you're back online.",
@@ -327,6 +352,31 @@ export const en = {
     heading: 'Weather for your location',
     detecting: 'Detecting your location…',
     fallback: (city: string) => `Showing weather for ${city}.`,
+    chosenBy: {
+      timeZone: (city: string) => `${city}: chosen by your time zone`,
+      favorite: (city: string) => `${city}: the first of your favorite cities`,
+      default: (city: string) => `Showing weather for ${city}`
+    },
+    whyLocation:
+      'Your location is used only for the forecast: we round it to about 1 km and never store it on our side.',
+    findMyLocation: 'Find my location',
+    locating: 'Finding…',
+    locationHelp: {
+      open: 'How to turn it on',
+      browser: {
+        iosSafari:
+          'Tap the page menu button in the address bar, open Website Settings and set Location to Allow.',
+        ios: 'Open the iPhone or iPad Settings, find your browser in the list of apps and allow Location.',
+        android: 'Tap the icon to the left of the address, open Permissions and allow Location.',
+        macSafari: 'In the Safari menu choose Settings for this website and set Location to Allow.',
+        firefox:
+          'Click the crossed-out location icon to the left of the address and remove the block.',
+        desktop: 'Click the icon to the left of the address and turn on Location.'
+      },
+      device:
+        "If that doesn't help, check in the settings of your device that the browser may use your location.",
+      after: 'Your city will appear by itself. If it does not, reload the page.'
+    },
     searchForCity: 'Find your city'
   },
 
@@ -365,6 +415,10 @@ export const en = {
   },
 
   places: {
+    share: 'Share',
+    linkCopied: 'Link copied',
+    linkCopyFailed: "Couldn't copy the link",
+    popular: 'Popular cities',
     favoriteCities: 'Favorite cities',
     recent: 'Recently viewed',
     clear: 'Clear',
@@ -380,6 +434,15 @@ export const en = {
   offlineNotice: {
     title: "You're offline",
     text: "Showing the last loaded data. It will update when you're back online."
+  },
+
+  install: {
+    action: 'Install the app',
+    title: 'Install Skyhood',
+    text: 'Opens with one tap, even offline.',
+    confirm: 'Install',
+    close: 'Close',
+    steps: ['Tap Share in the browser menu', 'Choose Add to Home Screen', 'Tap Add']
   },
 
   updatePrompt: {

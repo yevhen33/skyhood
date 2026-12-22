@@ -8,6 +8,7 @@ import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
 import { CloudHouse } from '../CloudHouse/CloudHouse';
 import { FavoriteButton } from '../FavoriteButton/FavoriteButton';
+import { ShareButton } from '../ShareButton/ShareButton';
 import { Sky } from './Sky';
 
 interface NowPanelProps {
@@ -57,7 +58,11 @@ export function NowPanel({
             <span data-testid="local-time">{formatTime(localNow)}</span>
           </p>
         </div>
-        {place.id !== undefined && <FavoriteButton place={{ ...place, id: place.id }} />}
+        {/* One under the other on phones, to leave room for a long name. */}
+        <div className="flex shrink-0 gap-2 max-sm:flex-col">
+          {place.id !== undefined && <FavoriteButton place={{ ...place, id: place.id }} />}
+          <ShareButton place={place} />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">

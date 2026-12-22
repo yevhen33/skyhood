@@ -43,7 +43,10 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
   if (report.isSuccess) {
     return (
       <>
-        <p role="status">{text.sent}</p>
+        {/* The form with the focused button is gone: the focus moves to the answer, which reads it. */}
+        <p role="status" tabIndex={-1} ref={node => node?.focus()} className="outline-none">
+          {text.sent}
+        </p>
         <Button onClick={onClose}>{text.close}</Button>
       </>
     );
@@ -76,7 +79,7 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
       <Button type="submit" disabled={report.isPending}>
         {text.send}
       </Button>
-      <p role="status" className="text-sm text-danger empty:hidden">
+      <p role="status" className="text-sm text-danger empty:sr-only">
         {report.isError && peopleErrorText(report.error, t)}
       </p>
     </form>

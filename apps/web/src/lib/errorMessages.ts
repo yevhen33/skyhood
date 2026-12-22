@@ -1,11 +1,11 @@
-import { HttpError, InvalidResponseError } from '../api/http';
+import { HttpError, InvalidResponseError, isNetworkError } from '../api/http';
 import { en, type Messages } from '../i18n/messages/en';
 
 export const GENERIC_ERROR_MESSAGE = en.errors.generic;
 
 function isNetworkFailure(error: unknown): boolean {
-  // fetch() rejects with a TypeError when the request never reaches the server.
-  return error instanceof TypeError || (typeof navigator !== 'undefined' && !navigator.onLine);
+  // Not any TypeError: a bug in our code is not the user's connection.
+  return isNetworkError(error) || (typeof navigator !== 'undefined' && !navigator.onLine);
 }
 
 /** A message that is safe and useful to show to users; never raw status codes or JS errors. */

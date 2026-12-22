@@ -56,7 +56,8 @@ describe('production security headers (vercel.json)', () => {
 
   it('sets the baseline hardening headers', () => {
     expect(globalHeader('X-Content-Type-Options')).toBe('nosniff');
-    expect(globalHeader('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    // Without the path, also for our own origin: visit counts must not carry the city (lib/visits.ts).
+    expect(globalHeader('Referrer-Policy')).toBe('strict-origin');
     expect(globalHeader('Permissions-Policy')).toContain('geolocation=(self)');
     expect(globalHeader('Strict-Transport-Security')).toMatch(/max-age=\d+/);
   });

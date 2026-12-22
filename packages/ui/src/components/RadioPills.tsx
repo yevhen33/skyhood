@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, type ComponentProps, type ReactElement } from 'react';
 import { classNames } from './classNames.ts';
 
@@ -6,16 +8,19 @@ interface RadioPillsProps {
   options: readonly { value: string; label: string }[];
   error?: string;
   required?: boolean;
+  /** The option checked at first, for a form that isn't controlled. */
+  defaultValue?: string;
   /** Goes to every radio button: name, ref and handlers, such as register() of react-hook-form. */
   inputProps: ComponentProps<'input'> & { name: string };
 }
 
-/** One answer out of a few, none picked at first. Each is a pill, and they wrap on small screens. */
+/** One answer out of a few, none picked at first unless `defaultValue` says so. Each is a pill, and they wrap on small screens. */
 export function RadioPills({
   label,
   options,
   error,
   required,
+  defaultValue,
   inputProps
 }: RadioPillsProps): ReactElement {
   const id = useId();
@@ -43,6 +48,9 @@ export function RadioPills({
               {...inputProps}
               type="radio"
               value={option.value}
+              defaultChecked={
+                defaultValue === undefined ? undefined : option.value === defaultValue
+              }
               // The description is also here: not every screen reader reads the one of a group.
               aria-describedby={error ? `${id}-error` : undefined}
               className="absolute inset-0 cursor-pointer appearance-none rounded-full opacity-0"

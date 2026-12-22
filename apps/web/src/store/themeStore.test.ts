@@ -27,6 +27,27 @@ describe('useThemeStore', () => {
   });
 });
 
+describe('stored theme', () => {
+  it.each([
+    ['an unknown mode', { mode: 'auto' }],
+    ['no mode', {}],
+    ['not an object', 'dark']
+  ])('falls back to system for %s', async (_case, state) => {
+    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ state, version: 0 }));
+    await act(() => useThemeStore.persist.rehydrate());
+    expect(useThemeStore.getState().mode).toBe('system');
+  });
+
+  it('keeps a valid one', async () => {
+    localStorage.setItem(
+      THEME_STORAGE_KEY,
+      JSON.stringify({ state: { mode: 'dark' }, version: 0 })
+    );
+    await act(() => useThemeStore.persist.rehydrate());
+    expect(useThemeStore.getState().mode).toBe('dark');
+  });
+});
+
 describe('useApplyTheme', () => {
   it('writes the resolved theme to <html data-theme>', () => {
     renderHook(() => useApplyTheme());

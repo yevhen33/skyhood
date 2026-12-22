@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 export { newsResponseSchema } from '../lib/newsSchema';
+export { spaceWeatherResponseSchema } from '../lib/spaceWeatherSchema';
 
 /*
  * Runtime schemas for the raw Open-Meteo / BigDataCloud responses (only the fields we request).
@@ -85,7 +86,8 @@ export const forecastResponseSchema = z.object({
     wind_speed_10m: nullableNumbers,
     is_day: nullableNumbers,
     pressure_msl: nullableNumbers,
-    uv_index: nullableNumbers
+    uv_index: nullableNumbers,
+    wind_gusts_10m: nullableNumbers
   })
 });
 

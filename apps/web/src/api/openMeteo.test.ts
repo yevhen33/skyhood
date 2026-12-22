@@ -142,6 +142,7 @@ describe('pressureTrend', () => {
     windSpeed: 0,
     isDay: true,
     uvIndex: null,
+    windGusts: null,
     pressure: i === 1 ? null : 1010 + i
   }));
 
@@ -248,6 +249,61 @@ describe('toForecast', () => {
       sunset: '2026-12-16T15:54',
       daylightDuration: 8 * 3600 + 120
     });
+  });
+
+  it('takes what is reported for the past hour from the next entry, and the rest as it is', () => {
+    const raw = makeForecastResponse(1);
+    const count = raw.hourly.time.length;
+    raw.hourly.precipitation = Array.from({ length: count }, (_, i) => i);
+    raw.hourly.precipitation_probability = Array.from({ length: count }, (_, i) => i * 2);
+    raw.hourly.uv_index = Array.from({ length: count }, (_, i) => i / 10);
+    raw.hourly.wind_gusts_10m = Array.from({ length: count }, (_, i) => i * 3);
+    raw.hourly.weather_code = Array.from({ length: count }, () => 3);
+    // Clear, fog, then rain reported at 14:00 and 15:00, clear again from 15:00 on.
+    raw.hourly.weather_code.splice(11, 6, 0, 45, 45, 61, 61, 0);
+
+    const { hourly } = toForecast(raw);
+
+    expect(hourly[13]).toMatchObject({
+      time: '2026-12-15T13:00',
+      temperature: 1.5,
+      precipitation: 14,
+      precipitationProbability: 28,
+      uvIndex: 1.4,
+      windGusts: 42
+    });
+    expect(hourly.slice(11, 17).map(hour => hour.weatherCode)).toEqual([0, 45, 61, 61, 0, 0]);
+    // Nothing is known about the hour after the last entry.
+    expect(hourly.at(-1)).toMatchObject({
+      precipitation: null,
+      precipitationProbability: null,
+      uvIndex: null,
+      windGusts: null,
+      weatherCode: 3
+    });
+  });
+
+  it('counts rain reported at midnight for the day it fell on, also in the daily values', () => {
+    const raw = makeForecastResponse(3);
+    const dry = raw.hourly.time.map(() => 0);
+    raw.hourly.precipitation = dry.with(24, 2.5);
+    raw.hourly.precipitation_probability = dry.with(24, 90);
+    raw.hourly.weather_code = raw.hourly.time.map(() => 3).with(24, 61);
+
+    const { daily } = toForecast(raw);
+
+    expect(daily[0]).toMatchObject({
+      weatherCode: 61,
+      precipitationSum: 2.5,
+      precipitationProbability: 90
+    });
+    expect(daily[1]).toMatchObject({
+      weatherCode: 3,
+      precipitationSum: 0,
+      precipitationProbability: 0
+    });
+    // The hour after the last entry is unknown, so the last day keeps Open-Meteo's own values.
+    expect(daily[2]).toMatchObject({ weatherCode: 71, precipitationSum: 1.2 });
   });
 
   it('keeps missing values as null instead of inventing zeros', () => {

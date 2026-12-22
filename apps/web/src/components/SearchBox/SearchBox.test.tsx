@@ -3,8 +3,10 @@ import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { SearchBox } from './SearchBox';
 import UndoToast from '../UndoToast/UndoToast';
+import { toPlace } from '../../api/openMeteo';
+import { useLanguageStore } from '../../store/languageStore';
 import { usePlacesStore } from '../../store/placesStore';
-import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
+import { jsonResponse, mockFetch, renderWithProviders, stubLocation } from '../../test/utils';
 import { kyivResult, lvivResult } from '../../test/fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +30,44 @@ describe('SearchBox', () => {
     expect(options[0]).toHaveTextContent('Kyiv');
     expect(options[0]).toHaveTextContent('Kyiv City, Ukraine');
     expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('offers popular cities until there are saved ones', async () => {
+    const fetchMock = mockFetch({});
+    useLanguageStore.setState({ language: 'uk' });
+    renderSearch('page');
+
+    const popular = await screen.findByRole('region', { name: 'Популярні міста' });
+    const warsaw = within(popular).getByRole('link', { name: /Варшава/ });
+    expect(warsaw).toHaveAttribute('href', '/search/756135');
+    expect(warsaw).toHaveTextContent('Польща');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    act(() => usePlacesStore.getState().addRecent({ ...toPlace(lvivResult), id: lvivResult.id }));
+    expect(screen.queryByRole('region', { name: 'Популярні міста' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the focus in the panel while favorites are edited', async () => {
+    mockFetch({});
+    for (const result of [kyivResult, lvivResult]) {
+      usePlacesStore.getState().toggleFavorite({ ...toPlace(result), id: result.id });
+    }
+    renderSearch();
+    await userEvent.click(screen.getByRole('combobox'));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: /remove kyiv/i }));
+    await userEvent.click(screen.getByRole('button', { name: /remove lviv/i }));
+    expect(screen.getByRole('button', { name: 'My location' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'My location' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveFocus();
   });
 
   it('does not search for a single character', async () => {
@@ -103,15 +143,16 @@ describe('SearchBox', () => {
     expect(screen.queryByText('Navigated away')).not.toBeInTheDocument();
   });
 
-  it('re-detects the location when "My location" is pressed', async () => {
+  it('asks for the location when "My location" is pressed', async () => {
     mockFetch({});
-    const { queryClient } = renderSearch();
-    queryClient.setQueryData(['current-place'], { place: kyivResult, fallbackReason: 'Denied.' });
+    const getCurrentPosition = vi.fn();
+    stubLocation(getCurrentPosition, 'prompt');
+    renderSearch();
 
     await userEvent.click(screen.getByRole('combobox'));
     await userEvent.click(await screen.findByRole('button', { name: 'My location' }));
 
-    expect(queryClient.getQueryData(['current-place'])).toBeUndefined();
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledOnce());
     expect(await screen.findByText('Navigated away')).toBeInTheDocument();
   });
 
@@ -205,6 +246,11 @@ describe('saved cities in the search', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Move Lviv up' }));
     expect(names()).toEqual(['Lviv', 'Kyiv']);
+    // Moving down moves the row itself: the focus must come back to its button.
+    await userEvent.click(screen.getByRole('button', { name: 'Move Lviv down' }));
+    expect(names()).toEqual(['Kyiv', 'Lviv']);
+    expect(screen.getByRole('button', { name: 'Move Lviv down' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Lviv up' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Lviv from favorites' }));
     expect(names()).toEqual(['Kyiv']);

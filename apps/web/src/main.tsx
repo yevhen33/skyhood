@@ -4,10 +4,14 @@ import { App } from './app/App';
 import '@skyhood/ui/fonts.css';
 import './styles/app.css';
 import { initMonitoring, reportError } from './lib/monitoring';
+import { initVisitCounter } from './lib/visits';
+import { initInstall } from './pwa/install';
 import { loadMessages } from './i18n';
 import { useLanguageStore } from './store/languageStore';
 
 initMonitoring();
+initVisitCounter();
+initInstall();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');

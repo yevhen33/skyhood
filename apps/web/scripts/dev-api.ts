@@ -17,7 +17,7 @@ async function toRequest(req: Connect.IncomingMessage): Promise<Request> {
   });
 }
 
-const FUNCTIONS = ['account', 'contact', 'news'];
+const FUNCTIONS = ['account', 'contact', 'news', 'space-weather'];
 
 /** Runs the functions the app calls under `npm run dev`, where there's no Vercel to serve them. */
 export function devApiPlugin(): Plugin {

@@ -1,3 +1,5 @@
+'use client';
+
 import {
   useEffect,
   useId,
@@ -9,7 +11,8 @@ import {
   type ReactNode
 } from 'react';
 import { Button } from './Button.tsx';
-import { classNames } from './classNames.ts';
+import { classNames, ICON_BUTTON } from './classNames.ts';
+import { PopoverCloseContext } from './popoverClose.ts';
 
 interface PopoverProps {
   /** What the button shows. */
@@ -18,6 +21,9 @@ interface PopoverProps {
   label: string;
   triggerLabel?: string;
   align?: 'start' | 'end';
+  /** `icon`: a round icon button, for a menu of actions next to a list item. */
+  variant?: 'button' | 'icon';
+  /** Items that act and should close the panel call usePopoverClose(). */
   children: ReactNode;
 }
 
@@ -27,6 +33,7 @@ export function Popover({
   label,
   triggerLabel = label,
   align = 'start',
+  variant = 'button',
   children
 }: PopoverProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -39,9 +46,25 @@ export function Popover({
     function handlePointerDown(event: PointerEvent): void {
       if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
     }
+    // Safari doesn't focus a clicked button, so focus may be outside the popover and its own
+    // keydown never fires: Escape is caught on the document too.
+    function handleDocumentKeyDown(event: globalThis.KeyboardEvent): void {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (rootRef.current?.contains(document.activeElement)) return;
+      setIsOpen(false);
+    }
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+    };
   }, [isOpen]);
+
+  const close = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || !isOpen) return;
@@ -67,25 +90,39 @@ export function Popover({
       className="relative inline-block"
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}>
-      <Button
-        ref={triggerRef}
-        variant="secondary"
-        aria-label={triggerLabel}
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? panelId : undefined}
-        onClick={() => setIsOpen(!isOpen)}>
-        {trigger}
-      </Button>
+      {variant === 'icon' ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          className={ICON_BUTTON}
+          aria-label={triggerLabel}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+          onClick={() => setIsOpen(!isOpen)}>
+          {trigger}
+        </button>
+      ) : (
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          aria-label={triggerLabel}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+          onClick={() => setIsOpen(!isOpen)}>
+          {trigger}
+        </Button>
+      )}
       {isOpen && (
         <div
           id={panelId}
           role="group"
           aria-label={label}
           className={classNames(
-            'absolute top-full z-10 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card p-6 font-sans text-text shadow-popover transition motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0',
+            'absolute top-full z-10 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card font-sans text-text shadow-popover transition motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0',
+            variant === 'icon' ? 'p-2' : 'p-6',
             align === 'end' ? 'right-0' : 'left-0'
           )}>
-          {children}
+          <PopoverCloseContext value={close}>{children}</PopoverCloseContext>
         </div>
       )}
     </div>

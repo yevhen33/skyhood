@@ -1,20 +1,21 @@
 import indexHtml from '../index.html?raw';
-import { cityHead, GET, placeLabel } from './city-preview';
+import { absoluteHeadTags } from '../src/config/seo';
+import { cityText, GET, placeLabel } from './city-preview';
 
 const LVIV = { id: 702550, name: 'Lviv', country: 'Ukraine', admin1: 'Lviv Oblast' };
 
-function mockFetch(geocoder: () => Response | Promise<Response>) {
+function mockFetch(geocoder: () => Response | Promise<Response>, page = indexHtml) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname === '/index.html') return new Response(indexHtml);
+    if (url.pathname === '/index.html') return new Response(page);
     return geocoder();
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
-function preview(id: string): Promise<Response> {
-  return GET(new Request(`https://weather.example/api/city-preview?id=${id}`));
+function preview(id: string, query = ''): Promise<Response> {
+  return GET(new Request(`https://weather.example/api/city-preview?id=${id}${query}`));
 }
 
 function ogTitle(html: string): string | undefined {
@@ -28,9 +29,6 @@ describe('city preview function', () => {
     expect(placeLabel({ name: 'Lviv', country: 'Ukraine' })).toBe('Lviv, Ukraine');
     expect(placeLabel({ name: 'Singapore', country: 'Singapore' })).toBe('Singapore');
     expect(placeLabel({ name: 'Somewhere' })).toBe('Somewhere');
-    expect(cityHead({ name: 'Lviv', country: 'Ukraine' }, 'https://x/search/1').title).toBe(
-      'Weather in Lviv, Ukraine · Skyhood'
-    );
   });
 
   it('returns index.html with the city in the title, Open Graph tags and canonical URL', async () => {
@@ -56,20 +54,69 @@ describe('city preview function', () => {
     expect(geocoderUrl.searchParams.get('id')).toBe('702550');
   });
 
-  it('falls back to the generic preview for unknown ids, bad input and API failures', async () => {
+  it('answers in the language of the link', async () => {
+    const built = indexHtml.replace(
+      '<!-- seo:absolute-tags -->',
+      absoluteHeadTags('https://weather.example')
+    );
+    const fetchMock = mockFetch(() => Response.json({ name: 'Львів', country: 'Україна' }), built);
+
+    const html = await (await preview('702550', '&lang=uk')).text();
+
+    expect(new URL(String(fetchMock.mock.calls[1]?.[0])).searchParams.get('language')).toBe('uk');
+    expect(ogTitle(html)).toBe('Погода: Львів, Україна · Skyhood');
+    const picture = 'https://weather.example/api/share-picture?id=702550&amp;lang=uk';
+    expect(html).toContain(`property="og:image" content="${picture}"`);
+    expect(html).toContain(`name="twitter:image" content="${picture}"`);
+    expect(html).toContain('content="https://weather.example/search/702550?lang=uk"');
+    expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
+  });
+
+  it('describes the city in the page for bots that run no JS', () => {
+    const text = cityText({
+      name: 'Lviv',
+      country: 'Ukraine',
+      region: 'Lviv <Oblast>',
+      timezone: 'Europe/Kyiv',
+      population: 717273
+    });
+    expect(text).toContain('<h1>Weather in Lviv, Ukraine</h1>');
+    expect(text).toContain('<li>Region: Lviv &lt;Oblast&gt;</li>');
+    expect(text).toContain('<li>Population: 717,273</li>');
+    expect(text).toContain('<li>Time zone: Europe/Kyiv</li>');
+    expect(cityText({ name: 'Monaco' })).not.toContain('<ul>');
+  });
+
+  it('answers 404 with the generic preview for unknown ids and bad input', async () => {
     const generic = ogTitle(indexHtml);
 
     mockFetch(() => new Response('{"error":true}', { status: 400 }));
-    expect(ogTitle(await (await preview('999999999')).text())).toBe(generic);
+    const unknown = await preview('999999999');
+    expect(unknown.status).toBe(404);
+    expect(ogTitle(await unknown.text())).toBe(generic);
 
     const fetchMock = mockFetch(() => Response.json(LVIV));
-    expect(ogTitle(await (await preview('1;DROP')).text())).toBe(generic);
+    const bad = await preview('1;DROP');
+    expect(bad.status).toBe(404);
+    expect(ogTitle(await bad.text())).toBe(generic);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
-    mockFetch(() => Response.json({ unexpected: 'shape' }));
-    expect(ogTitle(await (await preview('702550')).text())).toBe(generic);
-
+  it('does not call a city unknown when the geocoder fails', async () => {
+    const generic = ogTitle(indexHtml);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    for (const answer of [
+      () => Response.json({ unexpected: 'shape' }),
+      () => new Response('{"error":true}', { status: 429 })
+    ]) {
+      mockFetch(answer);
+      const response = await preview('702550');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=60,');
+      expect(ogTitle(await response.text())).toBe(generic);
+    }
+
     mockFetch(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
     const failed = await preview('702550');
     expect(ogTitle(await failed.text())).toBe(generic);
@@ -79,6 +126,17 @@ describe('city preview function', () => {
       '702550',
       expect.any(DOMException)
     );
+  });
+
+  it('answers 503, kept by nobody, when its own page fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('fetch failed')))
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await preview('702550');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('escapes place names from the API', async () => {

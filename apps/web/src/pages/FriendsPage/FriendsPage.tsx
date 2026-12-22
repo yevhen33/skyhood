@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import type { PeopleAction } from '../../api/people';
+import { useOnlineFriends } from '../../hooks/usePresence';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -26,6 +27,7 @@ function Friends({ me }: { me: string }): ReactElement {
   const text = t.friends;
   const connections = useConnections(me);
   const change = useChangeConnection(me);
+  const online = useOnlineFriends(me);
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
   const [reported, setReported] = useState<Person>();
 
@@ -46,60 +48,68 @@ function Friends({ me }: { me: string }): ReactElement {
     <>
       {/* Always mounted, so that the change is announced. */}
       <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
-      <InviteLink />
-      <PeopleSearch
-        relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
-        {...list}
-      />
-      {connections.isPending && (
-        <p role="status" className="text-text-muted">
-          {text.loading}
-        </p>
-      )}
-      {connections.isError && !connections.data && (
-        <ErrorState message={t.account.failed} onRetry={() => void connections.refetch()} />
-      )}
-      {connections.data && (
-        <>
-          <PeopleList
-            title={text.lists.request_received}
-            people={withRelation('request_received')}
-            actionsFor={() => ['accept', 'decline', 'block', 'report']}
-            {...list}
-          />
-          <PeopleList
-            title={text.lists.friend}
-            people={friends}
-            emptyText={text.noFriends}
-            actionsFor={person => [
-              hiddenFrom.has(person.id) ? 'unhide' : 'hide',
-              'unfriend',
-              'block',
-              'report'
-            ]}
-            {...list}
-          />
-          <PeopleList
-            title={text.lists.request_sent}
-            people={withRelation('request_sent')}
-            actionsFor={() => ['cancel']}
-            {...list}
-          />
-          <PeopleList
-            title={text.lists.hidden_from}
-            // Friends have the button in their own list.
-            people={withRelation('hidden_from').filter(person => !friendIds.has(person.id))}
-            actionsFor={() => ['unhide']}
-            {...list}
-          />
-          <PeopleList
-            title={text.lists.blocked}
-            people={withRelation('blocked')}
-            actionsFor={() => ['unblock']}
-            {...list}
-          />
-        </>
-      )}
+      <div className="grid content-start gap-6 lg:col-start-2 lg:row-start-1">
+        <InviteLink />
+        <PeopleSearch
+          relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
+          {...list}
+        />
+      </div>
+      <div className="grid content-start gap-6 lg:col-start-1 lg:row-start-1">
+        {connections.isPending && (
+          <p role="status" className="text-text-muted">
+            {text.loading}
+          </p>
+        )}
+        {connections.isError && !connections.data && (
+          <ErrorState message={t.account.failed} onRetry={() => void connections.refetch()} />
+        )}
+        {connections.data && (
+          <>
+            <PeopleList
+              title={text.lists.request_received}
+              people={withRelation('request_received')}
+              actionsFor={() => ['accept', 'decline']}
+              menuFor={() => ['block', 'report']}
+              {...list}
+            />
+            <PeopleList
+              title={text.lists.friend}
+              people={friends}
+              emptyText={text.noFriends}
+              onlineIds={online}
+              // "Write" joins them with the chat (#76).
+              actionsFor={() => []}
+              menuFor={person => [
+                hiddenFrom.has(person.id) ? 'unhide' : 'hide',
+                'unfriend',
+                'block',
+                'report'
+              ]}
+              {...list}
+            />
+            <PeopleList
+              title={text.lists.request_sent}
+              people={withRelation('request_sent')}
+              actionsFor={() => ['cancel']}
+              {...list}
+            />
+            <PeopleList
+              title={text.lists.hidden_from}
+              // Friends have the button in their own list.
+              people={withRelation('hidden_from').filter(person => !friendIds.has(person.id))}
+              actionsFor={() => ['unhide']}
+              {...list}
+            />
+            <PeopleList
+              title={text.lists.blocked}
+              people={withRelation('blocked')}
+              actionsFor={() => ['unblock']}
+              {...list}
+            />
+          </>
+        )}
+      </div>
 
       {/* Stays in view: the button can be far down a long list. */}
       <div role="alert" className="sticky bottom-4">
@@ -136,10 +146,14 @@ function Friends({ me }: { me: string }): ReactElement {
 
 export default function FriendsPage(): ReactElement {
   const text = usePageT().friends;
-  usePageMeta(text.meta.title, text.meta.description);
+  usePageMeta(text.meta.title, text.meta.description, { noIndex: true });
   return (
-    <AccountFrame title={text.title} lead={text.lead}>
-      {account => <Friends key={account.id} me={account.id} />}
+    <AccountFrame title={text.title} lead={text.lead} wide>
+      {account => (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <Friends key={account.id} me={account.id} />
+        </div>
+      )}
     </AccountFrame>
   );
 }

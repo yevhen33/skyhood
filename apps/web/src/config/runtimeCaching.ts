@@ -25,6 +25,16 @@ export const runtimeCaching: RuntimeCaching[] = [
     }
   },
   {
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === '/api/space-weather',
+    handler: 'NetworkFirst',
+    options: {
+      cacheName: 'space-weather',
+      networkTimeoutSeconds: 8,
+      cacheableResponse: { statuses: [200] },
+      expiration: { maxEntries: 1, maxAgeSeconds: DAY_SECONDS }
+    }
+  },
+  {
     // Forecasts, air quality and cities by id. Not the city search: what people type isn't kept.
     urlPattern:
       /^https:\/\/(?:(?:api|air-quality-api)\.open-meteo\.com\/|geocoding-api\.open-meteo\.com\/v1\/get\?)/,

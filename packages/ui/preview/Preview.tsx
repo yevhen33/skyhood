@@ -1,5 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import {
+  Avatar,
+  AVATAR_CHARACTERS,
+  AVATAR_COLORS,
   Button,
   Card,
   Checkbox,
@@ -28,6 +31,26 @@ function ThemePanel({ theme }: ThemePanelProps): ReactElement {
       aria-label={theme}
       className="grid content-start gap-8 bg-bg p-4 font-sans text-text md:p-12">
       <h1 className="text-2xl">Skyhood UI, {theme}</h1>
+      <div className="grid gap-3">
+        <div className="flex flex-wrap gap-3">
+          {AVATAR_CHARACTERS.map((character, index) => (
+            <Avatar
+              key={character}
+              size="lg"
+              name={character}
+              value={`${character}-${AVATAR_COLORS[index] ?? 'blue'}`}
+            />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Avatar value={null} name="Anna Kovalenko" size="lg" />
+          <Avatar value={null} name="Олег" />
+          <Avatar value="unknown-pink" name="@sky_fan" />
+          {AVATAR_COLORS.map(color => (
+            <Avatar key={color} value={`smile-${color}`} name={color} />
+          ))}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-4">
         <Button>Send</Button>
         <Button variant="secondary">Back</Button>

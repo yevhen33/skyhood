@@ -8,7 +8,7 @@ import { WeatherSkeleton } from '../../components/WeatherView/WeatherSkeleton';
 import { WeatherTop } from '../../components/WeatherView/WeatherTop';
 import { FORECAST_DAYS, WEATHER_PAGE, WeatherView } from '../../components/WeatherView/WeatherView';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
-import { HttpError, InvalidResponseError } from '../../api/http';
+import { HttpError } from '../../api/http';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useT } from '../../i18n';
 
@@ -22,10 +22,9 @@ export default function CityPage(): ReactElement {
   const text = t.city;
   const id = parseId(useParams().id);
   const { data: place, isPending, isError, error, refetch, fetchStatus } = usePlace(id);
-  // A bad or unknown id comes back as a 4xx or an error body; anything else is a connection problem.
-  const isNotFound =
-    error instanceof InvalidResponseError ||
-    (error instanceof HttpError && error.status >= 400 && error.status < 500);
+  // Open-Meteo answers 400 to an unknown id. Anything else, such as a rate limit (429), says nothing
+  // about the city, and must not take its page out of search engines.
+  const isNotFound = error instanceof HttpError && (error.status === 400 || error.status === 404);
   let pageTitle = text.metaTitle;
   let description = text.metaDescription;
   if (id === undefined || isNotFound) {
@@ -35,7 +34,7 @@ export default function CityPage(): ReactElement {
     pageTitle = text.weatherIn(place.name);
     description = text.placeDescription(FORECAST_DAYS, placeName);
   }
-  usePageMeta(pageTitle, description);
+  usePageMeta(pageTitle, description, { noIndex: id === undefined || isNotFound });
 
   const addRecent = usePlacesStore(state => state.addRecent);
   useEffect(() => {

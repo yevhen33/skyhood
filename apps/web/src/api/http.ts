@@ -1,6 +1,11 @@
 import type * as z from 'zod/mini';
 import type * as Schemas from './schemas';
 
+/** fetch() rejects with a TypeError like this when the request never reaches the server. */
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
+}
+
 export class HttpError extends Error {
   readonly status: number;
 

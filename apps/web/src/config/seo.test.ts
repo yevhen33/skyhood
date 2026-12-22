@@ -1,10 +1,14 @@
 import indexHtml from '../../index.html?raw';
 import vercelConfig from '../../vercel.json';
+import { POPULAR_ELSEWHERE, POPULAR_IN_UKRAINE } from '../components/SearchBox/popularCities';
+import { LISTED_CITIES } from './cities';
 import { STATIC_PAGES } from './pageHead';
 import {
   absoluteHeadTags,
   PRERENDERED_PATHS,
   resolveSiteUrl,
+  sharedHomeFile,
+  sharedHomePages,
   robotsTxt,
   sitemapXml,
   staticPageFile,
@@ -47,13 +51,31 @@ describe('sitemap.xml and absolute tags', () => {
     const xml = sitemapXml('https://weather.example');
     expect(xml).toContain('<loc>https://weather.example/</loc>');
     expect(xml).toContain('<loc>https://weather.example/search</loc>');
-    expect(xml).not.toContain('/search/');
+    expect(xml).toContain('<loc>https://weather.example/search/703448</loc>');
   });
 
   it('points og:image and og:url at the site', () => {
     const tags = absoluteHeadTags('https://weather.example');
-    expect(tags).toContain('property="og:image" content="https://weather.example/og-image.png"');
+    expect(tags).toContain('property="og:image" content="https://weather.example/og-image.jpg"');
     expect(tags).toContain('property="og:url" content="https://weather.example/"');
+  });
+});
+
+describe('listed cities', () => {
+  it('are different places and include the popular ones', () => {
+    const ids = LISTED_CITIES.map(([id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { id, names } of [...POPULAR_IN_UKRAINE, ...POPULAR_ELSEWHERE]) {
+      expect(LISTED_CITIES).toContainEqual([id, names.en]);
+    }
+  });
+
+  it('are linked in the HTML of the search page only', () => {
+    for (const { fileName, source } of staticPages(indexHtml, undefined)) {
+      expect(source.includes('<a href="/search/703448">Weather in Kyiv</a>')).toBe(
+        fileName === 'search.html'
+      );
+    }
   });
 });
 
@@ -129,5 +151,35 @@ describe('city preview rewrite (vercel.json)', () => {
     const fallback = rewrites.findIndex(item => item.destination === '/index.html');
     expect(rewrites.indexOf(rewrite as (typeof rewrites)[number])).toBeLessThan(fallback);
     expect(rewrites[fallback]?.source).toBe('/((?!assets/|sky/|api/).*)');
+  });
+});
+
+describe('shared links to the home page', () => {
+  const built = indexHtml.replace(
+    '<!-- seo:absolute-tags -->',
+    absoluteHeadTags('https://weather.example')
+  );
+
+  it.each(sharedHomePages(built, 'https://weather.example').map(page => [page.fileName, page]))(
+    '%s has the picture and the texts in its language',
+    (fileName, { source }) => {
+      const language = fileName.split('.')[1];
+      expect(source).toContain(
+        `property="og:image" content="https://weather.example/og-image.${language}.jpg"`
+      );
+      expect(source).toContain(`property="og:url" content="https://weather.example/${language}"`);
+      expect(source).toContain('<link rel="canonical" href="https://weather.example/" />');
+      expect(source).toMatch(/property="og:title" content="Погода там/);
+    }
+  );
+
+  it('are served by vercel.json, and built without a known site too', () => {
+    for (const language of ['uk', 'ru'] as const) {
+      expect(vercelConfig.rewrites).toContainEqual({
+        source: `/${language}`,
+        destination: `/${sharedHomeFile(language)}`
+      });
+    }
+    expect(sharedHomePages(indexHtml, undefined)).toHaveLength(2);
   });
 });

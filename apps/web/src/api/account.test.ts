@@ -4,13 +4,19 @@ import {
   onSignedOut,
   signInWithGoogle,
   signOut,
+  updateAvatar,
   updateProfile
 } from './account';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
 
-const PROFILE = { username: 'sky_fan', display_name: 'Ann', visibility: 'friends' };
+const PROFILE = {
+  username: 'sky_fan',
+  display_name: 'Ann',
+  avatar: 'wink-amber',
+  visibility: 'friends'
+};
 const ACCESS = { status: 'active', suspended_until: null };
 const SESSION = { access_token: 'token', user: { id: 'user-1', email: 'ann@example.com' } };
 
@@ -21,7 +27,7 @@ const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 function mockClient({
   session = SESSION as typeof SESSION | null,
   tables = {} as Record<string, Answer>,
-  authError = null as { message: string; status?: number } | null,
+  authError = null as { message: string; status?: number; name?: string } | null,
   initError = null as { message: string } | null
 } = {}) {
   const answers: Record<string, Answer> = {
@@ -101,8 +107,19 @@ describe('loading the account', () => {
   it('fails with the status, so that only temporary failures are retried', async () => {
     mockClient({ tables: { user_access: { data: null, error: {}, status: 500 } } });
     await expect(loadAccount()).rejects.toMatchObject({ code: 'failed', status: 500 });
-    mockClient({ authError: { message: 'offline' } });
+    mockClient({
+      session: null,
+      authError: { message: 'Failed to fetch', name: 'AuthRetryableFetchError' }
+    });
     await expect(loadAccount()).rejects.toMatchObject({ code: 'failed', status: 0 });
+  });
+
+  it('is signed out when the refresh token is dead', async () => {
+    mockClient({
+      session: null,
+      authError: { message: 'Invalid Refresh Token', status: 400, name: 'AuthApiError' }
+    });
+    await expect(loadAccount()).resolves.toEqual({ signedIn: false, signInFailed: false });
   });
 });
 
@@ -112,11 +129,47 @@ describe('changing the account', () => {
   it('saves the profile', async () => {
     const { update } = mockClient();
     expect(await updateProfile('user-1', values)).toEqual(PROFILE);
-    expect(update).toHaveBeenCalledWith(PROFILE);
+    // The avatar has its own save, so the form never overwrites it.
+    expect(update).toHaveBeenCalledWith({
+      username: PROFILE.username,
+      display_name: PROFILE.display_name,
+      visibility: PROFILE.visibility
+    });
+  });
+
+  it('saves the avatar, and null for initials', async () => {
+    const { update } = mockClient();
+    expect(await updateAvatar('user-1', 'wink-amber')).toEqual(PROFILE);
+    expect(update).toHaveBeenCalledWith({ avatar: 'wink-amber' });
+    await updateAvatar('user-1', null);
+    expect(update).toHaveBeenLastCalledWith({ avatar: null });
   });
 
   it.each([
     ['usernameTaken', { data: null, error: { code: '23505' }, status: 409 }],
+    [
+      'usernameReserved',
+      {
+        data: null,
+        error: {
+          code: '23514',
+          message: 'violates check constraint "profiles_username_not_reserved"'
+        },
+        status: 400
+      }
+    ],
+    [
+      'nameReserved',
+      {
+        data: null,
+        error: {
+          code: '23514',
+          message: 'violates check constraint "profiles_display_name_not_reserved"'
+        },
+        status: 400
+      }
+    ],
+    ['failed', { data: null, error: { code: '23514', message: 'another check' }, status: 400 }],
     ['failed', { data: null, error: { code: '42501' }, status: 403 }],
     ['notActive', ok(null)]
   ])('fails with %s', async (code, answer) => {
@@ -167,6 +220,13 @@ describe('changing the account', () => {
     const { auth } = mockClient();
     vi.stubGlobal('fetch', async () => new Response('<html>', { status: 200 }));
     await expect(deleteAccount()).rejects.toMatchObject({ code: 'failed' });
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('says when a restricted account was kept', async () => {
+    const { auth } = mockClient();
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'restricted' }, { status: 403 }));
+    await expect(deleteAccount()).rejects.toMatchObject({ code: 'notActive', status: 403 });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });

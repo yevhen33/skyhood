@@ -20,7 +20,7 @@ select pg_temp.sign_in('a');
 
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'spam', '  sends links  ') $$, 'a reports b');
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'again, while the first is open');
-select throws_ok('select * from public.reports', '42501', null, 'reports cannot be read');
+select is_empty('select id from public.reports', 'users read no reports, only staff do');
 select throws_ok(
   $$ insert into public.reports (reporter_id, reported_id, reason) values (pg_temp.id('a'), pg_temp.id('b'), 'spam') $$,
   '42501', null, 'reports cannot be written past the function');
@@ -43,7 +43,7 @@ select results_eq(
   'one open report per pair, the note trimmed and an empty one left out'
 );
 
-update public.reports set status = 'closed' where reporter_id = pg_temp.id('a');
+update public.reports set status = 'closed', decision = 'no_violation', closed_at = now() where reporter_id = pg_temp.id('a');
 set local role authenticated;
 select pg_temp.sign_in('a');
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'a new report after the first was closed');

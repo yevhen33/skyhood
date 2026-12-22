@@ -4,7 +4,10 @@
   "buildCommand": "npm run build",
   "installCommand": "cd ../.. && npm ci",
   "outputDirectory": "dist",
+  "functions": { "api/share-picture.ts": { "includeFiles": "share-picture/**" } },
   "rewrites": [
+    { "source": "/uk", "destination": "/home.uk.html" },
+    { "source": "/ru", "destination": "/home.ru.html" },
     { "source": "/search", "destination": "/search.html" },
     { "source": "/news", "destination": "/news.html" },
     { "source": "/about", "destination": "/about.html" },
@@ -33,10 +36,10 @@
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Referrer-Policy", "value": "strict-origin" },
         {
           "key": "Permissions-Policy",
-          "value": "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+          "value": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
         },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         {

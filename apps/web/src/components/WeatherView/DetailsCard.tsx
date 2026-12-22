@@ -53,7 +53,7 @@ export function DetailsCard({ current, className }: DetailsCardProps): ReactElem
     {
       icon: 'gauge',
       label: text.pressure,
-      value: formatPressure(current.pressure, t),
+      value: formatPressure(current.pressure, units, t),
       note: trend && t.pressureTrend[trend]
     },
     {

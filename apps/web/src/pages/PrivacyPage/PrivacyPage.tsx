@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
-import { COORDINATE_PRECISION } from '../../lib/geolocation';
+import { INSTALL_STORAGE_KEY } from '../../pwa/install';
+import { COORDINATE_PRECISION, LOCATION_ALLOWED_STORAGE_KEY } from '../../lib/geolocation';
 import { THEME_STORAGE_KEY } from '../../store/themeStore';
 import { UNITS_STORAGE_KEY } from '../../store/unitsStore';
 import { PLACES_STORAGE_KEY } from '../../store/placesStore';
@@ -8,6 +9,7 @@ import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
+import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
@@ -38,6 +40,8 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: THEME_STORAGE_KEY, purpose: 'theme' },
   { key: LANGUAGE_STORAGE_KEY, purpose: 'language' },
   { key: UNITS_STORAGE_KEY, purpose: 'units' },
+  { key: LOCATION_ALLOWED_STORAGE_KEY, purpose: 'locationAllowed' },
+  { key: INSTALL_STORAGE_KEY, purpose: 'install' },
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
   { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' }
 ];
@@ -83,10 +87,25 @@ export default function PrivacyPage(): ReactElement {
           <p>{text.hostingLogs}</p>
         </Section>
 
+        {isVisitCounterEnabled() && (
+          <Section title={text.visits.title}>
+            <p>{text.visits.purpose}</p>
+            <p>
+              {text.visits.dataBefore}
+              <ExternalLink href="https://vercel.com/docs/analytics/privacy-policy">
+                Vercel Web Analytics
+              </ExternalLink>
+              {text.visits.dataAfter}
+            </p>
+            <p>{text.visits.notCollected}</p>
+          </Section>
+        )}
+
         {isAccountsEnabled() && (
           <Section title={text.accounts.title}>
             <p>{text.accounts.data}</p>
             <p>{text.accounts.friends}</p>
+            <p>{text.accounts.presence}</p>
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
             <p>
@@ -107,11 +126,23 @@ export default function PrivacyPage(): ReactElement {
 
         <Section title={text.messagesTitle}>
           <p>{text.messagesContent}</p>
-          <p>
-            {text.messagesDeliveryBefore}
-            <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
-            {text.messagesDeliveryAfter}
-          </p>
+          {/* With accounts the message is stored for the admin panel and only a notice is emailed (#174). */}
+          {isAccountsEnabled() ? (
+            <>
+              <p>
+                {text.messagesStoredDeliveryBefore}
+                <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+                {text.messagesStoredDeliveryAfter}
+              </p>
+              <p>{text.messagesStored}</p>
+            </>
+          ) : (
+            <p>
+              {text.messagesDeliveryBefore}
+              <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+              {text.messagesDeliveryAfter}
+            </p>
+          )}
           <p>
             {text.messagesDeletionBefore}
             <Link to="/about#feedback" className={TEXT_LINK}>

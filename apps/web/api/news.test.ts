@@ -1,5 +1,5 @@
 import { newsResponseSchema, type NewsResponse } from '../src/lib/newsSchema';
-import { GET, toEarthquakes, toEnso, toGdacs, toStormsAndVolcanoes } from './news';
+import { applyDecisions, GET, toEarthquakes, toEnso, toGdacs, toStormsAndVolcanoes } from './news';
 
 const NOW = Date.parse('2026-12-18T18:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -323,6 +323,35 @@ describe('toEnso', () => {
   });
 });
 
+describe('applyDecisions', () => {
+  const event = (id: string) =>
+    ({ ...toEarthquakes({ features: [quake(id, { daysAgo: 0.1 })] }, NOW)[0], id }) as Parameters<
+      typeof applyDecisions
+    >[0][number];
+
+  it('keeps the order within pinned and within the rest', () => {
+    const events = ['a', 'b', 'c', 'd'].map(event);
+    const ids = applyDecisions(events, [
+      { event_id: 'd', decision: 'pinned' },
+      { event_id: 'b', decision: 'pinned' },
+      { event_id: 'c', decision: 'hidden' }
+    ]).map(e => e.id);
+    expect(ids).toEqual(['b', 'd', 'a']);
+  });
+
+  it('applies to a storm listed twice, whichever id is the newest', () => {
+    const storms = toStormsAndVolcanoes(
+      { events: [storm(1, 'Hurricane A', 20, 100), storm(2, 'Hurricane A', 2, 90)] },
+      NOW
+    );
+    expect(storms.map(({ id }) => id)).toEqual(['EONET_2']);
+    expect(applyDecisions(storms, [{ event_id: 'EONET_1', decision: 'hidden' }])).toEqual([]);
+    const [pinned] = applyDecisions(storms, [{ event_id: 'EONET_1', decision: 'pinned' }]);
+    expect(pinned?.id).toBe('EONET_1');
+    expect(applyDecisions(storms, [])[0]).not.toHaveProperty('otherIds');
+  });
+});
+
 describe('GET /api/news', () => {
   const ok = {
     usgs: () => Response.json({ features: [quake('small', { daysAgo: 0.1 })] }),
@@ -332,13 +361,15 @@ describe('GET /api/news', () => {
     gdacs: (url: URL) =>
       url.searchParams.get('eventlist') === 'WF'
         ? Response.json({ features: [gdacs({ type: 'WF', hectares: 60_000 })] })
-        : Response.json({ features: [gdacs({ id: 2 }), gdacs({ type: 'DR', id: 3 })] })
+        : Response.json({ features: [gdacs({ id: 2 }), gdacs({ type: 'DR', id: 3 })] }),
+    supabase: () => Response.json([])
   };
 
   function mockSources(changes: Partial<Record<keyof typeof ok, (url: URL) => Response>> = {}) {
     const sources = { ...ok, ...changes };
     const fetchMock = vi.fn(async (input: string | URL, _init?: RequestInit) => {
       const url = new URL(input);
+      if (url.host === 'db.example') return sources.supabase(url);
       if (url.host.startsWith('earthquake')) return sources.usgs(url);
       if (url.host.startsWith('eonet')) return sources.eonet(url);
       return url.host === 'www.gdacs.org' ? sources.gdacs(url) : sources.noaa(url);
@@ -353,8 +384,62 @@ describe('GET /api/news', () => {
   beforeEach(() => {
     vi.setSystemTime(NOW);
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Whatever a local .env holds, these tests decide whether Supabase is there.
+    vi.stubEnv('VITE_SUPABASE_URL', '');
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  describe('with decisions from the admin panel', () => {
+    beforeEach(() => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example');
+      vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    });
+
+    it('leaves hidden events out and puts pinned ones first', async () => {
+      mockSources();
+      const before = newsResponseSchema.parse(await (await get()).json()).events.map(e => e.id);
+      const [storm, , volcano, flood] = before;
+      const fetchMock = mockSources({
+        supabase: () =>
+          Response.json([
+            { event_id: storm, decision: 'hidden' },
+            { event_id: flood, decision: 'pinned' },
+            { event_id: 'gone_long_ago', decision: 'pinned' }
+          ])
+      });
+      const response = await get();
+      expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=900,');
+      const after = newsResponseSchema.parse(await response.json()).events.map(e => e.id);
+      expect(after).toEqual([flood, before[1], volcano, before[4]]);
+
+      const [url, init] =
+        fetchMock.mock.calls.find(([input]) => new URL(input).host === 'db.example') ?? [];
+      expect(String(url)).toBe('https://db.example/rest/v1/rpc/public_news_decisions');
+      expect(init).toMatchObject({ method: 'POST', headers: { apikey: 'sb_publishable_test' } });
+    });
+
+    it('still answers when the database is down, and asks again soon', async () => {
+      mockSources({ supabase: down });
+      const response = await get();
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+      const body = newsResponseSchema.parse(await response.json());
+      expect(body.events).toHaveLength(5);
+      expect(body.unavailable).toEqual([]);
+      expect(console.error).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('does not ask for decisions without Supabase', async () => {
+    const fetchMock = mockSources();
+    await get();
+    expect(fetchMock.mock.calls.some(([input]) => new URL(input).host === 'db.example')).toBe(
+      false
+    );
+  });
 
   it('returns major events first, then the newest, and lets the CDN keep them', async () => {
     mockSources();
@@ -401,6 +486,31 @@ describe('GET /api/news', () => {
     expect(console.error).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['WF', 'flood'],
+    ['FL;DR', 'wildfire']
+  ])('shows the rest of GDACS and says so when only the %s search fails', async (failed, type) => {
+    mockSources({
+      usgs: down,
+      eonet: down,
+      noaa: down,
+      gdacs: url => {
+        if (url.searchParams.get('eventlist') === failed) return down();
+        return Response.json({
+          features: [
+            type === 'flood' ? gdacs({ id: 1 }) : gdacs({ type: 'WF', id: 1, hectares: 60_000 })
+          ]
+        });
+      }
+    });
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+    const body = newsResponseSchema.parse(await response.json());
+    expect(body.unavailable).toContain('gdacs');
+    expect(body.events.map(event => event.type)).toEqual([type]);
+  });
+
   it('is an error, not an empty list, when every source fails', async () => {
     mockSources({
       usgs: () => Response.json({ changed: true }),
@@ -412,7 +522,27 @@ describe('GET /api/news', () => {
     });
     const response = await get();
     expect(response.status).toBe(502);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ error: 'unavailable' });
+  });
+
+  it('keeps floods and the first fires when a later wildfire page fails', async () => {
+    const fires = Array.from({ length: 100 }, (_, i) =>
+      gdacs({ type: 'WF', id: i, alert: 'Orange', hectares: 10 })
+    );
+    mockSources({
+      gdacs: url => {
+        if (url.searchParams.get('eventlist') !== 'WF') {
+          return Response.json({ features: [gdacs({ type: 'FL', id: 500, alert: 'Red' })] });
+        }
+        if (url.searchParams.get('pagenumber') === '1') return Response.json({ features: fires });
+        throw new TypeError('fetch failed');
+      }
+    });
+    const body = newsResponseSchema.parse(await (await get()).json());
+    expect(body.unavailable).toEqual([]);
+    expect(body.events.some(event => event.type === 'flood')).toBe(true);
+    expect(body.events.some(event => event.type === 'wildfire')).toBe(true);
   });
 
   it('asks GDACS for recent alerts and pages through the fires, naming itself', async () => {

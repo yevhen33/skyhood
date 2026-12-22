@@ -26,7 +26,7 @@ describe('Russian formatting', () => {
     expect(formatNumber(2.47, 1, ru)).toBe('2,5');
     expect(formatWindSpeed(4.25, METRIC_UNITS, ru)).toBe('4,3 м/с');
     expect(formatVisibility(12400, METRIC_UNITS, ru)).toBe('12,4 км');
-    expect(formatPressure(1018.6, ru)).toBe('1019 гПа');
+    expect(formatPressure(1018.6, METRIC_UNITS, ru)).toBe('1019 гПа');
     expect(formatDuration(8 * 3600 + 180, ru)).toBe('8 ч 3 мин');
   });
 

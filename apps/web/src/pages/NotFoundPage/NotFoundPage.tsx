@@ -10,7 +10,7 @@ import { skyUrl } from '../../lib/sky';
 export default function NotFoundPage(): ReactElement {
   const t = useT();
   const text = usePageT().notFound;
-  usePageMeta(text.meta.title, text.meta.description);
+  usePageMeta(text.meta.title, text.meta.description, { noIndex: true });
   const navigate = useNavigate();
   // The first page of a visit has nothing to go back to.
   const canGoBack = useLocation().key !== 'default';
