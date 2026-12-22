@@ -202,6 +202,24 @@ export const en = {
       unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
     }
   },
+  overview: {
+    lead: 'Totals only, nothing about single people. Updated every time you open the page.',
+    loadFailed: 'The overview did not load. Reload the page in a minute.',
+    accounts: 'Accounts',
+    accountsNew: (week: string, month: string) => `+${week} in 7 days · +${month} in 30`,
+    active: 'Active',
+    activeSub: (week: string) => `signed in within 30 days · ${week} within 7`,
+    reports: 'Reports',
+    reportsSub: (fresh: string, taken: string) => `${fresh} new · ${taken} in progress`,
+    restricted: 'Restricted',
+    restrictedSub: 'suspended or banned now',
+    messages: 'Messages',
+    messagesSub: 'new, waiting to be read',
+    signupsTitle: 'Sign-ups by day',
+    signupsLead: 'The last 30 days, UTC.',
+    signupsDay: (day: string, count: string) => `${day}: ${count}`,
+    open: 'Open'
+  },
   inbox: {
     lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
     adminsOnly: 'Only admins read messages: they contain email addresses.',
@@ -298,8 +316,7 @@ export const en = {
     message_not_found: 'This message is already gone. Reload the page.',
     invalid_status: 'That did not work. Reload the page.',
     failed: 'That did not work. Try again in a minute.'
-  },
-  soon: 'This section is being built.'
+  }
 };
 
 export type Messages = typeof en;

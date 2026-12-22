@@ -80,7 +80,7 @@ export default async function UserPage({ params }: UserPageProps): Promise<React
         <Link href="/users" className={classNames(TEXT_LINK, 'justify-self-start text-sm')}>
           {text.back}
         </Link>
-        <h1 className="text-2xl wrap-anywhere md:text-3xl">{name}</h1>
+        <h1 className="text-2xl wrap-anywhere">{name}</h1>
         <p className="text-text-secondary wrap-anywhere">
           {[
             person.username && `@${person.username}`,

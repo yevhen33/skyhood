@@ -40,7 +40,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps): Promi
   return (
     <div className="grid max-w-4xl gap-6">
       <header className="grid gap-2">
-        <h1 className="text-2xl md:text-3xl">{messages.nav.users}</h1>
+        <h1 className="text-2xl">{messages.nav.users}</h1>
         <p className="text-text-secondary">{text.lead}</p>
       </header>
       <form role="search" action="/users" className="flex flex-wrap items-end gap-3">
