@@ -6,7 +6,7 @@ import UndoToast from '../UndoToast/UndoToast';
 import { toPlace } from '../../api/openMeteo';
 import { useLanguageStore } from '../../store/languageStore';
 import { usePlacesStore } from '../../store/placesStore';
-import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
+import { jsonResponse, mockFetch, renderWithProviders, stubLocation } from '../../test/utils';
 import { kyivResult, lvivResult } from '../../test/fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -143,15 +143,16 @@ describe('SearchBox', () => {
     expect(screen.queryByText('Navigated away')).not.toBeInTheDocument();
   });
 
-  it('re-detects the location when "My location" is pressed', async () => {
+  it('asks for the location when "My location" is pressed', async () => {
     mockFetch({});
-    const { queryClient } = renderSearch();
-    queryClient.setQueryData(['current-place'], { place: kyivResult, fallbackReason: 'Denied.' });
+    const getCurrentPosition = vi.fn();
+    stubLocation(getCurrentPosition, 'prompt');
+    renderSearch();
 
     await userEvent.click(screen.getByRole('combobox'));
     await userEvent.click(await screen.findByRole('button', { name: 'My location' }));
 
-    expect(queryClient.getQueryData(['current-place'])).toBeUndefined();
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledOnce());
     expect(await screen.findByText('Navigated away')).toBeInTheDocument();
   });
 

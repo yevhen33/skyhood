@@ -9,6 +9,7 @@ import { useApplyLanguage } from '../hooks/useApplyLanguage';
 
 // Registers the service worker too: both can wait until the first screen is there.
 const UpdatePrompt = lazy(() => import('../pwa/UpdatePrompt'));
+const InstallOffer = lazy(() => import('../pwa/InstallOffer'));
 
 export function App(): ReactElement {
   const [queryClient] = useState(createQueryClient);
@@ -26,6 +27,7 @@ export function App(): ReactElement {
       </BrowserRouter>
       <Suspense fallback={null}>
         <UpdatePrompt />
+        <InstallOffer />
       </Suspense>
     </PersistQueryClientProvider>
   );

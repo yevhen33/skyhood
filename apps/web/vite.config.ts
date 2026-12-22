@@ -128,6 +128,27 @@ export default defineConfig(({ mode }) => ({
         theme_color: '#fdfcfb',
         background_color: '#fdfcfb',
         categories: ['weather', 'utilities'],
+        shortcuts: [
+          { name: 'Search', url: '/search' },
+          { name: 'News', url: '/news' }
+        ],
+        // Android shows them in a larger install dialog.
+        screenshots: [
+          {
+            src: 'screenshots/phone.jpg',
+            sizes: '780x1688',
+            type: 'image/jpeg',
+            form_factor: 'narrow',
+            label: 'The weather now and for the next 24 hours'
+          },
+          {
+            src: 'screenshots/desktop.jpg',
+            sizes: '1280x800',
+            type: 'image/jpeg',
+            form_factor: 'wide',
+            label: 'The weather now and for the next 24 hours'
+          }
+        ],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

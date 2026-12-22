@@ -3,6 +3,7 @@ import { SegmentedControl } from '@skyhood/ui';
 import { changeLanguage, useLanguage, useT } from '../../i18n';
 import { LANGUAGES, type Language } from '../../i18n/languages';
 import { reportError } from '../../lib/monitoring';
+import { InstallItem } from '../../pwa/InstallItem';
 import { TEMPERATURE_SYMBOLS } from '../../lib/units';
 import { useThemeStore, type ThemeMode } from '../../store/themeStore';
 import {
@@ -85,6 +86,7 @@ export default function SettingsPanel(): ReactElement {
         onChange={setTheme}
         options={THEME_MODES.map(mode => ({ value: mode, label: t.theme[mode] }))}
       />
+      <InstallItem />
     </div>
   );
 }
