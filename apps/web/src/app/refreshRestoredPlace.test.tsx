@@ -1,17 +1,22 @@
 import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import {
-  CURRENT_PLACE_QUERY_KEY,
-  defaultPlace,
-  useCurrentPlace,
-  type CurrentPlace
-} from '../hooks/queries';
-import { createTestQueryClient, jsonResponse, mockFetch } from '../test/utils';
+import { CURRENT_PLACE_QUERY_KEY, useCurrentPlace, type CurrentPlace } from '../hooks/queries';
+import { createTestQueryClient, jsonResponse, mockFetch, stubTimeZone } from '../test/utils';
+import { usePlacesStore } from '../store/placesStore';
 import { refreshRestoredPlace } from './refreshRestoredPlace';
 
 const LVIV = { coords: { latitude: 49.84, longitude: 24.03 } } as GeolocationPosition;
-const REFUSED: CurrentPlace = { place: defaultPlace('en'), fallbackReason: 'denied' };
+// What the time zone of these tests gives.
+const KYIV = {
+  id: 703448,
+  name: 'Kyiv',
+  country: 'Ukraine',
+  timezone: 'Europe/Kyiv',
+  latitude: 50.45466,
+  longitude: 30.5238
+};
+const REFUSED: CurrentPlace = { place: KYIV, fallbackReason: 'denied', fallbackSource: 'timeZone' };
 
 function setUp(restored: CurrentPlace, permission: PermissionState | 'unknown') {
   const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>(success => success(LVIV));
@@ -36,6 +41,8 @@ function setUp(restored: CurrentPlace, permission: PermissionState | 'unknown') 
 }
 
 describe('refreshRestoredPlace', () => {
+  beforeEach(() => stubTimeZone('Europe/Kyiv'));
+
   afterEach(() => {
     vi.unstubAllGlobals();
     onlineManager.setOnline(true);
@@ -58,6 +65,15 @@ describe('refreshRestoredPlace', () => {
       expect(getCurrentPosition).not.toHaveBeenCalled();
     }
   );
+
+  it('shows a favorite city added since the refusal', async () => {
+    const { queryClient, result, getCurrentPosition } = setUp(REFUSED, 'denied');
+    usePlacesStore.getState().toggleFavorite({ ...KYIV, id: 1, name: 'Odesa' });
+    await act(() => refreshRestoredPlace(queryClient));
+    await waitFor(() => expect(result.current.data?.place.name).toBe('Odesa'));
+    expect(result.current.data?.fallbackReason).toBe('denied');
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
 
   it('keeps the default city on screen when the system refuses what the site is allowed', async () => {
     const { queryClient, result, getCurrentPosition } = setUp(REFUSED, 'granted');

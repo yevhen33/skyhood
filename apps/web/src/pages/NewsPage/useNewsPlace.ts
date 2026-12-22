@@ -1,4 +1,4 @@
-import { useCurrentPlace, usePlace, useRedetectLocation } from '../../hooks/queries';
+import { useCurrentPlace, useIsLocating, useLocate, usePlace } from '../../hooks/queries';
 import type { Place } from '../../api/types';
 import type { GeolocationFailure } from '../../lib/geolocation';
 import { useSavedPlaces, type SavedPlace } from '../../store/placesStore';
@@ -14,7 +14,7 @@ interface NewsPlace {
   locationProblem: { reason?: GeolocationFailure } | undefined;
   isLocationKnown: boolean;
   /** Asks the browser for the location, so call it only after a click. */
-  locate: () => Promise<void>;
+  locate: () => Promise<unknown>;
   /** Cities to pick from. */
   cities: SavedPlace[];
 }
@@ -35,21 +35,16 @@ export function useNewsPlace(near: string | null): NewsPlace {
   const other = usePlace(saved ? undefined : cityId);
 
   // Only what the weather screen has already found out: opening this page never asks.
-  const current = useCurrentPlace({ enabled: false });
-  const redetect = useRedetectLocation();
-  const { refetch } = current;
-  const locate = async () => {
-    await redetect();
-    await refetch();
-  };
-
-  const { data, isFetching } = current;
+  const { data } = useCurrentPlace({ enabled: false });
+  const locate = useLocate();
+  const isLocating = useIsLocating();
   const isLocationKnown = data !== undefined && !data.fallbackReason;
+  const reason = data?.fallbackReason === 'notAsked' ? undefined : data?.fallbackReason;
   if (isMine) {
     return {
       place: isLocationKnown ? data.place : undefined,
-      isLoading: !isLocationKnown && isFetching,
-      locationProblem: isLocationKnown || isFetching ? undefined : { reason: data?.fallbackReason },
+      isLoading: !isLocationKnown && isLocating,
+      locationProblem: isLocationKnown || isLocating ? undefined : { reason },
       isLocationKnown,
       locate,
       cities

@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import {
   keepPreviousData,
   queryOptions,
+  useIsMutating,
+  useMutation,
   useQuery,
   useQueryClient,
   type Query,
@@ -20,10 +22,15 @@ import type { Place } from '../api/types';
 import {
   getCurrentCoordinates,
   GeolocationUnavailableError,
+  queryLocationPermission,
+  rememberLocationAllowed,
+  wasLocationAllowed,
+  type Coordinates,
   type GeolocationFailure
 } from '../lib/geolocation';
 import { useUnits } from '../store/unitsStore';
 import { usePlacesStore, type SavedPlace } from '../store/placesStore';
+import { useLanguageStore } from '../store/languageStore';
 import { useLanguage } from '../i18n';
 import type { Language } from '../i18n/languages';
 
@@ -52,10 +59,17 @@ export function defaultPlace(language: Language): Place {
   return { ...DEFAULT_PLACE, ...DEFAULT_PLACE_NAMES[language] };
 }
 
+/** Why the place isn't where the person is; `notAsked` until they click the button. */
+export type FallbackReason = GeolocationFailure | 'notAsked';
+
+/** Where the city that stands in comes from. */
+export type FallbackSource = 'favorite' | 'timeZone' | 'default';
+
 export interface CurrentPlace {
   place: Place;
-  /** Why we fell back to the default place; undefined when the user's location was used. */
-  fallbackReason?: GeolocationFailure;
+  /** Undefined when the user's location was used. */
+  fallbackReason?: FallbackReason;
+  fallbackSource?: FallbackSource;
   /** Reverse geocoding failed (e.g. offline): the place is only coordinates for now. */
   nameUnresolved?: boolean;
 }
@@ -70,7 +84,77 @@ function cachedCurrentPlace(queryClient: QueryClient): CurrentPlace | undefined 
     .find(([, data]) => data !== undefined)?.[1];
 }
 
-/** `enabled: false` returns only what is already known and never asks the browser. */
+/** The first favorite city, or else the main city of the device's time zone. */
+async function fallbackPlace(
+  language: Language
+): Promise<Pick<CurrentPlace, 'place' | 'fallbackSource'>> {
+  const [favorite] = usePlacesStore.getState().favorites;
+  if (favorite) {
+    const { names, ...place } = favorite;
+    return { place: { ...place, ...names?.[language] }, fallbackSource: 'favorite' };
+  }
+  try {
+    const { cityOfTimeZone } = await import('../lib/timeZoneCities');
+    const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+    const city = cityOfTimeZone(timeZone);
+    if (city) {
+      const { id, names, country, latitude, longitude } = city;
+      return {
+        place: {
+          id,
+          name: names[language],
+          country: new Intl.DisplayNames(language, { type: 'region' }).of(country),
+          timezone: timeZone,
+          latitude,
+          longitude
+        },
+        fallbackSource: 'timeZone'
+      };
+    }
+  } catch (error) {
+    // Offline on the first visit, say. The weather still needs some city.
+    console.warn('Could not load the cities of time zones', error);
+  }
+  return { place: defaultPlace(language), fallbackSource: 'default' };
+}
+
+/** The place at these coordinates. Without a name if the look-up fails: the forecast needs none. */
+async function placeAt(
+  coords: Coordinates,
+  language: Language,
+  signal?: AbortSignal
+): Promise<CurrentPlace> {
+  try {
+    return { place: await reverseGeocode(coords.latitude, coords.longitude, language, signal) };
+  } catch (error) {
+    // A cancelled query must not be cached as a successful "Your location" result.
+    if (signal?.aborted) throw error;
+    console.warn('Reverse geocoding failed', error);
+    // No name: the UI shows "Your location" in the current language.
+    return { place: { name: '', ...coords }, nameUnresolved: true };
+  }
+}
+
+/** Asks the browser, and remembers for the next visit whether that worked. */
+async function askForCoordinates(): Promise<Coordinates> {
+  try {
+    const coords = await getCurrentCoordinates();
+    rememberLocationAllowed(true);
+    return coords;
+  } catch (error) {
+    if (failureOf(error) === 'denied') rememberLocationAllowed(false);
+    throw error;
+  }
+}
+
+function failureOf(error: unknown): GeolocationFailure {
+  return error instanceof GeolocationUnavailableError ? error.reason : 'unavailable';
+}
+
+/**
+ * `enabled: false` returns only what is already known. The browser's prompt never comes from here on a
+ * first visit: that takes a click (useLocate).
+ */
 export function useCurrentPlace({ enabled = true }: { enabled?: boolean } = {}) {
   const language = useLanguage();
   const queryClient = useQueryClient();
@@ -89,11 +173,16 @@ export function useCurrentPlace({ enabled = true }: { enabled?: boolean } = {}) 
     // After a language switch keep showing the forecast while the name is translated.
     placeholderData: () => cachedCurrentPlace(queryClient),
     queryFn: async ({ signal }): Promise<CurrentPlace> => {
-      // A known fallback holds for every language: don't ask the browser again after a refusal.
-      // useRedetectLocation resets every entry, so a deliberate retry still asks.
       const cached = cachedCurrentPlace(queryClient);
-      if (cached?.fallbackReason) {
-        return { place: defaultPlace(language), fallbackReason: cached.fallbackReason };
+      const permission = (await queryLocationPermission())?.state;
+      // After a refusal or before a click the browser isn't asked, unless it answers without a
+      // prompt. A place found earlier means that it was allowed.
+      const mayAsk =
+        permission === 'granted' ||
+        (cached ? !cached.fallbackReason : permission !== 'denied' && wasLocationAllowed());
+      if (!mayAsk) {
+        const reason = permission === 'denied' ? 'denied' : (cached?.fallbackReason ?? 'notAsked');
+        return { ...(await fallbackPlace(language)), fallbackReason: reason };
       }
 
       // BigDataCloud's free API takes only the device's current position, never stored
@@ -101,49 +190,68 @@ export function useCurrentPlace({ enabled = true }: { enabled?: boolean } = {}) 
       // then, and `maximumAge` lets the browser answer at once with its recent position.
       let coords;
       try {
-        coords = await getCurrentCoordinates();
+        coords = await askForCoordinates();
       } catch (error) {
         // The location worked earlier this session: keep its forecast, just without a name.
-        if (cached) {
-          return {
-            place: {
-              name: '',
-              latitude: cached.place.latitude,
-              longitude: cached.place.longitude
-            },
-            nameUnresolved: true
-          };
+        if (cached && !cached.fallbackReason) {
+          const { latitude, longitude } = cached.place;
+          return { place: { name: '', latitude, longitude }, nameUnresolved: true };
         }
-        const reason = error instanceof GeolocationUnavailableError ? error.reason : 'unavailable';
-        return { place: defaultPlace(language), fallbackReason: reason };
+        return { ...(await fallbackPlace(language)), fallbackReason: failureOf(error) };
       }
-
-      try {
-        return {
-          place: await reverseGeocode(coords.latitude, coords.longitude, language, signal)
-        };
-      } catch (error) {
-        // A cancelled query must not be cached as a successful "Your location" result.
-        if (signal.aborted) throw error;
-        // The forecast only needs coordinates, so a failed name lookup is not fatal.
-        console.warn('Reverse geocoding failed', error);
-        // No name: the UI shows "Your location" in the current language.
-        return { place: { name: '', ...coords }, nameUnresolved: true };
-      }
+      return placeAt(coords, language, signal);
     }
   });
 }
 
+const LOCATE_MUTATION_KEY = ['locate'] as const;
+
 /**
- * Asks the browser for the location again. The current place is cached for the whole session
- * (a fallback to the default city included), so a retry has to reset that cache.
+ * Asks the browser for the location: call it only after a click, or once the permission is there.
+ * The weather on the screen stays until the answer comes. Resolves to the place found, if any.
  */
-export function useRedetectLocation(): () => Promise<void> {
+export function useLocate(): () => Promise<Place | undefined> {
   const queryClient = useQueryClient();
-  return useCallback(
-    () => queryClient.resetQueries({ queryKey: CURRENT_PLACE_QUERY_KEY }),
-    [queryClient]
-  );
+  const { mutateAsync } = useMutation({
+    mutationKey: LOCATE_MUTATION_KEY,
+    // Geolocation works offline.
+    networkMode: 'always',
+    mutationFn: async (): Promise<Place | undefined> => {
+      let found: CurrentPlace;
+      try {
+        const coords = await askForCoordinates();
+        found = await placeAt(coords, useLanguageStore.getState().language);
+      } catch (error) {
+        const reason = failureOf(error);
+        const cached = cachedCurrentPlace(queryClient);
+        // Found earlier: still better than any other city, unless access was taken back.
+        if (cached && !cached.fallbackReason && reason !== 'denied') return undefined;
+        const fallback = cached?.fallbackReason
+          ? cached
+          : await fallbackPlace(useLanguageStore.getState().language);
+        found = { ...fallback, fallbackReason: reason };
+      }
+      const { language } = useLanguageStore.getState();
+      // Neither a look-up on its way nor another language's older answer may win over this one.
+      await queryClient.cancelQueries({ queryKey: CURRENT_PLACE_QUERY_KEY });
+      queryClient.removeQueries({
+        queryKey: CURRENT_PLACE_QUERY_KEY,
+        predicate: ({ queryKey }) => queryKey[1] !== language
+      });
+      queryClient.setQueryData([...CURRENT_PLACE_QUERY_KEY, language], found);
+      return found.fallbackReason ? undefined : found.place;
+    }
+  });
+  return useCallback(async () => {
+    // One prompt at a time: allowing it also changes the permission, which asks again.
+    if (queryClient.isMutating({ mutationKey: LOCATE_MUTATION_KEY }) > 0) return undefined;
+    return mutateAsync();
+  }, [queryClient, mutateAsync]);
+}
+
+/** Whether the browser has been asked and hasn't answered yet. */
+export function useIsLocating(): boolean {
+  return useIsMutating({ mutationKey: LOCATE_MUTATION_KEY }) > 0;
 }
 
 export function useForecast(place: Place | undefined, days: number) {
