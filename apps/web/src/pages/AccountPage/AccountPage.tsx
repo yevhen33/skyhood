@@ -5,6 +5,7 @@ import { usePageT } from '../../i18n/pages';
 import { isRestricted } from '../../lib/accountRestriction';
 import { AccountActions } from './AccountActions';
 import { AvatarPicker } from './AvatarPicker';
+import { PresenceSettings } from './PresenceSettings';
 import { ProfileForm } from './ProfileForm';
 
 export default function AccountPage(): ReactElement {
@@ -17,6 +18,9 @@ export default function AccountPage(): ReactElement {
         <>
           <ProfileForm key={account.id} account={account} />
           <AvatarPicker key={`${account.id}-avatar`} account={account} />
+          {!isRestricted(account.access) && (
+            <PresenceSettings key={`${account.id}-presence`} account={account} />
+          )}
           <AccountActions email={account.email} canDelete={!isRestricted(account.access)} />
         </>
       )}

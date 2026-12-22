@@ -1,0 +1,151 @@
+import { getSupabase } from './supabase';
+import { loadPresenceFriends, savePresence, trackPresence, watchPresence } from './presence';
+
+vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
+
+type Status = 'SUBSCRIBED' | 'CHANNEL_ERROR';
+
+/** A channel of supabase-js, reduced to what presence uses. */
+function fakeChannel(topic: string, options: unknown) {
+  let onStatus: (status: Status) => void = () => {};
+  let onSync: () => void = () => {};
+  const channel = {
+    topic,
+    options,
+    state: {} as Record<string, unknown[]>,
+    subscribe: vi.fn((callback: (status: Status) => void) => {
+      onStatus = callback;
+      return channel;
+    }),
+    on: vi.fn((_type: string, _filter: unknown, callback: () => void) => {
+      onSync = callback;
+      return channel;
+    }),
+    track: vi.fn(() => Promise.resolve('ok')),
+    presenceState: () => channel.state,
+    joined: () => onStatus('SUBSCRIBED'),
+    sync: (state: Record<string, unknown[]>) => {
+      channel.state = state;
+      onSync();
+    }
+  };
+  return channel;
+}
+
+function fakeClient() {
+  const channels: ReturnType<typeof fakeChannel>[] = [];
+  const client = {
+    channels,
+    channel: vi.fn((topic: string, options: unknown) => {
+      const channel = fakeChannel(topic, options);
+      channels.push(channel);
+      return channel;
+    }),
+    removeChannel: vi.fn(() => Promise.resolve('ok')),
+    rpc: vi.fn()
+  };
+  vi.mocked(getSupabase).mockResolvedValue(client as never);
+  return client;
+}
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+describe('presence', () => {
+  it('tracks an empty payload on the user’s own private channel, and leaves on stop', async () => {
+    const client = fakeClient();
+    const stop = trackPresence('me', 'presence:me:3');
+    await flush();
+    const [channel] = client.channels;
+    expect(channel?.topic).toBe('presence:me:3');
+    expect(channel?.options).toEqual({ config: { private: true, presence: { key: 'me' } } });
+    expect(channel?.track).not.toHaveBeenCalled();
+    // Without a presence listener before subscribe(), Realtime would join it as broadcast.
+    expect(channel?.on.mock.invocationCallOrder[0]).toBeLessThan(
+      channel?.subscribe.mock.invocationCallOrder[0] ?? 0
+    );
+    channel?.joined();
+    expect(channel?.track).toHaveBeenCalledWith({});
+    stop();
+    expect(client.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
+  it('joins nothing when stopped before supabase-js loads', async () => {
+    const client = fakeClient();
+    trackPresence('me', 'presence:me:0')();
+    await flush();
+    expect(client.channel).not.toHaveBeenCalled();
+  });
+
+  it('reports which friends are online, only when that changes', async () => {
+    const client = fakeClient();
+    const onChange = vi.fn();
+    const stop = watchPresence(
+      [
+        { id: 'ann', topic: 'presence:ann:0' },
+        { id: 'bob', topic: 'presence:bob:2' }
+      ],
+      onChange
+    );
+    await flush();
+    const [ann, bob] = client.channels;
+    expect(ann?.topic).toBe('presence:ann:0');
+    expect(bob?.topic).toBe('presence:bob:2');
+    expect(ann?.track).not.toHaveBeenCalled();
+
+    ann?.sync({ ann: [{}] });
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['ann']));
+    bob?.sync({ bob: [{}] });
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['ann', 'bob']));
+    ann?.sync({ ann: [{}] });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    ann?.sync({});
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['bob']));
+    // Someone else in the state of a channel does not make its owner online.
+    ann?.sync({ intruder: [{}] });
+    expect(onChange).toHaveBeenCalledTimes(3);
+
+    stop();
+    expect(client.removeChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('joins again only after the old channels have left', async () => {
+    const client = fakeClient();
+    let left: (value: string) => void = () => {};
+    client.removeChannel.mockReturnValueOnce(new Promise(resolve => (left = resolve)));
+    const friends = [{ id: 'ann', topic: 'presence:ann:0' }];
+    const stop = watchPresence(friends, () => {});
+    await flush();
+    stop();
+    watchPresence(friends, () => {});
+    await flush();
+    // supabase-js would hand back the leaving channel for the same topic.
+    expect(client.channel).toHaveBeenCalledTimes(1);
+    left('ok');
+    await flush();
+    expect(client.channel).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the chosen friends only with the chosen setting', async () => {
+    const client = fakeClient();
+    client.rpc.mockResolvedValue({ data: null, error: null, status: 204 });
+    await savePresence({ setting: 'friends', chosen: ['ann'] });
+    expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
+      visibility: 'friends',
+      chosen: []
+    });
+    await savePresence({ setting: 'chosen', chosen: ['ann'] });
+    expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
+      visibility: 'chosen',
+      chosen: ['ann']
+    });
+  });
+
+  it('loads the friends it may watch, and fails loudly on an error', async () => {
+    const client = fakeClient();
+    const ann = { id: 'ann', topic: 'presence:ann:1' };
+    client.rpc.mockResolvedValueOnce({ data: [ann], error: null, status: 200 });
+    await expect(loadPresenceFriends()).resolves.toEqual([ann]);
+    client.rpc.mockResolvedValueOnce({ data: null, error: { message: 'x' }, status: 500 });
+    await expect(loadPresenceFriends()).rejects.toThrow('x');
+  });
+});

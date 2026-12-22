@@ -61,6 +61,8 @@ interface PersonRowProps {
   menu?: readonly RowAction[];
   /** Said instead of buttons. */
   note?: string;
+  /** Shown only for friends who share their status, while they are online. */
+  isOnline?: boolean;
   isBusy: boolean;
   onAct: ActOn;
 }
@@ -70,6 +72,7 @@ export function PersonRow({
   actions,
   menu = NO_ACTIONS,
   note,
+  isOnline = false,
   isBusy,
   onAct
 }: PersonRowProps): ReactElement {
@@ -80,12 +83,22 @@ export function PersonRow({
     // The menu stays next to the name; the buttons go under it when the card is narrow.
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 py-4 @md:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar value={person.avatar} name={personName(person)} />
+        <span className="relative flex shrink-0">
+          <Avatar value={person.avatar} name={personName(person)} />
+          {isOnline && (
+            // The words below say the same; the dot is for a quick look down the list.
+            <span
+              aria-hidden="true"
+              className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-2 border-card bg-good"
+            />
+          )}
+        </span>
         <p id={nameId} className="grid min-w-0 wrap-anywhere">
           <span className="font-medium">{personName(person)}</span>
           {person.username && (
             <span className="text-sm text-text-secondary">@{person.username}</span>
           )}
+          {isOnline && <span className="text-sm text-good">{text.online}</span>}
         </p>
       </div>
       {(note || actions.length > 0) && (
@@ -138,6 +151,7 @@ interface PeopleListProps {
   menuFor?: (person: Person) => readonly RowAction[];
   /** Without it an empty list isn't shown at all. */
   emptyText?: string;
+  onlineIds?: ReadonlySet<string>;
   isBusy: boolean;
   onAct: ActOn;
 }
@@ -148,6 +162,7 @@ export function PeopleList({
   actionsFor,
   menuFor,
   emptyText,
+  onlineIds,
   isBusy,
   onAct
 }: PeopleListProps): ReactElement | null {
@@ -168,6 +183,7 @@ export function PeopleList({
               person={person}
               actions={actionsFor(person)}
               menu={menuFor?.(person)}
+              isOnline={onlineIds?.has(person.id)}
               isBusy={isBusy}
               onAct={onAct}
             />

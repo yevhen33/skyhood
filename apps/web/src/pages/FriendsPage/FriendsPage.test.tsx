@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/people';
+import * as presenceApi from '../../api/presence';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import type { Connection } from '../../lib/peopleSchema';
@@ -14,6 +15,11 @@ vi.mock('../../api/account', async importOriginal => ({
   loadAccount: vi.fn(),
   signOut: vi.fn(),
   onSignedOut: vi.fn(() => () => {})
+}));
+vi.mock('../../api/presence', async importOriginal => ({
+  ...(await importOriginal<typeof presenceApi>()),
+  loadPresenceFriends: vi.fn(),
+  watchPresence: vi.fn()
 }));
 vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof api>()),
@@ -63,6 +69,8 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
   vi.mocked(api.changeConnection).mockResolvedValue();
   vi.mocked(api.reportPerson).mockResolvedValue();
+  vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([]);
+  vi.mocked(presenceApi.watchPresence).mockReturnValue(() => {});
   vi.mocked(accountApi.loadAccount).mockResolvedValue({
     signedIn: true,
     id: 'me',
@@ -127,6 +135,20 @@ describe('friends page', () => {
     await userEvent.click(dialog.getByRole('button', { name: button }));
     expect(api.changeConnection).toHaveBeenCalledWith(action, 'me', 'ann');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows which friends are online, watching only those it may', async () => {
+    const ann = { id: 'ann', topic: 'presence:ann:0' };
+    vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([ann]);
+    vi.mocked(presenceApi.watchPresence).mockImplementation((_friends, onChange) => {
+      onChange(new Set(['ann']));
+      return () => {};
+    });
+    await open();
+    const friends = screen.getByRole('region', { name: 'Your friends' });
+    expect(await within(friends).findByText('online')).toBeVisible();
+    expect(within(friends).getAllByText('online')).toHaveLength(1);
+    expect(presenceApi.watchPresence).toHaveBeenCalledWith([ann], expect.any(Function));
   });
 
   it('shows only the friends list when there is nobody', async () => {

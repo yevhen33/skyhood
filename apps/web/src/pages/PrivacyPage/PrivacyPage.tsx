@@ -87,6 +87,7 @@ export default function PrivacyPage(): ReactElement {
           <Section title={text.accounts.title}>
             <p>{text.accounts.data}</p>
             <p>{text.accounts.friends}</p>
+            <p>{text.accounts.presence}</p>
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
             <p>
