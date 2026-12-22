@@ -47,6 +47,29 @@ describe('SearchBox', () => {
     expect(screen.queryByRole('region', { name: 'Популярні міста' })).not.toBeInTheDocument();
   });
 
+  it('keeps the focus in the panel while favorites are edited', async () => {
+    mockFetch({});
+    for (const result of [kyivResult, lvivResult]) {
+      usePlacesStore.getState().toggleFavorite({ ...toPlace(result), id: result.id });
+    }
+    renderSearch();
+    await userEvent.click(screen.getByRole('combobox'));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: /remove kyiv/i }));
+    await userEvent.click(screen.getByRole('button', { name: /remove lviv/i }));
+    expect(screen.getByRole('button', { name: 'My location' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'My location' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
   it('does not search for a single character', async () => {
     const fetchMock = mockFetch({});
     renderSearch();

@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@skyhood/ui';
 import type { Place } from '../../api/types';
@@ -35,13 +35,29 @@ export default function SearchPanel({
   const navigate = useNavigate();
   const redetectLocation = useRedetectLocation();
   const [isEditing, setIsEditing] = useState(false);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const locationRef = useRef<HTMLButtonElement>(null);
+
+  // The button that starts or ends the editing disappears together with the focus on it. Escape
+  // closes the panel only while the focus is inside.
+  const wasEditingRef = useRef(isEditing);
+  useEffect(() => {
+    if (wasEditingRef.current === isEditing) return;
+    wasEditingRef.current = isEditing;
+    // Without favorites there is nothing left to edit.
+    (isEditing ? doneRef : editRef.current ? editRef : locationRef).current?.focus();
+  }, [isEditing]);
 
   return (
     <>
-      {!isTyping && isEditing && <FavoritesEditor onDone={() => setIsEditing(false)} />}
+      {!isTyping && isEditing && (
+        <FavoritesEditor doneRef={doneRef} onDone={() => setIsEditing(false)} />
+      )}
       {!isTyping && !isEditing && (
         <div className="grid gap-2">
           <Button
+            ref={locationRef}
             variant="text"
             className="-ml-3 justify-self-start"
             onClick={() => {
@@ -53,7 +69,7 @@ export default function SearchPanel({
             <Icon name="location" size={20} />
             {t.search.myLocation}
           </Button>
-          <SavedCities onEdit={() => setIsEditing(true)} onSelect={onFinish} />
+          <SavedCities editRef={editRef} onEdit={() => setIsEditing(true)} onSelect={onFinish} />
         </div>
       )}
       {results.length > 0 && (

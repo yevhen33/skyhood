@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Button, classNames, FOCUS_RING, IconButton } from '@skyhood/ui';
 import { useCityTemperatures } from '../../hooks/queries';
@@ -95,16 +95,16 @@ function CityList({
 }
 
 interface FavoritesEditorProps {
+  doneRef: RefObject<HTMLButtonElement | null>;
   onDone: () => void;
 }
 
 /** Reorder or remove favorites. A removed one can be put back from the toast. */
-export function FavoritesEditor({ onDone }: FavoritesEditorProps): ReactElement {
+export function FavoritesEditor({ doneRef, onDone }: FavoritesEditorProps): ReactElement {
   const t = useT();
   const favorites = useSavedPlaces('favorites');
   const moveFavorite = usePlacesStore(state => state.moveFavorite);
   const removeFavorite = usePlacesStore(state => state.removeFavorite);
-  const doneRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   // React moves a city down by moving its own row, and moving a node drops the focus inside it.
   const movedRef = useRef<string | null>(null);
@@ -196,12 +196,13 @@ function PopularCities({ onSelect }: PopularCitiesProps): ReactElement {
 }
 
 interface SavedCitiesProps {
+  editRef: RefObject<HTMLButtonElement | null>;
   onEdit: () => void;
   onSelect: () => void;
 }
 
 /** Favorites and recently viewed cities, or popular ones, shown before anything is typed. */
-export function SavedCities({ onEdit, onSelect }: SavedCitiesProps): ReactElement {
+export function SavedCities({ editRef, onEdit, onSelect }: SavedCitiesProps): ReactElement {
   const t = useT();
   const favorites = useSavedPlaces('favorites');
   const recents = useSavedPlaces('recents');
@@ -221,7 +222,7 @@ export function SavedCities({ onEdit, onSelect }: SavedCitiesProps): ReactElemen
           iconClassName="fill-current text-sun"
           onSelect={onSelect}
           action={
-            <Button variant="text" className="-mr-3" onClick={onEdit}>
+            <Button ref={editRef} variant="text" className="-mr-3" onClick={onEdit}>
               {t.places.edit}
             </Button>
           }
