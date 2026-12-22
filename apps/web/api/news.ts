@@ -19,6 +19,8 @@ const CACHE_SECONDS = 15 * 60;
 /** A missing source may be back soon. */
 const PARTIAL_CACHE_SECONDS = 2 * 60;
 const ERROR_CACHE_SECONDS = 30;
+/** Staff decisions are a nicety: the news never waits long for them. */
+const DECISIONS_TIMEOUT_MS = 2000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_EVENTS = 20;
@@ -396,6 +398,35 @@ async function fetchEnso(): Promise<Enso> {
   return toEnso(await (await request(ENSO_URL)).text());
 }
 
+const decisionsSchema = z.array(
+  z.object({ event_id: z.string(), decision: z.enum(['hidden', 'pinned']) })
+);
+export type NewsDecisions = z.infer<typeof decisionsSchema>;
+
+/** Hidden and pinned events from the admin panel (#173). Without Supabase there are none. */
+async function fetchDecisions(): Promise<NewsDecisions> {
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+  if (!url || !key) return [];
+  const response = await fetch(`${url}/rest/v1/rpc/public_news_decisions`, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(DECISIONS_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Decisions failed with status ${response.status}`);
+  return decisionsSchema.parse(await response.json());
+}
+
+/** Hidden events leave the list; pinned ones come first, in the order they already had. */
+export function applyDecisions(events: NewsEvent[], decisions: NewsDecisions): NewsEvent[] {
+  const decided = new Map(decisions.map(({ event_id, decision }) => [event_id, decision]));
+  const shown = events.filter(event => decided.get(event.id) !== 'hidden');
+  return [
+    ...shown.filter(event => decided.get(event.id) === 'pinned'),
+    ...shown.filter(event => decided.get(event.id) !== 'pinned')
+  ];
+}
+
 function json(body: NewsResponse | { error: string }, status: number, cacheSeconds: number) {
   return Response.json(body, {
     status,
@@ -420,17 +451,25 @@ export async function GET(request: Request): Promise<Response> {
       unavailable.push(source);
       return fallback;
     });
-  const [earthquakes, stormsAndVolcanoes, enso, gdacs] = await Promise.all([
+  let decisionsFailed = false;
+  const [earthquakes, stormsAndVolcanoes, enso, gdacs, decisions] = await Promise.all([
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
     orMissing('enso', fetchEnso(), null),
-    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [] })
+    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [] }),
+    fetchDecisions().catch((error: unknown) => {
+      // The news goes out without them, and the short cache asks again soon.
+      console.error('News decisions failed', error);
+      decisionsFailed = true;
+      return [];
+    })
   ]);
   if (unavailable.length === 4) return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
-  const events = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events]
-    .sort((a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time))
-    .slice(0, MAX_EVENTS);
+  const sorted = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events].sort(
+    (a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time)
+  );
+  const events = applyDecisions(sorted, decisions).slice(0, MAX_EVENTS);
   return json(
     {
       updatedAt: new Date(now).toISOString(),
@@ -440,6 +479,6 @@ export async function GET(request: Request): Promise<Response> {
       unavailable
     },
     200,
-    unavailable.length > 0 ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
+    unavailable.length > 0 || decisionsFailed ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
   );
 }

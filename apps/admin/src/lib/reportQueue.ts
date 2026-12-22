@@ -158,6 +158,9 @@ export const ACTION_ERRORS = [
   'invalid_role',
   'role_unchanged',
   'last_admin',
+  'invalid_event',
+  'too_many_pinned',
+  'no_decision',
   'failed'
 ] as const;
 export type ActionError = (typeof ACTION_ERRORS)[number];

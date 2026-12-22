@@ -25,6 +25,11 @@ export function logLabel(entry: Entry, text: Messages): string {
       return log.suspend(numberOf(details.days));
     case 'set_role':
       return log.set_role(isRole(details.to) ? text.users.roleNames[details.to] : '');
+    case 'hide_news':
+    case 'unhide_news':
+    case 'pin_news':
+    case 'unpin_news':
+      return log[entry.action](typeof details.title === 'string' ? details.title : '');
     case 'ban':
     case 'lift':
     case 'hide_name':

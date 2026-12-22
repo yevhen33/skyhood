@@ -143,7 +143,11 @@ export const en = {
       lift: 'Lifted the restriction',
       hide_name: 'Hid the name',
       set_role: (role: string) => `Changed the role to ${role}`,
-      delete_account: 'Deleted the account'
+      delete_account: 'Deleted the account',
+      hide_news: (title: string) => `Hid the news: ${title}`,
+      unhide_news: (title: string) => `Brought the news back: ${title}`,
+      pin_news: (title: string) => `Pinned the news: ${title}`,
+      unpin_news: (title: string) => `Unpinned the news: ${title}`
     },
     roleTitle: 'Role',
     roleLead: 'Only admins change roles. A moderator cannot act on an admin.',
@@ -160,6 +164,43 @@ export const en = {
     loadFailed: 'The person did not load. Reload the page in a minute.',
     back: 'All users',
     openCard: 'Open the user card'
+  },
+  news: {
+    lead: 'The events people see on the News page now. A decision reaches the site within 15 minutes.',
+    currentTitle: 'On the page now',
+    currentLead: 'Pinned events first, then major and recent ones. At most 3 can be pinned.',
+    hiddenTitle: 'Hidden',
+    hiddenLead: 'Not on the site. Only staff see the reason.',
+    noHidden: 'No hidden events.',
+    noEvents: 'The News page has no events right now.',
+    feedFailed: 'The news did not load from the site. Reload the page in a minute.',
+    notConfigured: 'Set SKYHOOD_WEB_URL to the weather app address to see its news.',
+    decisionsFailed: 'The decisions did not load. Reload the page in a minute.',
+    types: {
+      earthquake: 'Earthquake',
+      storm: 'Storm',
+      flood: 'Flood',
+      wildfire: 'Wildfire',
+      volcano: 'Volcano'
+    },
+    major: 'Major',
+    pinned: 'Pinned',
+    hiddenSoon: 'Hidden, leaves the site within 15 minutes',
+    source: 'Source',
+    decidedBy: (who: string, when: string) => `${who} · ${when}`,
+    actions: { pin: 'Pin', hide: 'Hide', unpin: 'Unpin', unhide: 'Bring back' },
+    confirm: {
+      pin: (title: string) => `Pin “${title}”?`,
+      hide: (title: string) => `Hide “${title}”?`,
+      unpin: (title: string) => `Unpin “${title}”?`,
+      unhide: (title: string) => `Bring back “${title}”?`
+    },
+    effects: {
+      pin: 'The event goes to the top of the News page within 15 minutes.',
+      hide: 'The event leaves the News page within 15 minutes. You can bring it back.',
+      unpin: 'The event takes its usual place within 15 minutes.',
+      unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
+    }
   },
   log: {
     lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel.',
@@ -181,7 +222,11 @@ export const en = {
       lift: 'Restriction lifted',
       hide_name: 'Name hidden',
       set_role: 'Role changed',
-      delete_account: 'Account deleted'
+      delete_account: 'Account deleted',
+      hide_news: 'News hidden',
+      unhide_news: 'News brought back',
+      pin_news: 'News pinned',
+      unpin_news: 'News unpinned'
     },
     columns: {
       when: 'When',
@@ -214,6 +259,9 @@ export const en = {
     invalid_role: 'Choose a role.',
     role_unchanged: 'The person already has this role.',
     last_admin: 'This is the last admin. Make someone else an admin first.',
+    invalid_event: 'This event cannot be read. Reload the page.',
+    too_many_pinned: 'At most 3 events can be pinned. Unpin one first.',
+    no_decision: 'This decision is already gone. Reload the page.',
     failed: 'That did not work. Try again in a minute.'
   },
   soon: 'This section is being built.'

@@ -157,7 +157,11 @@ export default async function ActionLogPage({ searchParams }: LogPageProps): Pro
                     <span aria-hidden="true" className="text-text-secondary lg:hidden">
                       →{' '}
                     </span>
-                    {personLink(row.target)}
+                    {row.action.endsWith('_news') ? (
+                      <span className="text-text-secondary">—</span>
+                    ) : (
+                      personLink(row.target)
+                    )}
                   </td>
                   <td className={classNames(CELL, 'text-text-secondary wrap-anywhere')}>
                     {row.reason ?? text.noReason}

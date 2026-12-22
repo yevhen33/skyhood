@@ -7,7 +7,11 @@ export const LOG_ACTIONS = [
   'lift',
   'hide_name',
   'set_role',
-  'delete_account'
+  'delete_account',
+  'hide_news',
+  'unhide_news',
+  'pin_news',
+  'unpin_news'
 ] as const;
 export type LogAction = (typeof LOG_ACTIONS)[number];
 

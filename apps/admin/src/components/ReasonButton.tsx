@@ -8,9 +8,7 @@ import {
   type ReactElement
 } from 'react';
 import { Button, Dialog, TextArea } from '@skyhood/ui';
-import { actOnPerson } from '@/app/(panel)/users/actions';
 import type { DecisionState } from '@/lib/decisionForm';
-import type { PersonAction } from '@/lib/personRules';
 import { MAX_DECISION_REASON_LENGTH, type ActionError } from '@/lib/reportQueue';
 
 /** Only strings: a client component can't receive the message functions. */
@@ -21,30 +19,35 @@ export interface ReasonText {
   errors: Record<ActionError, string>;
 }
 
-interface PersonActionButtonProps {
-  person: string;
-  action: Exclude<PersonAction, 'set_role'>;
+interface ReasonButtonProps {
+  /** A server action: it gets the hidden fields and the reason. */
+  act: (state: DecisionState, form: FormData) => Promise<DecisionState>;
+  fields: Record<string, string>;
   label: string;
   title: string;
   effect: string;
-  variant: 'secondary' | 'danger';
+  /** The look of the button that opens the dialog. */
+  variant: 'secondary' | 'danger' | 'text';
+  /** The look of the button that confirms: danger for what is hard to take back. */
+  confirmVariant: 'primary' | 'danger';
   text: ReasonText;
 }
 
 const REASON_ERRORS = new Set<ActionError>(['reason_required', 'reason_too_long']);
 
 /** A button that asks for the reason for the log in a dialog, then acts. */
-export function PersonActionButton({
-  person,
-  action,
+export function ReasonButton({
+  act: action,
+  fields,
   label,
   title,
   effect,
   variant,
+  confirmVariant,
   text
-}: PersonActionButtonProps): ReactElement {
+}: ReasonButtonProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
-  const [state, act, isPending] = useActionState<DecisionState, FormData>(actOnPerson, {});
+  const [state, act, isPending] = useActionState<DecisionState, FormData>(action, {});
   const error = state.error;
 
   // Dispatched by hand: a <form action> would clear the reason after a refusal.
@@ -61,8 +64,9 @@ export function PersonActionButton({
       </Button>
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title={title} closeLabel={text.cancel}>
         <form onSubmit={handleSubmit} noValidate className="grid gap-5">
-          <input type="hidden" name="person" value={person} />
-          <input type="hidden" name="action" value={action} />
+          {Object.entries(fields).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
           <p className="text-text-secondary">{effect}</p>
           <TextArea
             name="reason"
@@ -73,10 +77,7 @@ export function PersonActionButton({
             maxLength={MAX_DECISION_REASON_LENGTH}
             error={error && REASON_ERRORS.has(error) ? text.errors[error] : undefined}
           />
-          <Button
-            type="submit"
-            variant={action === 'lift' || action === 'hide_name' ? 'primary' : 'danger'}
-            disabled={isPending}>
+          <Button type="submit" variant={confirmVariant} disabled={isPending}>
             {label}
           </Button>
           <p role="status" className="text-sm text-danger empty:sr-only">

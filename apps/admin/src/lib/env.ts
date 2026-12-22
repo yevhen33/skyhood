@@ -22,3 +22,18 @@ export function requireSupabaseEnv(): SupabaseEnv {
   }
   return env;
 }
+
+/**
+ * The weather app, whose /api/news the news section reads. Locally its dev server is the default.
+ */
+export function readWebUrl(env: Env = process.env): string | null {
+  const value =
+    env.SKYHOOD_WEB_URL ?? (env.NODE_ENV === 'development' ? 'http://localhost:8008' : '');
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.hostname === 'localhost' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}

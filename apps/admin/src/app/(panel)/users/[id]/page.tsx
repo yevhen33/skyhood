@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { CARD, classNames, TEXT_LINK } from '@skyhood/ui';
-import { PersonActionButton, type ReasonText } from '@/components/users/PersonActionButton';
+import { ReasonButton, type ReasonText } from '@/components/ReasonButton';
+import { actOnPerson } from '../actions';
 import { RoleForm } from '@/components/users/RoleForm';
 import { StatusBadge } from '@/components/users/StatusBadge';
 import { getLanguage, getMessages } from '@/i18n';
@@ -117,14 +118,15 @@ export default async function UserPage({ params }: UserPageProps): Promise<React
             {accountActions.length > 0 && (
               <div className="flex flex-wrap gap-3">
                 {accountActions.map(action => (
-                  <PersonActionButton
+                  <ReasonButton
                     key={action}
-                    person={person.id}
-                    action={action}
+                    act={actOnPerson}
+                    fields={{ person: person.id, action }}
                     label={text.actions[action]}
                     title={text.confirm[action](name)}
                     effect={text.effects[action]}
                     variant={action === 'ban' ? 'danger' : 'secondary'}
+                    confirmVariant={action === 'ban' ? 'danger' : 'primary'}
                     text={reasonText}
                   />
                 ))}
@@ -228,13 +230,14 @@ export default async function UserPage({ params }: UserPageProps): Promise<React
             </dl>
             {allowed.has('delete') && (
               <div>
-                <PersonActionButton
-                  person={person.id}
-                  action="delete"
+                <ReasonButton
+                  act={actOnPerson}
+                  fields={{ person: person.id, action: 'delete' }}
                   label={text.actions.delete}
                   title={text.confirm.delete(name)}
                   effect={text.effects.delete}
                   variant="secondary"
+                  confirmVariant="danger"
                   text={reasonText}
                 />
               </div>
