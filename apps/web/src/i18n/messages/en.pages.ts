@@ -266,8 +266,10 @@ export const enPages = {
     errors: {
       nameRequired: 'Enter a name',
       nameTooLong: 'The name can have up to 50 characters',
+      nameReserved: 'This name looks like the Skyhood team. Choose another one',
       usernameInvalid: 'Use 3 to 20 Latin letters, digits or _',
-      usernameTaken: 'This username is taken'
+      usernameTaken: 'This username is taken',
+      usernameReserved: 'This username looks like the Skyhood team. Choose another one'
     },
     suspendedTitle: (date: string) => `Your account is suspended until ${date}`,
     bannedTitle: 'Your account is blocked',

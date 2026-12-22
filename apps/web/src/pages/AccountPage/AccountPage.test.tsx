@@ -137,6 +137,21 @@ describe('account page', () => {
     expect(screen.queryByText(/didn't work/i)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['usernameReserved', /username/i],
+    ['nameReserved', /^name/i]
+  ] as const)('says at the field when saving fails with %s', async (code, label) => {
+    vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(400, code, ''));
+    open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    const field = screen.getByRole('textbox', { name: label });
+    await vi.waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/looks like the skyhood team/i)
+    );
+    expect(field).toHaveFocus();
+    expect(screen.queryByText(/didn't work/i)).not.toBeInTheDocument();
+  });
+
   it('says when saving failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(500, 'failed', ''));

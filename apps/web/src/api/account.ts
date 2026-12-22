@@ -14,9 +14,11 @@ export const ACCOUNT_API_URL = '/api/account';
 const DELETE_TIMEOUT_MS = 15_000;
 
 const UNIQUE_VIOLATION = '23505';
+const CHECK_VIOLATION = '23514';
 const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
-export type AccountErrorCode = 'usernameTaken' | 'notActive' | 'failed';
+export type AccountErrorCode =
+  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'failed';
 
 /** An HttpError, so that React Query retries it like the other APIs; only `failed` is reported. */
 export class AccountError extends HttpError {
@@ -116,6 +118,16 @@ export async function signOut(): Promise<void> {
   if (error) throw new AccountError(error.status ?? 0, 'failed', error.message);
 }
 
+function profileErrorCode({ code, message }: { code: string; message: string }): AccountErrorCode {
+  if (code === UNIQUE_VIOLATION) return 'usernameTaken';
+  if (code === CHECK_VIOLATION) {
+    // The message names the check from supabase/migrations.
+    if (message.includes('profiles_username_not_reserved')) return 'usernameReserved';
+    if (message.includes('profiles_display_name_not_reserved')) return 'nameReserved';
+  }
+  return 'failed';
+}
+
 export async function updateProfile(id: string, values: ProfileFormValues): Promise<ProfileRow> {
   const supabase = await getSupabase();
   const { data, error, status } = await supabase
@@ -129,8 +141,7 @@ export async function updateProfile(id: string, values: ProfileFormValues): Prom
     .select(PROFILE_COLUMNS)
     .maybeSingle();
   if (error) {
-    const code = error.code === UNIQUE_VIOLATION ? 'usernameTaken' : 'failed';
-    throw new AccountError(status, code, 'The profile was not saved');
+    throw new AccountError(status, profileErrorCode(error), 'The profile was not saved');
   }
   // RLS answers a suspended or banned user with "no such row" instead of an error.
   if (!data) throw new AccountError(403, 'notActive', 'The account is not active');

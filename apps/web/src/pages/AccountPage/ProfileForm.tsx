@@ -18,6 +18,13 @@ function translateError(key: string | undefined, t: PageMessages): string | unde
   return key === undefined ? undefined : t.account.errors[key as ProfileErrorKey];
 }
 
+/** The field that a refused save is about, when it's about one. */
+function fieldOf(error: unknown): 'username' | 'displayName' | undefined {
+  if (!(error instanceof AccountError)) return undefined;
+  if (error.code === 'usernameTaken' || error.code === 'usernameReserved') return 'username';
+  return error.code === 'nameReserved' ? 'displayName' : undefined;
+}
+
 export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
   const t = usePageT();
   const text = t.account;
@@ -45,15 +52,14 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
       // Shows what was saved: the username in lower case, no spaces at the ends.
       reset(values);
     } catch (error) {
-      if (error instanceof AccountError && error.code === 'usernameTaken') {
-        setError('username', { message: 'usernameTaken' }, { shouldFocus: true });
+      const field = fieldOf(error);
+      if (field && error instanceof AccountError) {
+        setError(field, { message: error.code }, { shouldFocus: true });
         return;
       }
       reportError('Failed to save the profile', error);
     }
   };
-
-  const isTaken = save.error instanceof AccountError && save.error.code === 'usernameTaken';
 
   return (
     <section aria-labelledby="profile-title" className={classNames(CARD, 'grid gap-6 p-5 md:p-8')}>
@@ -113,7 +119,9 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
           <p role="status" className="text-sm not-empty:mt-4">
             {save.isPending && text.saving}
             {save.isSuccess && text.saved}
-            {save.isError && !isTaken && <span className="text-danger">{text.failed}</span>}
+            {save.isError && !fieldOf(save.error) && (
+              <span className="text-danger">{text.failed}</span>
+            )}
           </p>
         </div>
       </form>

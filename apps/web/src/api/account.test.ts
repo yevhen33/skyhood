@@ -147,6 +147,29 @@ describe('changing the account', () => {
 
   it.each([
     ['usernameTaken', { data: null, error: { code: '23505' }, status: 409 }],
+    [
+      'usernameReserved',
+      {
+        data: null,
+        error: {
+          code: '23514',
+          message: 'violates check constraint "profiles_username_not_reserved"'
+        },
+        status: 400
+      }
+    ],
+    [
+      'nameReserved',
+      {
+        data: null,
+        error: {
+          code: '23514',
+          message: 'violates check constraint "profiles_display_name_not_reserved"'
+        },
+        status: 400
+      }
+    ],
+    ['failed', { data: null, error: { code: '23514', message: 'another check' }, status: 400 }],
     ['failed', { data: null, error: { code: '42501' }, status: 403 }],
     ['notActive', ok(null)]
   ])('fails with %s', async (code, answer) => {

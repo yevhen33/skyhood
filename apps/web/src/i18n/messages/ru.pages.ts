@@ -278,8 +278,10 @@ export const ruPages: PageMessages = {
     errors: {
       nameRequired: 'Введите имя',
       nameTooLong: 'В имени может быть до 50 символов',
+      nameReserved: 'Это имя похоже на команду Skyhood. Выберите другое',
       usernameInvalid: 'От 3 до 20 латинских букв, цифр или _',
-      usernameTaken: 'Это имя пользователя уже занято'
+      usernameTaken: 'Это имя пользователя уже занято',
+      usernameReserved: 'Это имя пользователя похоже на команду Skyhood. Выберите другое'
     },
     suspendedTitle: date => `Ваш аккаунт приостановлен до ${date}`,
     bannedTitle: 'Ваш аккаунт заблокирован',
