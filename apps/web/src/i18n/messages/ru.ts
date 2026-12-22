@@ -196,7 +196,8 @@ export const ru: Messages = {
     dryToday: 'Сегодня без осадков',
     dryUntil: (weekday: number) => `Осадков не ждём до ${WEEKDAYS_GENITIVE[weekday] ?? ''}`,
     dryWeek: 'Осадков не ждём всю неделю',
-    dryHours: 'Без осадков'
+    dryHours: 'Без осадков',
+    possibleHours: 'Возможны осадки'
   },
 
   advice: {

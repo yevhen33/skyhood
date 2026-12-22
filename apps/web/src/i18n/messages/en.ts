@@ -184,7 +184,8 @@ export const en = {
     /** `weekday`: 0 is Sunday. */
     dryUntil: (weekday: number) => `No rain or snow until ${WEEKDAYS[weekday] ?? ''}`,
     dryWeek: 'No rain or snow all week',
-    dryHours: 'No precipitation'
+    dryHours: 'No precipitation',
+    possibleHours: 'Precipitation possible'
   },
 
   advice: {
