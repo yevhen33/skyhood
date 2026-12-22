@@ -1,20 +1,21 @@
 import indexHtml from '../index.html?raw';
-import { cityHead, cityText, GET, placeLabel } from './city-preview';
+import { absoluteHeadTags } from '../src/config/seo';
+import { cityText, GET, placeLabel } from './city-preview';
 
 const LVIV = { id: 702550, name: 'Lviv', country: 'Ukraine', admin1: 'Lviv Oblast' };
 
-function mockFetch(geocoder: () => Response | Promise<Response>) {
+function mockFetch(geocoder: () => Response | Promise<Response>, page = indexHtml) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname === '/index.html') return new Response(indexHtml);
+    if (url.pathname === '/index.html') return new Response(page);
     return geocoder();
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
-function preview(id: string): Promise<Response> {
-  return GET(new Request(`https://weather.example/api/city-preview?id=${id}`));
+function preview(id: string, query = ''): Promise<Response> {
+  return GET(new Request(`https://weather.example/api/city-preview?id=${id}${query}`));
 }
 
 function ogTitle(html: string): string | undefined {
@@ -28,9 +29,6 @@ describe('city preview function', () => {
     expect(placeLabel({ name: 'Lviv', country: 'Ukraine' })).toBe('Lviv, Ukraine');
     expect(placeLabel({ name: 'Singapore', country: 'Singapore' })).toBe('Singapore');
     expect(placeLabel({ name: 'Somewhere' })).toBe('Somewhere');
-    expect(cityHead({ name: 'Lviv', country: 'Ukraine' }, 'https://x/search/1').title).toBe(
-      'Weather in Lviv, Ukraine · Skyhood'
-    );
   });
 
   it('returns index.html with the city in the title, Open Graph tags and canonical URL', async () => {
@@ -54,6 +52,24 @@ describe('city preview function', () => {
       'https://geocoding-api.open-meteo.com/v1/get'
     );
     expect(geocoderUrl.searchParams.get('id')).toBe('702550');
+  });
+
+  it('answers in the language of the link', async () => {
+    const built = indexHtml.replace(
+      '<!-- seo:absolute-tags -->',
+      absoluteHeadTags('https://weather.example')
+    );
+    const fetchMock = mockFetch(() => Response.json({ name: 'Львів', country: 'Україна' }), built);
+
+    const html = await (await preview('702550', '&lang=uk')).text();
+
+    expect(new URL(String(fetchMock.mock.calls[1]?.[0])).searchParams.get('language')).toBe('uk');
+    expect(ogTitle(html)).toBe('Погода: Львів, Україна · Skyhood');
+    const picture = 'https://weather.example/api/share-picture?id=702550&amp;lang=uk';
+    expect(html).toContain(`property="og:image" content="${picture}"`);
+    expect(html).toContain(`name="twitter:image" content="${picture}"`);
+    expect(html).toContain('content="https://weather.example/search/702550?lang=uk"');
+    expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
   });
 
   it('describes the city in the page for bots that run no JS', () => {

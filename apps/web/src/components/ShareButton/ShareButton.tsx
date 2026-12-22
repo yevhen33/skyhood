@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { buttonClassName } from '@skyhood/ui';
 import type { Place } from '../../api/types';
 import { APP_NAME } from '../../config/pageHead';
-import { useT } from '../../i18n';
+import { sharedCityPath, sharedHomePath } from '../../config/sharedLinks';
+import { useLanguage, useT } from '../../i18n';
 import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
 
@@ -17,6 +18,7 @@ type CopyState = 'idle' | 'copied' | 'failed';
 /** Opens the system's share sheet, or copies the link where there is none. */
 export function ShareButton({ place }: ShareButtonProps): ReactElement {
   const t = useT();
+  const language = useLanguage();
   const [copyState, setCopyState] = useState<CopyState>('idle');
 
   useEffect(() => {
@@ -26,9 +28,10 @@ export function ShareButton({ place }: ShareButtonProps): ReactElement {
   }, [copyState]);
 
   // A place without an id is where the person is right now: neither the link nor the text names it.
-  const isCity = place.id !== undefined;
-  const url = new URL(isCity ? `/search/${place.id}` : '/', window.location.origin).href;
-  const title = isCity ? t.city.weatherIn(place.name) : APP_NAME;
+  const path =
+    place.id === undefined ? sharedHomePath(language) : sharedCityPath(place.id, language);
+  const url = new URL(path, window.location.origin).href;
+  const title = place.id !== undefined ? t.city.weatherIn(place.name) : APP_NAME;
 
   const share = async () => {
     // Older browsers and pages without HTTPS have no share sheet, whatever the types say.

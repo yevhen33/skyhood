@@ -7,6 +7,8 @@ import {
   absoluteHeadTags,
   PRERENDERED_PATHS,
   resolveSiteUrl,
+  sharedHomeFile,
+  sharedHomePages,
   robotsTxt,
   sitemapXml,
   staticPageFile,
@@ -54,7 +56,7 @@ describe('sitemap.xml and absolute tags', () => {
 
   it('points og:image and og:url at the site', () => {
     const tags = absoluteHeadTags('https://weather.example');
-    expect(tags).toContain('property="og:image" content="https://weather.example/og-image.png"');
+    expect(tags).toContain('property="og:image" content="https://weather.example/og-image.jpg"');
     expect(tags).toContain('property="og:url" content="https://weather.example/"');
   });
 });
@@ -149,5 +151,35 @@ describe('city preview rewrite (vercel.json)', () => {
     const fallback = rewrites.findIndex(item => item.destination === '/index.html');
     expect(rewrites.indexOf(rewrite as (typeof rewrites)[number])).toBeLessThan(fallback);
     expect(rewrites[fallback]?.source).toBe('/((?!assets/|sky/|api/).*)');
+  });
+});
+
+describe('shared links to the home page', () => {
+  const built = indexHtml.replace(
+    '<!-- seo:absolute-tags -->',
+    absoluteHeadTags('https://weather.example')
+  );
+
+  it.each(sharedHomePages(built, 'https://weather.example').map(page => [page.fileName, page]))(
+    '%s has the picture and the texts in its language',
+    (fileName, { source }) => {
+      const language = fileName.split('.')[1];
+      expect(source).toContain(
+        `property="og:image" content="https://weather.example/og-image.${language}.jpg"`
+      );
+      expect(source).toContain(`property="og:url" content="https://weather.example/${language}"`);
+      expect(source).toContain('<link rel="canonical" href="https://weather.example/" />');
+      expect(source).toMatch(/property="og:title" content="Погода там/);
+    }
+  );
+
+  it('are served by vercel.json, and built without a known site too', () => {
+    for (const language of ['uk', 'ru'] as const) {
+      expect(vercelConfig.rewrites).toContainEqual({
+        source: `/${language}`,
+        destination: `/${sharedHomeFile(language)}`
+      });
+    }
+    expect(sharedHomePages(indexHtml, undefined)).toHaveLength(2);
   });
 });
