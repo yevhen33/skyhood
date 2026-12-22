@@ -18,13 +18,16 @@ export const ICON_BUTTON = classNames(
   FOCUS_RING
 );
 
-export type ButtonVariant = 'primary' | 'secondary' | 'text';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'text';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     'border-transparent bg-primary px-6 text-on-primary not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78',
   secondary:
     'border-border-strong bg-card px-6 text-text not-disabled:hover:bg-sunken not-disabled:active:border-text',
+  // Irreversible actions only, such as a ban: on-primary is readable on danger in both themes.
+  danger:
+    'border-transparent bg-danger px-6 text-on-primary not-disabled:hover:bg-danger/88 not-disabled:active:bg-danger/78',
   text: 'border-transparent bg-transparent px-3 text-accent not-disabled:hover:bg-accent-soft not-disabled:active:border-accent'
 };
 

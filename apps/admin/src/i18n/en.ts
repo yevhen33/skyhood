@@ -87,21 +87,97 @@ export const en = {
     notYourRank:
       'Only an admin can decide on reports about a moderator or an admin, and nobody on reports about themselves.',
     closedBy: (decision: string, name: string, date: string) => `${decision} · ${name} · ${date}`,
-    loadFailed: 'The reports did not load. Reload the page in a minute.',
-    errors: {
-      not_staff: 'Your session no longer has staff access. Sign in again.',
-      second_factor_required: 'Sign in again with your authenticator app.',
-      not_yourself: 'You cannot decide on reports about yourself.',
-      not_allowed: 'Only an admin can decide on reports about a moderator or an admin.',
-      person_not_found: 'This account no longer exists.',
-      taken_by_someone_else: 'Someone else has taken these reports. Reload the page.',
-      no_open_reports: 'These reports are already closed. Reload the page.',
-      invalid_decision: 'Choose a decision.',
-      invalid_days: 'Choose for how long.',
-      reason_required: 'Write the reason for the log.',
-      reason_too_long: 'The reason is too long: 500 characters at most.',
-      failed: 'That did not work. Try again in a minute.'
-    }
+    loadFailed: 'The reports did not load. Reload the page in a minute.'
+  },
+  users: {
+    lead: 'Find a person by username or name, then act on their account.',
+    search: 'Username or name',
+    searchButton: 'Search',
+    results: 'Found people',
+    noResults: (query: string) => `Nobody found for “${query}”.`,
+    roleNames: { user: 'User', moderator: 'Moderator', admin: 'Admin' },
+    status: {
+      active: 'Active',
+      suspendedUntil: (date: string) => `Suspended until ${date}`,
+      banned: 'Banned'
+    },
+    emailAdminsOnly: 'only admins see the email',
+    statusTitle: 'Status',
+    counters: {
+      reportsAbout: 'Reports about them',
+      reportsBy: 'Their reports',
+      friends: 'Friends'
+    },
+    actions: {
+      lift: 'Lift restriction',
+      hide_name: 'Hide name',
+      ban: 'Ban permanently',
+      delete: 'Delete account'
+    },
+    confirm: {
+      lift: (name: string) => `Lift the restriction of ${name}?`,
+      hide_name: (name: string) => `Hide the name of ${name}?`,
+      ban: (name: string) => `Ban ${name} permanently?`,
+      delete: (name: string) => `Delete the account of ${name}?`
+    },
+    effects: {
+      lift: 'The person can use their account again at once.',
+      hide_name: 'The name is removed. The person can choose a new one.',
+      ban: 'The person can no longer use their account or delete it. An admin can lift the ban.',
+      delete:
+        'The profile and everything connected to it are deleted at once. This cannot be undone. The log keeps the decision.'
+    },
+    cancel: 'Cancel',
+    logTitle: 'Log',
+    logLead: 'Entries cannot be changed or deleted from the panel.',
+    accountCreated: 'Account created',
+    system: 'System',
+    deletedStaff: 'Deleted account',
+    logActions: {
+      take_reports: (count: number) =>
+        plural('en', count, { one: 'Took 1 report', other: `Took ${count} reports` }),
+      close_reports: (decision: string) => `Closed reports: ${decision}`,
+      suspend: (days: number) =>
+        plural('en', days, { one: 'Suspended for 1 day', other: `Suspended for ${days} days` }),
+      ban: 'Banned',
+      lift: 'Lifted the restriction',
+      hide_name: 'Hid the name',
+      set_role: (role: string) => `Changed the role to ${role}`,
+      delete_account: 'Deleted the account'
+    },
+    roleTitle: 'Role',
+    roleLead: 'Only admins change roles. A moderator cannot act on an admin.',
+    roleSave: 'Change role',
+    profileTitle: 'Profile',
+    nameLabel: 'Name',
+    noName: 'No name',
+    visibilityLabel: 'Who sees the profile',
+    visibility: { everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' },
+    lastSignIn: 'Last sign-in',
+    never: 'Never',
+    emailLabel: 'Email',
+    notFound: 'This account does not exist or was deleted.',
+    loadFailed: 'The person did not load. Reload the page in a minute.',
+    back: 'All users',
+    openCard: 'Open the user card'
+  },
+  actionErrors: {
+    not_staff: 'Your session no longer has staff access. Sign in again.',
+    second_factor_required: 'Sign in again with your authenticator app.',
+    not_yourself: 'You cannot act on yourself.',
+    not_allowed: 'Only an admin can act on a moderator, and nobody on another admin.',
+    person_not_found: 'This account no longer exists.',
+    taken_by_someone_else: 'Someone else has taken these reports. Reload the page.',
+    no_open_reports: 'These reports are already closed. Reload the page.',
+    invalid_decision: 'Choose a decision.',
+    invalid_days: 'Choose for how long.',
+    reason_required: 'Write the reason for the log.',
+    reason_too_long: 'The reason is too long: 500 characters at most.',
+    nothing_to_lift: 'There is no restriction to lift. Reload the page.',
+    invalid_role: 'Choose a role.',
+    role_unchanged: 'The person already has this role.',
+    last_admin: 'This is the last admin. Make someone else an admin first.',
+    failed: 'That did not work. Try again in a minute.'
   },
   soon: 'This section is being built.'
 };
