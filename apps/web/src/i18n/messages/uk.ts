@@ -190,7 +190,7 @@ export const uk: Messages = {
     kinds: { rain: 'Дощ', snow: 'Сніг', storm: 'Гроза' },
     until: (kind: string, time: string) => `${kind} до ${time}`,
     allDay: (kind: string) => `${kind} найближчу добу`,
-    soon: (kind: string) => `${kind} протягом години`,
+    soon: (kind: string) => `${kind} невдовзі почнеться`,
     starts: (kind: string, time: string) => `${kind} з ${time}`,
     dryToday: 'Сьогодні без опадів',
     dryUntil: (weekday: number) => `Опадів не чекаємо до ${WEEKDAYS_GENITIVE[weekday] ?? ''}`,

@@ -279,6 +279,29 @@ describe('toForecast', () => {
     });
   });
 
+  it('counts rain reported at midnight for the day it fell on, also in the daily values', () => {
+    const raw = makeForecastResponse(3);
+    const dry = raw.hourly.time.map(() => 0);
+    raw.hourly.precipitation = dry.with(24, 2.5);
+    raw.hourly.precipitation_probability = dry.with(24, 90);
+    raw.hourly.weather_code = raw.hourly.time.map(() => 3).with(24, 61);
+
+    const { daily } = toForecast(raw);
+
+    expect(daily[0]).toMatchObject({
+      weatherCode: 61,
+      precipitationSum: 2.5,
+      precipitationProbability: 90
+    });
+    expect(daily[1]).toMatchObject({
+      weatherCode: 3,
+      precipitationSum: 0,
+      precipitationProbability: 0
+    });
+    // The hour after the last entry is unknown, so the last day keeps Open-Meteo's own values.
+    expect(daily[2]).toMatchObject({ weatherCode: 71, precipitationSum: 1.2 });
+  });
+
   it('keeps missing values as null instead of inventing zeros', () => {
     const raw = makeForecastResponse(1);
     raw.daily.precipitation_probability_max = [null];

@@ -6,6 +6,9 @@ import { describeWeatherCode } from './weatherCode';
 /** From this chance on, we tell people to expect it. */
 export const WET_PROBABILITY = 50;
 
+/** From this minute on, rain expected this hour that hasn't come is unlikely to come. */
+const HOUR_ENDS_MINUTE = 45;
+
 export type PrecipitationKind = 'rain' | 'snow' | 'storm';
 
 export type Outlook =
@@ -42,12 +45,13 @@ export function kindOf(hours: HourlyForecast[]): PrecipitationKind {
 
 /**
  * The next change between dry and wet weather.
- * `hours` starts with the current hour, `days` with today.
+ * `hours` starts with the current hour, `days` with today. `localNow` is the place's date and time.
  */
 export function precipitationOutlook(
   currentCode: number | null,
   hours: HourlyForecast[],
-  days: DailyForecast[]
+  days: DailyForecast[],
+  localNow: string
 ): Outlook {
   const kindNow = precipitationKind(currentCode);
   const later = hours.slice(1);
@@ -60,7 +64,14 @@ export function precipitationOutlook(
   }
 
   // Dry so far, but expected before the hour is over: a start time would already have passed.
-  if (hours[0] && isWetHour(hours[0])) return { type: 'soon', kind: kindOf(hours.slice(0, 3)) };
+  // Near its end, only if the next hour is wet too: otherwise the rain has probably missed us.
+  const [thisHour] = hours;
+  if (thisHour && isWetHour(thisHour)) {
+    const isEnding = Number(localNow.slice(14, 16)) >= HOUR_ENDS_MINUTE;
+    if (!isEnding || (later[0] && isWetHour(later[0]))) {
+      return { type: 'soon', kind: kindOf([thisHour]) };
+    }
+  }
 
   const start = later.findIndex(isWetHour);
   const first = later[start];

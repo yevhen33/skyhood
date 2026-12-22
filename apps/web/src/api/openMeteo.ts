@@ -1,6 +1,7 @@
 import { buildUrl, fetchJson } from './http';
 import type { TemperatureUnit, Units } from '../store/unitsStore';
 import { DEFAULT_LANGUAGE, type Language } from '../i18n/languages';
+import { hoursForDate } from '../lib/hourly';
 import { precipitationKind } from '../lib/precipitation';
 import type {
   AirQuality,
@@ -163,8 +164,49 @@ function codeOfHour(own: number | null, next: number | null | undefined): number
   return precipitationKind(next) || precipitationKind(own) ? next : own;
 }
 
+type DayPrecipitation = Pick<
+  DailyForecast,
+  'weatherCode' | 'precipitationSum' | 'precipitationProbability'
+>;
+
+const isKnown = (value: number | null): value is number => value !== null;
+
+/**
+ * A day's totals by Open-Meteo's own rules (the sum, the highest chance and code), but from our
+ * hours: its totals count the last hour of the day before. Null when an hour is unknown.
+ */
+function dayPrecipitation(hours: HourlyForecast[]): DayPrecipitation | null {
+  const codes = hours.map(hour => hour.weatherCode).filter(isKnown);
+  const sums = hours.map(hour => hour.precipitation).filter(isKnown);
+  const chances = hours.map(hour => hour.precipitationProbability).filter(isKnown);
+  if (hours.length === 0) return null;
+  if ([codes, sums, chances].some(values => values.length < hours.length)) return null;
+  return {
+    weatherCode: Math.max(...codes),
+    precipitationSum: sums.reduce((total, value) => total + value, 0),
+    precipitationProbability: Math.max(...chances)
+  };
+}
+
 export function toForecast(data: ForecastResponse): Forecast {
   const { current, daily, hourly } = data;
+
+  // Open-Meteo gives precipitation and UV for the hour that ends at `time`, the rest for `time`
+  // itself. An hour of ours starts at `time`, so those come from the next entry; the very last hour
+  // has none.
+  const hours: HourlyForecast[] = hourly.time.map((time, i) => ({
+    time,
+    temperature: hourly.temperature_2m[i] ?? null,
+    feelsLike: hourly.apparent_temperature[i] ?? null,
+    precipitationProbability: hourly.precipitation_probability[i + 1] ?? null,
+    precipitation: hourly.precipitation[i + 1] ?? null,
+    weatherCode: codeOfHour(hourly.weather_code[i] ?? null, hourly.weather_code[i + 1]),
+    windSpeed: hourly.wind_speed_10m[i] ?? null,
+    // Unknown counts as day: a sun icon is a safer default than a moon at noon.
+    isDay: (hourly.is_day[i] ?? 1) !== 0,
+    pressure: hourly.pressure_msl[i] ?? null,
+    uvIndex: hourly.uv_index[i + 1] ?? null
+  }));
 
   const days: DailyForecast[] = daily.time.map((date, i) => ({
     date,
@@ -182,24 +224,8 @@ export function toForecast(data: ForecastResponse): Forecast {
     uvIndexMax: daily.uv_index_max[i] ?? null,
     sunrise: daily.sunrise[i] ?? '',
     sunset: daily.sunset[i] ?? '',
-    daylightDuration: daily.daylight_duration[i] ?? null
-  }));
-
-  // Open-Meteo gives precipitation and UV for the hour that ends at `time`, the rest for `time`
-  // itself. An hour of ours starts at `time`, so those come from the next entry; the very last hour
-  // has none.
-  const hours: HourlyForecast[] = hourly.time.map((time, i) => ({
-    time,
-    temperature: hourly.temperature_2m[i] ?? null,
-    feelsLike: hourly.apparent_temperature[i] ?? null,
-    precipitationProbability: hourly.precipitation_probability[i + 1] ?? null,
-    precipitation: hourly.precipitation[i + 1] ?? null,
-    weatherCode: codeOfHour(hourly.weather_code[i] ?? null, hourly.weather_code[i + 1]),
-    windSpeed: hourly.wind_speed_10m[i] ?? null,
-    // Unknown counts as day: a sun icon is a safer default than a moon at noon.
-    isDay: (hourly.is_day[i] ?? 1) !== 0,
-    pressure: hourly.pressure_msl[i] ?? null,
-    uvIndex: hourly.uv_index[i + 1] ?? null
+    daylightDuration: daily.daylight_duration[i] ?? null,
+    ...dayPrecipitation(hoursForDate(hours, date))
   }));
 
   return {

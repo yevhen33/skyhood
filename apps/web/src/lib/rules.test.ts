@@ -29,8 +29,12 @@ function daysWith(probabilities: number[]): DailyForecast[] {
   }));
 }
 
-const outlook = (code: number, hours: HourlyForecast[], days = daysWith([0, 0, 0])) =>
-  describeOutlook(precipitationOutlook(code, hours, days), TODAY);
+const outlook = (
+  code: number,
+  hours: HourlyForecast[],
+  days = daysWith([0, 0, 0]),
+  localNow = `${TODAY}T12:10`
+) => describeOutlook(precipitationOutlook(code, hours, days, localNow), TODAY);
 
 describe('precipitation outlook', () => {
   it('says when the current rain or snow ends', () => {
@@ -46,11 +50,18 @@ describe('precipitation outlook', () => {
     expect(outlook(3, hoursFrom(12, { 18: 61, 19: 95 }))).toBe('Thunderstorm from 18:00');
   });
 
-  it('expects rain within the hour when it is likely now but has not started', () => {
-    expect(outlook(3, hoursFrom(12, { 12: 61 }))).toBe('Rain within the hour');
-    expect(outlook(3, hoursFrom(12, { 12: 71, 13: 71 }), daysWith([90, 90]))).toBe(
-      'Snow within the hour'
-    );
+  it('expects rain soon when it is likely this hour but has not started', () => {
+    expect(outlook(3, hoursFrom(12, { 12: 61 }))).toBe('Rain soon');
+    // Not the kind of a later hour.
+    expect(outlook(3, hoursFrom(12, { 12: 61, 13: 95 }))).toBe('Rain soon');
+    expect(outlook(3, hoursFrom(12, { 12: 71, 13: 71 }), daysWith([90, 90]))).toBe('Snow soon');
+  });
+
+  it('stops expecting rain that has not come by the end of its hour', () => {
+    const late = (wet: Record<number, number>) =>
+      outlook(3, hoursFrom(12, wet), undefined, `${TODAY}T12:50`);
+    expect(late({ 12: 61, 18: 61 })).toBe('Rain from 18:00');
+    expect(late({ 12: 61, 13: 61 })).toBe('Rain soon');
   });
 
   it('names the next wet day, from a 50% chance on', () => {
