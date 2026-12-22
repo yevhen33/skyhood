@@ -2,19 +2,26 @@ import { act, render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { usePageMeta } from './usePageMeta';
 
-function Page({ title, description }: { title: string; description: string }) {
-  usePageMeta(title, description);
+interface PageProps {
+  title: string;
+  description: string;
+  noIndex?: boolean;
+}
+
+function Page({ title, description, noIndex }: PageProps) {
+  usePageMeta(title, description, { noIndex });
   return null;
 }
 
 const describedBy = () =>
   document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content;
+const robots = () => document.head.querySelector<HTMLMetaElement>('meta[name="robots"]')?.content;
 const canonical = () => document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
 
 describe('usePageMeta', () => {
   afterEach(() => {
     document.head
-      .querySelectorAll('meta[name="description"], link[rel="canonical"]')
+      .querySelectorAll('meta[name="description"], meta[name="robots"], link[rel="canonical"]')
       .forEach(el => el.remove());
   });
 
@@ -39,5 +46,25 @@ describe('usePageMeta', () => {
     expect(canonical()).toBe(`${window.location.origin}/news`);
     expect(document.head.querySelectorAll('meta[name="description"]')).toHaveLength(1);
     expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+  });
+
+  it('keeps a page out of search engines, and only that page', async () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/news', element: <Page title="News" description="World news." /> },
+        { path: '*', element: <Page title="Not found" description="No such page." noIndex /> }
+      ],
+      { initialEntries: ['/news'] }
+    );
+    render(<RouterProvider router={router} />);
+    expect(robots()).toBeUndefined();
+
+    await act(() => router.navigate('/nope'));
+    expect(robots()).toBe('noindex');
+    expect(canonical()).toBeUndefined();
+
+    await act(() => router.navigate('/news'));
+    expect(robots()).toBeUndefined();
+    expect(canonical()).toBe(`${window.location.origin}/news`);
   });
 });

@@ -146,7 +146,7 @@ function Friends({ me }: { me: string }): ReactElement {
 
 export default function FriendsPage(): ReactElement {
   const text = usePageT().friends;
-  usePageMeta(text.meta.title, text.meta.description);
+  usePageMeta(text.meta.title, text.meta.description, { noIndex: true });
   return (
     <AccountFrame title={text.title} lead={text.lead} wide>
       {account => (

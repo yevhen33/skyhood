@@ -56,20 +56,36 @@ describe('city preview function', () => {
     expect(geocoderUrl.searchParams.get('id')).toBe('702550');
   });
 
-  it('falls back to the generic preview for unknown ids, bad input and API failures', async () => {
+  it('answers 404 with the generic preview for unknown ids and bad input', async () => {
     const generic = ogTitle(indexHtml);
 
     mockFetch(() => new Response('{"error":true}', { status: 400 }));
-    expect(ogTitle(await (await preview('999999999')).text())).toBe(generic);
+    const unknown = await preview('999999999');
+    expect(unknown.status).toBe(404);
+    expect(ogTitle(await unknown.text())).toBe(generic);
 
     const fetchMock = mockFetch(() => Response.json(LVIV));
-    expect(ogTitle(await (await preview('1;DROP')).text())).toBe(generic);
+    const bad = await preview('1;DROP');
+    expect(bad.status).toBe(404);
+    expect(ogTitle(await bad.text())).toBe(generic);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
-    mockFetch(() => Response.json({ unexpected: 'shape' }));
-    expect(ogTitle(await (await preview('702550')).text())).toBe(generic);
-
+  it('does not call a city unknown when the geocoder fails', async () => {
+    const generic = ogTitle(indexHtml);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    for (const answer of [
+      () => Response.json({ unexpected: 'shape' }),
+      () => new Response('{"error":true}', { status: 429 })
+    ]) {
+      mockFetch(answer);
+      const response = await preview('702550');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=60,');
+      expect(ogTitle(await response.text())).toBe(generic);
+    }
+
     mockFetch(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
     const failed = await preview('702550');
     expect(ogTitle(await failed.text())).toBe(generic);
