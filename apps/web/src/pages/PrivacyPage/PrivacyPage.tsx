@@ -107,11 +107,23 @@ export default function PrivacyPage(): ReactElement {
 
         <Section title={text.messagesTitle}>
           <p>{text.messagesContent}</p>
-          <p>
-            {text.messagesDeliveryBefore}
-            <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
-            {text.messagesDeliveryAfter}
-          </p>
+          {/* With accounts the message is stored for the admin panel and only a notice is emailed (#174). */}
+          {isAccountsEnabled() ? (
+            <>
+              <p>
+                {text.messagesStoredDeliveryBefore}
+                <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+                {text.messagesStoredDeliveryAfter}
+              </p>
+              <p>{text.messagesStored}</p>
+            </>
+          ) : (
+            <p>
+              {text.messagesDeliveryBefore}
+              <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+              {text.messagesDeliveryAfter}
+            </p>
+          )}
           <p>
             {text.messagesDeletionBefore}
             <Link to="/about#feedback" className={TEXT_LINK}>

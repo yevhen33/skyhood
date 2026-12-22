@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { getMessages } from '@/i18n';
 import { NO_ACCESS_PATH } from '@/lib/gate';
+import { countNewMessages } from '@/lib/contactMessages';
 import { countNewReports } from '@/lib/reports';
 import { getStaffMember } from '@/lib/staff';
 import { parseTheme, THEME_COOKIE } from '@/lib/theme';
@@ -19,7 +20,11 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
     cookies()
   ]);
   if (!staff) redirect(NO_ACCESS_PATH);
-  const newReports = await countNewReports();
+  // Messages hold email addresses: only admins see them, and their count.
+  const [newReports, newMessages] = await Promise.all([
+    countNewReports(),
+    staff.role === 'admin' ? countNewMessages() : Promise.resolve(0)
+  ]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <Sidebar
@@ -30,10 +35,13 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
           withSecondFactor: text.withSecondFactor,
           signOut: text.signOut,
           theme: text.theme,
-          newBadge: text.reports.newBadge(newReports)
+          badges: {
+            reports: text.reports.newBadge(newReports),
+            messages: text.inbox.newCount(newMessages)
+          }
         }}
         staff={staff}
-        newReports={newReports}
+        counts={{ reports: newReports, messages: newMessages }}
         theme={parseTheme(cookieStore.get(THEME_COOKIE)?.value)}
       />
       <main id="main" className="min-w-0 px-4 py-8 md:px-10 md:py-12">

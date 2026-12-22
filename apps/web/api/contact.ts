@@ -1,5 +1,7 @@
-// Vercel Function: emails a feedback or idea form submission to the site owner through Resend.
-// Nothing is stored here, and submitted values are never logged.
+// Vercel Function: takes a feedback or idea form submission. With Supabase set it is stored for the
+// admin panel (#174), where it is deleted after 90 days unless an admin keeps it, and the owner gets
+// only a notice by email, without the message. Without Supabase, or if storing fails, the message is
+// emailed in full through Resend. Submitted values are never logged.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSchema.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
@@ -43,7 +45,55 @@ export function composeEmail(submission: ContactRequest) {
   };
 }
 
-async function sendEmail(submission: ContactRequest, apiKey: string, to: string): Promise<boolean> {
+/** The row of public.contact_messages: only what the form asked for. */
+export function toStoredMessage(submission: ContactRequest) {
+  if (submission.kind === 'idea') {
+    return {
+      kind: 'idea',
+      name: submission.name,
+      email: null,
+      rating: null,
+      body: submission.idea
+    };
+  }
+  const { name, email, rating, message } = submission;
+  return { kind: 'feedback', name, email, rating, body: message || null };
+}
+
+async function storeMessage(
+  submission: ContactRequest,
+  url: string,
+  secretKey: string
+): Promise<boolean> {
+  try {
+    const response = await fetch(`${url}/rest/v1/contact_messages`, {
+      method: 'POST',
+      headers: { apikey: secretKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(toStoredMessage(submission)),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS)
+    });
+    // Status only, as for the email.
+    if (!response.ok) console.error('Storing the contact message failed, status', response.status);
+    return response.ok;
+  } catch (error) {
+    console.error('Storing the contact message failed', error);
+    return false;
+  }
+}
+
+/** The email when the message itself is in the database: nothing the visitor wrote. */
+export function composeNotice(kind: ContactRequest['kind'], adminUrl: string | undefined) {
+  const what = kind === 'idea' ? 'idea' : 'feedback';
+  const where = adminUrl ? `${adminUrl.replace(/\/$/, '')}/messages` : 'the admin panel';
+  return {
+    subject: `Skyhood: new ${what}`,
+    text: `A new ${what} message is waiting in ${where}.`
+  };
+}
+
+type Email = ReturnType<typeof composeEmail> | ReturnType<typeof composeNotice>;
+
+async function sendEmail(email: Email, apiKey: string, to: string): Promise<boolean> {
   try {
     const response = await fetch(RESEND_URL, {
       method: 'POST',
@@ -56,7 +106,7 @@ async function sendEmail(submission: ContactRequest, apiKey: string, to: string)
       body: JSON.stringify({
         from: process.env.CONTACT_EMAIL_FROM || DEFAULT_FROM,
         to: [to],
-        ...composeEmail(submission)
+        ...email
       }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS)
     });
@@ -83,13 +133,24 @@ export async function POST(request: Request): Promise<Response> {
   const submission = contactRequestSchema.safeParse(parseJson(body));
   if (!submission.success) return json({ error: 'invalid' }, 400);
 
-  const { RESEND_API_KEY: apiKey, CONTACT_EMAIL_TO: to } = process.env;
-  if (!apiKey || !to) {
-    console.error('Contact email is off: set RESEND_API_KEY and CONTACT_EMAIL_TO');
+  const {
+    RESEND_API_KEY: apiKey,
+    CONTACT_EMAIL_TO: to,
+    VITE_SUPABASE_URL: url,
+    SUPABASE_SECRET_KEY: secretKey
+  } = process.env;
+  const canEmail = Boolean(apiKey && to);
+  const canStore = Boolean(url && secretKey);
+  if (!canEmail && !canStore) {
+    console.error('Contact form is off: set RESEND_API_KEY and CONTACT_EMAIL_TO, or Supabase');
     return json({ error: 'not_configured' }, 503);
   }
 
-  return (await sendEmail(submission.data, apiKey, to))
-    ? json({ ok: true }, 200)
-    : json({ error: 'send_failed' }, 502);
+  const stored = url && secretKey ? await storeMessage(submission.data, url, secretKey) : false;
+  // A stored message is announced without its content; otherwise the email is the only copy.
+  const email = stored
+    ? composeNotice(submission.data.kind, process.env.SKYHOOD_ADMIN_URL)
+    : composeEmail(submission.data);
+  const sent = apiKey && to ? await sendEmail(email, apiKey, to) : false;
+  return sent || stored ? json({ ok: true }, 200) : json({ error: 'send_failed' }, 502);
 }
