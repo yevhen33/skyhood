@@ -42,6 +42,8 @@ test.describe('on an iPhone', () => {
         await expect(step).toBeInViewport({ ratio: 1 });
       }
       await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+      // The way out stays in sight at the end of the settings.
+      await expect(page.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
     });
   }
 
