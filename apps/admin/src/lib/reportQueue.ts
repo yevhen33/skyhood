@@ -161,6 +161,8 @@ export const ACTION_ERRORS = [
   'invalid_event',
   'too_many_pinned',
   'no_decision',
+  'message_not_found',
+  'invalid_status',
   'failed'
 ] as const;
 export type ActionError = (typeof ACTION_ERRORS)[number];

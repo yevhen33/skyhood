@@ -45,9 +45,9 @@ describe('IdeaForm', () => {
     expect(screen.getByLabelText(/full name/i)).toHaveValue('');
   });
 
-  it('says up front that ideas are emailed and links to the privacy page', () => {
+  it('says up front who gets the idea and links to the privacy page', () => {
     renderWithProviders(<IdeaForm labelledBy="idea-title" />);
-    expect(screen.getByText(/sent to the author by email/i)).toBeInTheDocument();
+    expect(screen.getByText(/goes straight to the author/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'privacy page' })).toHaveAttribute('href', '/privacy');
   });
 });

@@ -202,6 +202,39 @@ export const en = {
       unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
     }
   },
+  inbox: {
+    lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
+    adminsOnly: 'Only admins read messages: they contain email addresses.',
+    tabsLabel: 'Messages by status',
+    tabs: { new: 'New', read: 'Read', archived: 'Archive' },
+    newCount: (count: number) =>
+      plural('en', count, { one: '1 new message', other: `${count} new messages` }),
+    empty: {
+      new: 'No new messages.',
+      read: 'No read messages.',
+      archived: 'The archive is empty.'
+    },
+    loadFailed: 'The messages did not load. Reload the page in a minute.',
+    kinds: { feedback: 'Feedback', idea: 'Idea' },
+    ratings: { 'very-good': 'Very good', good: 'Good', bad: 'Bad', 'very-bad': 'Very bad' },
+    kept: 'Kept',
+    keptUntilDeleted: 'Kept until you delete it',
+    deletedOn: (date: string) => `Deleted on ${date}`,
+    noText: 'No message, only the rating.',
+    reply: 'Reply',
+    intents: {
+      read: 'Mark read',
+      unread: 'Mark unread',
+      archive: 'Archive',
+      restore: 'Back to read',
+      keep: 'Keep',
+      unkeep: "Don't keep",
+      delete: 'Delete'
+    },
+    deleteTitle: (name: string) => `Delete the message from ${name}?`,
+    deleteEffect:
+      'It is deleted at once and cannot be brought back. The email notice stays in the mailbox.'
+  },
   log: {
     lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel.',
     filters: 'Filters',
@@ -262,6 +295,8 @@ export const en = {
     invalid_event: 'This event cannot be read. Reload the page.',
     too_many_pinned: 'At most 3 events can be pinned. Unpin one first.',
     no_decision: 'This decision is already gone. Reload the page.',
+    message_not_found: 'This message is already gone. Reload the page.',
+    invalid_status: 'That did not work. Reload the page.',
     failed: 'That did not work. Try again in a minute.'
   },
   soon: 'This section is being built.'

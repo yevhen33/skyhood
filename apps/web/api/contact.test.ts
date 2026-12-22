@@ -1,4 +1,4 @@
-import { composeEmail, POST } from './contact';
+import { composeEmail, composeNotice, POST, toStoredMessage } from './contact';
 
 const SITE = 'https://weather.example';
 const FEEDBACK = {
@@ -39,6 +39,10 @@ describe('contact function', () => {
     vi.stubEnv('RESEND_API_KEY', 'test-key');
     vi.stubEnv('CONTACT_EMAIL_TO', 'owner@example.com');
     vi.stubEnv('CONTACT_EMAIL_FROM', '');
+    // Whatever a local .env holds, the tests decide whether Supabase is there.
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('SUPABASE_SECRET_KEY', '');
+    vi.stubEnv('SKYHOOD_ADMIN_URL', '');
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -139,5 +143,88 @@ describe('contact function', () => {
 
     expect(log).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
+  });
+
+  describe('with Supabase', () => {
+    beforeEach(() => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example');
+      vi.stubEnv('SUPABASE_SECRET_KEY', 'sb_secret_test');
+    });
+
+    const toDatabase = (fetchMock: ReturnType<typeof mockResend>) =>
+      fetchMock.mock.calls.find(([url]) => url.startsWith('https://db.example'));
+
+    it('stores the message and emails only a notice, without what was written', async () => {
+      vi.stubEnv('SKYHOOD_ADMIN_URL', 'https://admin.example/');
+      const fetchMock = mockResend();
+      expect((await submit(FEEDBACK)).status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [url, init] = toDatabase(fetchMock) ?? [];
+      expect(url).toBe('https://db.example/rest/v1/contact_messages');
+      expect(init?.headers).toMatchObject({ apikey: 'sb_secret_test', Prefer: 'return=minimal' });
+      expect(JSON.parse(String(init?.body))).toEqual({
+        kind: 'feedback',
+        name: 'Ann Lee',
+        email: 'ann@example.com',
+        rating: 'good',
+        body: 'Great forecast, thanks!'
+      });
+
+      const [, email] =
+        fetchMock.mock.calls.find(([to]) => to.startsWith('https://api.resend.com')) ?? [];
+      const sent = JSON.parse(String(email?.body)) as Record<string, unknown>;
+      expect(sent).toMatchObject({
+        subject: 'Skyhood: new feedback',
+        text: 'A new feedback message is waiting in https://admin.example/messages.'
+      });
+      expect(sent).not.toHaveProperty('reply_to');
+      expect(JSON.stringify(sent)).not.toMatch(/ann|Great forecast/i);
+    });
+
+    it('names the panel when its address is not set', () => {
+      expect(composeNotice('idea', undefined).text).toBe(
+        'A new idea message is waiting in the admin panel.'
+      );
+    });
+
+    it('stores only what each form asks for', () => {
+      expect(toStoredMessage({ ...IDEA })).toEqual({
+        kind: 'idea',
+        name: 'Ann Lee',
+        email: null,
+        rating: null,
+        body: 'Add a radar map'
+      });
+      expect(toStoredMessage({ ...FEEDBACK, message: '' }).body).toBeNull();
+    });
+
+    it('works without email, and with email when storing fails', async () => {
+      vi.stubEnv('RESEND_API_KEY', '');
+      let fetchMock = mockResend(() => new Response(null, { status: 201 }));
+      expect((await submit(IDEA)).status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledOnce();
+
+      vi.stubEnv('RESEND_API_KEY', 'test-key');
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
+        url.startsWith('https://db.example')
+          ? new Response('{}', { status: 500 })
+          : Response.json({ id: '1' })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      expect((await submit(FEEDBACK)).status).toBe(200);
+      expect(log).toHaveBeenCalledOnce();
+      // Not stored, so the email carries the message: it is the only copy.
+      const [, email] =
+        fetchMock.mock.calls.find(([to]) => to.startsWith('https://api.resend.com')) ?? [];
+      expect(String(email?.body)).toContain('Great forecast');
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
+    });
+
+    it('fails only when neither reaches us', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockResend(() => new Response(null, { status: 500 }));
+      expect((await submit(FEEDBACK)).status).toBe(502);
+    });
   });
 });

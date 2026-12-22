@@ -23,13 +23,13 @@ const SECTIONS = [
 export type SidebarText = Pick<
   Messages,
   'sections' | 'nav' | 'roles' | 'withSecondFactor' | 'signOut' | 'theme'
-> & { newBadge: string };
+> & { badges: Partial<Record<'reports' | 'messages', string>> };
 
 interface SidebarProps {
   text: SidebarText;
   staff: StaffMember;
-  /** People with new reports, for the badge. */
-  newReports: number;
+  /** New items per section, for the badges. */
+  counts: Partial<Record<'reports' | 'messages', number>>;
   theme: Theme;
 }
 
@@ -37,7 +37,7 @@ const isCurrent = (path: string, href: string): boolean =>
   href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 
 /** Wide screens: a column on the left. Narrow ones: the same blocks above the page. */
-export function Sidebar({ text, staff, newReports, theme }: SidebarProps): ReactElement {
+export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElement {
   const path = usePathname();
   const [isSaving, startSaving] = useTransition();
   // The choice shows at once; the server sets the cookie and the page's theme behind it.
@@ -56,25 +56,37 @@ export function Sidebar({ text, staff, newReports, theme }: SidebarProps): React
         </Link>
         <nav aria-label={text.sections}>
           <ul className="flex flex-wrap gap-1 lg:grid">
-            {SECTIONS.map(section => (
-              <li key={section.href}>
-                <Link
-                  href={section.href}
-                  aria-current={isCurrent(path, section.href) ? 'page' : undefined}
-                  className={classNames(
-                    'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
-                    FOCUS_RING
-                  )}>
-                  {text.nav[section.key]}
-                  {section.key === 'reports' && newReports > 0 && (
-                    <span className="ml-auto min-w-5 rounded-full bg-accent px-1.5 pl-2 text-center text-xs text-on-primary">
-                      <span aria-hidden="true">{newReports}</span>
-                      <span className="sr-only">{text.newBadge}</span>
-                    </span>
-                  )}
-                </Link>
-              </li>
-            ))}
+            {SECTIONS.filter(section => section.key !== 'messages' || staff.role === 'admin').map(
+              section => {
+                const count =
+                  section.key === 'reports' || section.key === 'messages'
+                    ? (counts[section.key] ?? 0)
+                    : 0;
+                const badge =
+                  section.key === 'reports' || section.key === 'messages'
+                    ? text.badges[section.key]
+                    : undefined;
+                return (
+                  <li key={section.href}>
+                    <Link
+                      href={section.href}
+                      aria-current={isCurrent(path, section.href) ? 'page' : undefined}
+                      className={classNames(
+                        'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
+                        FOCUS_RING
+                      )}>
+                      {text.nav[section.key]}
+                      {count > 0 && (
+                        <span className="ml-auto min-w-5 rounded-full bg-accent px-1.5 pl-2 text-center text-xs text-on-primary">
+                          <span aria-hidden="true">{count}</span>
+                          <span className="sr-only">{badge}</span>
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              }
+            )}
           </ul>
         </nav>
       </div>

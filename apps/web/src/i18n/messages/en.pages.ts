@@ -27,7 +27,7 @@ export const enPages = {
     },
     contactTitle: 'Contact us',
     contactLead:
-      'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author by email.',
+      'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author.',
     projectLinksTitle: 'Open source on GitHub',
     sourceCode: 'Source code',
     reportIssue: 'Report an issue'
@@ -166,7 +166,7 @@ export const enPages = {
 
   forms: {
     fullName: 'Full name',
-    emailNoteBefore: 'This is sent to the author by email. See the ',
+    emailNoteBefore: 'This goes straight to the author. See the ',
     emailNoteLink: 'privacy page',
     emailNoteAfter: ' for details.',
     send: 'Send',
@@ -458,6 +458,12 @@ export const enPages = {
       'The message passes through our hosting provider and is delivered to the author by email with ',
     messagesDeliveryAfter:
       ", which processes it on our behalf. This site keeps no copy; the email stays in the author's mailbox.",
+    messagesStoredDeliveryBefore:
+      'The message passes through our hosting provider into our database. The author gets only a notice by email with ',
+    messagesStoredDeliveryAfter:
+      ", without your message or details. If storing fails, the message is emailed to the author in full instead and stays in the author's mailbox.",
+    messagesStored:
+      "A copy is kept in our database so that admins can read it in the admin panel; moderators don't see it. It is deleted automatically 90 days after it arrives, unless we save it to come back to, such as an idea we plan to build. A saved message is kept until we delete it.",
     messagesDeletionBefore: 'To have your message deleted, ask through the ',
     messagesDeletionLink: 'contact form',
     messagesDeletionAfter: ' and use the same email or name.',
