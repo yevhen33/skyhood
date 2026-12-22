@@ -24,13 +24,18 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
   const connections = useConnections(me);
   const friends = (connections.data ?? []).filter(person => person.relation === 'friend');
   const save = useSavePresence();
+  // Another choice since then isn't saved yet.
+  const isSaved =
+    save.isSuccess &&
+    save.variables.setting === setting &&
+    save.variables.chosen.length === chosen.size &&
+    save.variables.chosen.every(friend => chosen.has(friend));
 
   const toggle = (friend: string, isChosen: boolean) => {
     const next = new Set(chosen);
     if (isChosen) next.add(friend);
     else next.delete(friend);
     setChosen(next);
-    save.reset();
   };
 
   const onSubmit = (event: FormEvent) => {
@@ -58,10 +63,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
             inputProps={{
               name: 'presence',
               onChange: event => {
-                if (!isSetting(event.target.value)) return;
-                setSetting(event.target.value);
-                // "Saved" was about the previous choice.
-                save.reset();
+                if (isSetting(event.target.value)) setSetting(event.target.value);
               }
             }}
           />
@@ -94,7 +96,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
           {/* Always mounted, so that the change is announced. */}
           <p role="status" className="text-sm not-empty:mt-4">
             {save.isPending && text.saving}
-            {save.isSuccess && text.saved}
+            {isSaved && text.saved}
             {save.isError && <span className="text-danger">{text.failed}</span>}
           </p>
         </div>
