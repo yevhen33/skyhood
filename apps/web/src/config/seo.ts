@@ -9,6 +9,13 @@ import {
   STATIC_PAGES,
   type StaticPath
 } from './pageHead.ts';
+import {
+  LINK_TEXTS,
+  SHARED_HOME_LANGUAGES,
+  sharedHomePath,
+  sharePicturePath
+} from './sharedLinks.ts';
+import type { Language } from '../i18n/languages.ts';
 
 /** Indexable static routes; the sitemap also has the cities of cities.ts. */
 export const STATIC_PATHS = Object.keys(STATIC_PAGES) as StaticPath[];
@@ -45,7 +52,29 @@ export function staticPages(indexHtml: string, siteUrl: string | undefined) {
   }));
 }
 
-export const OG_IMAGE_PATH = '/og-image.png';
+/** "uk" → "home.uk.html" (vercel.json rewrites /uk to it). */
+export function sharedHomeFile(language: Language): string {
+  return `home.${language}.html`;
+}
+
+/** Copies of index.html for shared links to the home page, in the sender's language. */
+export function sharedHomePages(indexHtml: string, siteUrl: string | undefined) {
+  return SHARED_HOME_LANGUAGES.map(language => {
+    const { homeTitle, homeDescription } = LINK_TEXTS[language];
+    return {
+      fileName: sharedHomeFile(language),
+      source: applyPageHead(indexHtml, {
+        title: fullTitle(homeTitle),
+        description: homeDescription,
+        ...(siteUrl && {
+          url: `${siteUrl}/`,
+          sharedUrl: `${siteUrl}${sharedHomePath(language)}`,
+          picture: { url: `${siteUrl}${sharePicturePath(language)}`, alt: fullTitle(homeTitle) }
+        })
+      })
+    };
+  });
+}
 
 /**
  * The public origin, from SITE_URL or Vercel's production domain. Without it the build still
@@ -79,7 +108,7 @@ export function sitemapXml(siteUrl: string): string {
 
 /** Open Graph / Twitter tags that must be absolute URLs. */
 export function absoluteHeadTags(siteUrl: string): string {
-  const image = `${siteUrl}${OG_IMAGE_PATH}`;
+  const image = `${siteUrl}${sharePicturePath('en')}`;
   return [
     `<meta property="og:url" content="${siteUrl}/" />`,
     `<meta property="og:image" content="${image}" />`,

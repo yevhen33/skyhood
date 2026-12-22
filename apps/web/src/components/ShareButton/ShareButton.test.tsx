@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ShareButton } from './ShareButton';
+import { useLanguageStore } from '../../store/languageStore';
 import { renderWithProviders } from '../../test/utils';
 
 const KYIV = { id: 703448, name: 'Kyiv' };
@@ -37,6 +38,26 @@ describe('ShareButton', () => {
     const { share } = stubNavigator({ share: () => Promise.resolve() });
     await clickShare({ name: 'Small Village' });
     expect(share).toHaveBeenCalledWith({ title: 'Skyhood', url: `${window.location.origin}/` });
+  });
+
+  it('puts the language of the sender into the link', async () => {
+    useLanguageStore.setState({ language: 'uk' });
+    const { share } = stubNavigator({ share: () => Promise.resolve() });
+    renderWithProviders(
+      <>
+        <ShareButton place={KYIV} />
+        <ShareButton place={{ name: 'Small Village' }} />
+      </>
+    );
+    for (const button of screen.getAllByRole('button')) await userEvent.click(button);
+    expect(share).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ url: `${CITY_URL}?lang=uk` })
+    );
+    expect(share).toHaveBeenNthCalledWith(2, {
+      title: 'Skyhood',
+      url: `${window.location.origin}/uk`
+    });
   });
 
   it('copies the link where there is no share sheet', async () => {

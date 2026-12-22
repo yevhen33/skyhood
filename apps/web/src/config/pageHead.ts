@@ -9,6 +9,10 @@ export interface PageHead {
   description: string;
   /** Absolute canonical URL; omitted when the site's origin is unknown. */
   url?: string;
+  /** What messengers take as the page's address, when it differs: it keeps the link's language. */
+  sharedUrl?: string;
+  /** Absolute URL of the picture under shared links; the default one is in index.html. */
+  picture?: { url: string; alt: string };
 }
 
 /** Static routes: their titles and descriptions, used by the pages and prerendered at build. */
@@ -92,9 +96,15 @@ export function applyPageHead(html: string, head: PageHead): string {
     const url = escapeHtml(head.url);
     // og:url is only in builds that know the site's origin (SITE_URL).
     if (result.includes('property="og:url"')) {
-      result = replaceMeta(result, 'property', 'og:url', head.url);
+      result = replaceMeta(result, 'property', 'og:url', head.sharedUrl ?? head.url);
     }
     result = result.replace('</head>', () => `  <link rel="canonical" href="${url}" />\n  </head>`);
+  }
+  // Like og:url, only in builds that know the site's origin.
+  if (head.picture && result.includes('property="og:image"')) {
+    result = replaceMeta(result, 'property', 'og:image', head.picture.url);
+    result = replaceMeta(result, 'name', 'twitter:image', head.picture.url);
+    result = replaceMeta(result, 'property', 'og:image:alt', head.picture.alt);
   }
   return result;
 }
