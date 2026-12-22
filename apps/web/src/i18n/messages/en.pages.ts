@@ -494,7 +494,7 @@ export const enPages = {
     stored: {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
-      units: 'your temperature, wind and precipitation units',
+      units: 'your temperature, wind, precipitation and pressure units',
       places: 'your favorite and recently viewed cities',
       queryCache:
         'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'

@@ -7,6 +7,7 @@ import { TEMPERATURE_SYMBOLS } from '../../lib/units';
 import { useThemeStore, type ThemeMode } from '../../store/themeStore';
 import {
   PRECIPITATION_UNITS,
+  PRESSURE_UNITS,
   TEMPERATURE_UNITS,
   useUnitsStore,
   WIND_SPEED_UNITS
@@ -56,6 +57,15 @@ export default function SettingsPanel(): ReactElement {
         options={PRECIPITATION_UNITS.map(unit => ({
           value: unit,
           label: t.units.precipitationLabels[unit]
+        }))}
+      />
+      <SegmentedControl
+        legend={t.units.pressure}
+        value={units.pressure}
+        onChange={pressure => units.setUnits({ pressure })}
+        options={PRESSURE_UNITS.map(unit => ({
+          value: unit,
+          label: t.units.pressureLabels[unit]
         }))}
       />
       <SegmentedControl

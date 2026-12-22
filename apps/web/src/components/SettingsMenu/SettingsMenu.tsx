@@ -30,7 +30,7 @@ export function SettingsMenu(): ReactElement {
           </>
         }>
         {/* The height the panel will have, so that it doesn't jump while it loads. */}
-        <div className="min-h-104 w-88">
+        <div className="min-h-131 w-88">
           <Suspense fallback={null}>
             <SettingsPanel />
           </Suspense>
