@@ -67,6 +67,94 @@ create policy "staff read reports about others" on public.reports
   for select to authenticated
   using ((select private.is_staff()) and reported_id <> (select auth.uid()));
 
+drop policy "staff read the log" on public.moderation_actions;
+create policy "staff read the log" on public.moderation_actions
+  for select to authenticated
+  using (
+    (select private.is_staff())
+    and not (
+      target_id is not distinct from (select auth.uid()) and action in ('take_reports', 'close_reports')
+    )
+  );
+
+create or replace function private.staff_overview()
+returns table (
+  accounts bigint,
+  accounts_7_days bigint,
+  accounts_30_days bigint,
+  active_7_days bigint,
+  active_30_days bigint,
+  reported_new bigint,
+  reported_in_progress bigint,
+  restricted bigint,
+  -- Messages hold email addresses: their count is for admins, null for moderators.
+  new_messages bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  actor public.user_access := private.require_staff();
+begin
+  return query
+  select
+    (select count(*) from public.profiles),
+    (select count(*) from public.profiles p where p.created_at >= now() - interval '7 days'),
+    (select count(*) from public.profiles p where p.created_at >= now() - interval '30 days'),
+    (select count(*) from auth.users u where u.last_sign_in_at >= now() - interval '7 days'),
+    (select count(*) from auth.users u where u.last_sign_in_at >= now() - interval '30 days'),
+    -- People, not reports: the queue shows one row per reported person.
+    (select count(distinct r.reported_id) from public.reports r
+      where r.status = 'open' and r.reported_id <> actor.user_id),
+    (select count(distinct r.reported_id) from public.reports r
+      where r.status = 'in_progress' and r.reported_id <> actor.user_id),
+    (select count(*) from public.user_access a
+      where a.status = 'banned'
+        or (a.status = 'suspended' and (a.suspended_until is null or a.suspended_until > now()))),
+    case when actor.role = 'admin'
+      then (select count(*) from public.contact_messages m where m.status = 'new')
+    end;
+end;
+$$;
+
+create or replace function private.staff_person_summary(person uuid)
+returns table (
+  reports_about bigint,
+  reports_by bigint,
+  friends bigint,
+  last_sign_in_at timestamptz,
+  email text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  actor public.user_access := private.require_staff();
+begin
+  if not exists (select 1 from public.profiles where id = person) then
+    raise exception using errcode = 'PT404', message = 'person_not_found';
+  end if;
+  return query
+  select
+    -- Null on your own card, and reports about you left out of the reporter's: staff don't learn
+    -- that they were reported, or by whom.
+    case when person <> actor.user_id
+      then (select count(*) from public.reports r where r.reported_id = person)
+    end,
+    (select count(*) from public.reports r
+      where r.reporter_id = person and r.reported_id <> actor.user_id),
+    (select count(*) from public.friendships f where f.user_a = person or f.user_b = person),
+    u.last_sign_in_at,
+    case when actor.role = 'admin' then u.email::text end
+  from auth.users u
+  where u.id = person;
+end;
+$$;
+
 -- Whether another staff member is working on the reports about a person. One who left, or is
 -- restricted, isn't.
 create function private.is_taken_by_other(actor uuid, person uuid)
@@ -86,8 +174,11 @@ as $$
   );
 $$;
 
--- An admin can take reports over from anyone; a moderator only those left behind.
-create or replace function private.take_reports(person uuid)
+-- An admin can take reports over from anyone, but only by asking for it: a new report about the same
+-- person is in the queue without a sign of who has the others. Reports left behind are free to take.
+drop function public.take_reports(uuid);
+drop function private.take_reports(uuid);
+create function private.take_reports(person uuid, take_over boolean)
 returns integer
 language plpgsql
 security definer
@@ -100,7 +191,9 @@ begin
   -- Reports about yourself or about someone of your rank or above are for another staff member.
   perform private.lock_target(actor, person);
   perform 1 from public.reports where reported_id = person and status <> 'closed' for update;
-  if actor.role <> 'admin' and private.is_taken_by_other(actor.user_id, person) then
+  if not (actor.role = 'admin' and coalesce(take_over, false))
+    and private.is_taken_by_other(actor.user_id, person)
+  then
     raise exception using errcode = 'PT409', message = 'taken_by_someone_else';
   end if;
 
@@ -116,6 +209,15 @@ begin
   return taken;
 end;
 $$;
+
+create function public.take_reports(person uuid, take_over boolean default false)
+returns integer language sql set search_path = ''
+as $$ select private.take_reports(person, take_over); $$;
+
+grant execute on function
+  private.take_reports(uuid, boolean),
+  public.take_reports(uuid, boolean)
+to authenticated;
 
 -- Admins too take reports over before deciding: two people never decide at once by accident.
 create or replace function private.close_reports(person uuid, decision text, reason text, days integer default null)
@@ -163,8 +265,8 @@ end;
 $$;
 
 -- Moving someone to a new channel interrupts their online status for a moment. Only friends listen
--- to each other, so hiding the profile from a stranger moves nobody, and hiding it from a friend
--- again and again is limited.
+-- to each other, so hiding the profile from a stranger moves nobody. Hiding it from the same friend
+-- again and again is limited; from any number of friends it is not.
 create or replace function private.hide_presence()
 returns trigger
 language plpgsql
@@ -173,7 +275,9 @@ set search_path = ''
 as $$
 begin
   if private.are_friends(new.owner_id, new.hidden_from_id) then
-    perform private.check_rate_limit(new.owner_id, 'hide_from_friend_hour', 30, interval '1 hour');
+    perform private.check_rate_limit(
+      new.owner_id, 'hide_from:' || new.hidden_from_id, 5, interval '1 hour'
+    );
     perform private.move_presence(new.owner_id);
     perform private.move_presence(new.hidden_from_id);
   end if;

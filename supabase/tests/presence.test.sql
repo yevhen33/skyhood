@@ -142,13 +142,13 @@ select ok((select a = pg_temp.topic('a') from before_repeating), 'and saving the
 reset role;
 update private.rate_limits set hits = 30, window_start = now()
 where user_id = pg_temp.id('d') and action = 'set_presence_hour';
-insert into private.rate_limits (user_id, action, hits) values (pg_temp.id('d'), 'hide_from_friend_hour', 30);
+insert into private.rate_limits (user_id, action, hits) values (pg_temp.id('d'), 'hide_from:' || pg_temp.id('a'), 5);
 set local role authenticated;
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT429', 'too_many_requests',
   'changing the setting is limited');
 select throws_ok(
   $$ insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('d'), pg_temp.id('a')) $$,
-  'PT429', 'too_many_requests', 'and so is hiding from a friend');
+  'PT429', 'too_many_requests', 'and so is hiding from the same friend');
 
 select pg_temp.sign_in('e');
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',

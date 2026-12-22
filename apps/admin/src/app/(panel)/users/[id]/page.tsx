@@ -108,12 +108,14 @@ export default async function UserPage({ params }: UserPageProps): Promise<React
                   ['reportsBy', card.reportsBy],
                   ['friends', card.friends]
                 ] as const
-              ).map(([key, value]) => (
-                <div key={key} className="grid">
-                  <dt className="order-2 text-xs text-text-secondary">{text.counters[key]}</dt>
-                  <dd className="order-1 text-2xl">{value}</dd>
-                </div>
-              ))}
+              )
+                .filter(([, value]) => value !== null)
+                .map(([key, value]) => (
+                  <div key={key} className="grid">
+                    <dt className="order-2 text-xs text-text-secondary">{text.counters[key]}</dt>
+                    <dd className="order-1 text-2xl">{value}</dd>
+                  </div>
+                ))}
             </dl>
             {accountActions.length > 0 && (
               <div className="flex flex-wrap gap-3">

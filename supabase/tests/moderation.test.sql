@@ -227,6 +227,15 @@ select results_eq($$ select status from public.user_access where user_id = pg_te
 select throws_ok('select reporter_id from public.reports', '42501', null, 'staff do not learn who reported');
 select is_empty($$ select id from public.reports where reported_id = pg_temp.id('m') $$,
   'or that they were reported themselves');
+select is_empty(
+  $$ select id from public.moderation_actions where target_id = pg_temp.id('m') and action = 'take_reports' $$,
+  'not from the log either');
+select results_eq($$ select reported_new + reported_in_progress from public.staff_overview() $$, array[1::bigint],
+  'or from the overview: only the report about a is counted');
+select results_eq($$ select reports_about from public.staff_person_summary(pg_temp.id('m')) $$, array[null::bigint],
+  'or from their own card');
+select results_eq($$ select reports_by from public.staff_person_summary(pg_temp.id('w')) $$, array[1::bigint],
+  'and the card of the reporter leaves that report out');
 select pg_temp.sign_in('a');
 select isnt_empty($$ select id from public.reports where reported_id = pg_temp.id('m') $$, 'others see those reports');
 
@@ -235,13 +244,15 @@ select public.report_person(pg_temp.id('x'), 'spam');
 select pg_temp.sign_in('m');
 select public.take_reports(pg_temp.id('x'));
 select pg_temp.sign_in('v');
-select throws_ok($$ select public.take_reports(pg_temp.id('x')) $$, 'PT409', 'taken_by_someone_else',
+select throws_ok($$ select public.take_reports(pg_temp.id('x'), true) $$, 'PT409', 'taken_by_someone_else',
   'a moderator does not take reports over from an active one');
 select pg_temp.sign_in('a');
 select throws_ok($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, 'PT409',
   'taken_by_someone_else', 'an admin takes them over before deciding');
-select results_eq($$ select public.take_reports(pg_temp.id('x')) $$, array[1], 'an admin takes them over');
-select throws_ok($$ select public.take_reports(pg_temp.id('x')) $$, 'PT404', 'no_open_reports', 'once');
+select throws_ok($$ select public.take_reports(pg_temp.id('x')) $$, 'PT409', 'taken_by_someone_else',
+  'but not without asking for it');
+select results_eq($$ select public.take_reports(pg_temp.id('x'), true) $$, array[1], 'an admin takes them over');
+select throws_ok($$ select public.take_reports(pg_temp.id('x'), true) $$, 'PT404', 'no_open_reports', 'once');
 select pg_temp.sign_in('m');
 select throws_ok($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, 'PT409',
   'taken_by_someone_else', 'm has lost them');

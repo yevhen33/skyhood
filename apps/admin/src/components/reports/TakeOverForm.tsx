@@ -18,7 +18,7 @@ export function TakeOverForm({ person, label, errors }: TakeOverFormProps): Reac
   return (
     <form action={act} className="grid justify-items-start gap-3">
       <input type="hidden" name="person" value={person} />
-      <input type="hidden" name="intent" value="take" />
+      <input type="hidden" name="intent" value="take_over" />
       <Button type="submit" variant="secondary" disabled={isPending}>
         {label}
       </Button>
