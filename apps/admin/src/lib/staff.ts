@@ -3,6 +3,7 @@ import { isActiveStaff } from './access';
 import { createClient } from './supabase/server';
 
 export interface StaffMember {
+  id: string;
   name: string;
   username: string | null;
   avatar: string | null;
@@ -36,6 +37,7 @@ export async function getStaffMember(): Promise<StaffMember | null> {
     return null;
   }
   return {
+    id: claims.sub,
     name: profile.data?.display_name ?? profile.data?.username ?? '',
     username: profile.data?.username ?? null,
     avatar: profile.data?.avatar ?? null,

@@ -1,4 +1,5 @@
 import type { Messages } from './en';
+import { plural } from './plural';
 
 export const ru: Messages = {
   admin: 'Admin',
@@ -40,6 +41,84 @@ export const ru: Messages = {
   noAccess: {
     title: 'Нет доступа',
     lead: 'Этот аккаунт не является активным модератором или админом. Выйдите и используйте аккаунт команды или попросите админа о роли.'
+  },
+  reports: {
+    newBadge: (count: number) =>
+      plural('ru', count, {
+        one: `, ${count} новая`,
+        few: `, ${count} новые`,
+        many: `, ${count} новых`,
+        other: `, ${count} новой`
+      }),
+    lead: 'Новые сверху. Модератор видит причину и пояснение, но не переписку: её не хранит никто.',
+    tabsLabel: 'Состояние жалоб',
+    tabs: { new: 'Новые', in_progress: 'В работе', closed: 'Закрытые' },
+    columns: { person: 'На кого', reason: 'Причина', count: 'Жалоб', when: 'Когда' },
+    empty: {
+      new: 'Новых жалоб нет.',
+      in_progress: 'Сейчас никто не работает с жалобами.',
+      closed: 'Закрытых жалоб пока нет.'
+    },
+    choose: 'Выберите человека, чтобы увидеть жалобы и принять решение.',
+    reasons: {
+      spam: 'Спам или реклама',
+      harassment: 'Оскорбления',
+      impersonation: 'Выдаёт себя за другого',
+      inappropriate: 'Оскорбительное имя',
+      other: 'Другое'
+    },
+    reportCount: (count: number) =>
+      plural('ru', count, {
+        one: `${count} жалоба`,
+        few: `${count} жалобы`,
+        many: `${count} жалоб`,
+        other: `${count} жалобы`
+      }),
+    accountSince: (date: string) => `аккаунт с ${date}`,
+    deletedAccount: 'Удалённый аккаунт',
+    notesTitle: 'Пояснения авторов жалоб',
+    noNote: 'Без пояснения.',
+    noEvidence:
+      'К жалобам не прикладываются ни переписка, ни скриншоты: разговоры никто не хранит. Решайте по профилю и пояснениям.',
+    decisionTitle: 'Решение',
+    decisions: {
+      no_violation: 'Без нарушений',
+      hide_name: 'Скрыть имя',
+      suspend: 'Приостановить',
+      ban: 'Заблокировать'
+    },
+    daysTitle: 'На сколько',
+    days: (count: number) =>
+      plural('ru', count, {
+        one: `${count} день`,
+        few: `${count} дня`,
+        many: `${count} дней`,
+        other: `${count} дня`
+      }),
+    reasonLabel: 'Причина для журнала',
+    reasonHint: 'Человек её не видит. Другие сотрудники видят.',
+    apply: 'Применить',
+    take: 'Взять в работу',
+    takenBy: (name: string) => `Этими жалобами занимается ${name}.`,
+    takenByYou: 'Этими жалобами занимаетесь вы.',
+    notYourRank:
+      'Жалобы на модератора или админа рассматривает только админ, а жалобы на себя — никто.',
+    closedBy: (decision: string, name: string, date: string) => `${decision} · ${name} · ${date}`,
+    loadFailed: 'Жалобы не загрузились. Обновите страницу через минуту.',
+    errors: {
+      not_staff: 'У вашего сеанса больше нет доступа сотрудника. Войдите снова.',
+      second_factor_required: 'Войдите снова с приложением аутентификации.',
+      not_yourself: 'Нельзя решать жалобы на себя.',
+      not_allowed: 'Жалобы на модератора или админа рассматривает только админ.',
+      person_not_found: 'Этого аккаунта больше нет.',
+      taken_by_someone_else: 'Эти жалобы уже взял кто-то другой. Обновите страницу.',
+      no_open_reports: 'Эти жалобы уже закрыты. Обновите страницу.',
+      invalid_decision: 'Выберите решение.',
+      invalid_days: 'Выберите, на сколько.',
+      reason_required: 'Напишите причину для журнала.',
+      reason_too_long: 'Причина слишком длинная: не больше 500 символов.',
+      failed: 'Не получилось. Попробуйте через минуту.'
+    }
   },
   soon: 'Этот раздел ещё в работе.'
 };
