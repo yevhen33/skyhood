@@ -408,6 +408,9 @@ export const uk: Messages = {
   },
 
   places: {
+    share: 'Поділитися',
+    linkCopied: 'Посилання скопійовано',
+    linkCopyFailed: 'Не вдалося скопіювати посилання',
     favoriteCities: 'Обрані міста',
     recent: 'Нещодавно переглянуті',
     clear: 'Очистити',

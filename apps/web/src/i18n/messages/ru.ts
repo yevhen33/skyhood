@@ -407,6 +407,9 @@ export const ru: Messages = {
   },
 
   places: {
+    share: 'Поделиться',
+    linkCopied: 'Ссылка скопирована',
+    linkCopyFailed: 'Не удалось скопировать ссылку',
     favoriteCities: 'Избранные города',
     recent: 'Недавно просмотренные',
     clear: 'Очистить',
