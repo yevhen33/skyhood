@@ -30,6 +30,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
     if (isChosen) next.add(friend);
     else next.delete(friend);
     setChosen(next);
+    save.reset();
   };
 
   const onSubmit = (event: FormEvent) => {
@@ -57,7 +58,10 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
             inputProps={{
               name: 'presence',
               onChange: event => {
-                if (isSetting(event.target.value)) setSetting(event.target.value);
+                if (!isSetting(event.target.value)) return;
+                setSetting(event.target.value);
+                // "Saved" was about the previous choice.
+                save.reset();
               }
             }}
           />

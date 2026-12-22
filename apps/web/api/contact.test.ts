@@ -221,6 +221,15 @@ describe('contact function', () => {
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
     });
 
+    it('answers well before the browser gives up after 15 seconds', async () => {
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      mockResend();
+      await submit(FEEDBACK);
+      const longest = timeout.mock.calls.reduce((sum, [ms]) => sum + ms, 0);
+      expect(timeout).toHaveBeenCalledTimes(2);
+      expect(longest).toBeLessThanOrEqual(10_000);
+    });
+
     it('fails only when neither reaches us', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       mockResend(() => new Response(null, { status: 500 }));

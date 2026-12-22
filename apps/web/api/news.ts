@@ -107,6 +107,9 @@ const eventsSchema = z.object({ events: z.array(z.unknown()) });
 type EonetEvent = z.infer<typeof eonetEventSchema>;
 type Storm = Extract<NewsEvent, { type: 'storm' }>;
 
+/** EONET can list one storm twice: staff may have decided about it under its other id. */
+type ListedEvent = NewsEvent & { otherIds?: string[] };
+
 async function request(url: string | URL, headers?: HeadersInit): Promise<Response> {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Status ${response.status}`);
@@ -205,8 +208,8 @@ function toVolcano({ id, title, geometry, sources }: EonetEvent): NewsEvent | nu
 }
 
 /** Keeps the newest entry of each storm, with its strongest wind. */
-function mergeStorms(storms: Storm[]): Storm[] {
-  const merged: Storm[] = [];
+function mergeStorms(storms: Storm[]): (Storm & { otherIds?: string[] })[] {
+  const merged: (Storm & { otherIds?: string[] })[] = [];
   for (const storm of storms.toSorted((a, b) => b.time.localeCompare(a.time))) {
     const same = merged.find(
       ({ name, time }) =>
@@ -216,12 +219,13 @@ function mergeStorms(storms: Storm[]): Storm[] {
     else {
       same.maxWind = Math.max(same.maxWind, storm.maxWind);
       same.isMajor ||= storm.isMajor;
+      same.otherIds = [...(same.otherIds ?? []), storm.id];
     }
   }
   return merged;
 }
 
-export function toStormsAndVolcanoes(body: unknown, now: number): NewsEvent[] {
+export function toStormsAndVolcanoes(body: unknown, now: number): ListedEvent[] {
   const events = parseEach(eventsSchema.parse(body).events, eonetEventSchema, 'stormsAndVolcanoes');
   const ofCategory = (id: string) =>
     events.filter(event => event.categories.some(category => category.id === id));
@@ -327,7 +331,7 @@ async function fetchEarthquakes(now: number): Promise<NewsEvent[]> {
   return toEarthquakes(await (await request(USGS_URL)).json(), now);
 }
 
-async function fetchStormsAndVolcanoes(now: number): Promise<NewsEvent[]> {
+async function fetchStormsAndVolcanoes(now: number): Promise<ListedEvent[]> {
   const url = new URL(EONET_URL);
   url.search = new URLSearchParams({
     category: 'severeStorms,volcanoes',
@@ -421,14 +425,22 @@ async function fetchDecisions(): Promise<NewsDecisions> {
   return decisionsSchema.parse(await response.json());
 }
 
-/** Hidden events leave the list; pinned ones come first, in the order they already had. */
-export function applyDecisions(events: NewsEvent[], decisions: NewsDecisions): NewsEvent[] {
+/**
+ * Hidden events leave the list; pinned ones come first, in the order they already had. An event keeps
+ * the id it was decided under, so that the admin panel finds it.
+ */
+export function applyDecisions(events: ListedEvent[], decisions: NewsDecisions): NewsEvent[] {
   const decided = new Map(decisions.map(({ event_id, decision }) => [event_id, decision]));
-  const shown = events.filter(event => decided.get(event.id) !== 'hidden');
-  return [
-    ...shown.filter(event => decided.get(event.id) === 'pinned'),
-    ...shown.filter(event => decided.get(event.id) !== 'pinned')
-  ];
+  const pinned: NewsEvent[] = [];
+  const others: NewsEvent[] = [];
+  for (const { otherIds = [], ...event } of events) {
+    const ids = [event.id, ...otherIds];
+    if (ids.some(id => decided.get(id) === 'hidden')) continue;
+    const pinnedId = ids.find(id => decided.get(id) === 'pinned');
+    if (pinnedId) pinned.push({ ...event, id: pinnedId });
+    else others.push(event);
+  }
+  return [...pinned, ...others];
 }
 
 function json(body: NewsResponse | { error: string }, status: number, cacheSeconds: number) {

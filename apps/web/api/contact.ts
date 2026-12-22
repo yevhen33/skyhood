@@ -7,7 +7,10 @@ import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSch
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
-const SEND_TIMEOUT_MS = 8000;
+// One after the other, both must fit well within the 15 s the browser waits (src/api/contact.ts):
+// a visitor who sees an error sends the message again.
+const STORE_TIMEOUT_MS = 4000;
+const SEND_TIMEOUT_MS = 6000;
 // Room for the longest valid form in any script, JSON-escaped.
 const MAX_BODY_BYTES = 20_000;
 // Works without a verified domain, but only delivers to the Resend account's own address.
@@ -70,7 +73,7 @@ async function storeMessage(
       method: 'POST',
       headers: { apikey: secretKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
       body: JSON.stringify(toStoredMessage(submission)),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS)
+      signal: AbortSignal.timeout(STORE_TIMEOUT_MS)
     });
     // Status only, as for the email.
     if (!response.ok) console.error('Storing the contact message failed, status', response.status);

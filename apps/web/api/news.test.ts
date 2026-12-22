@@ -338,6 +338,18 @@ describe('applyDecisions', () => {
     ]).map(e => e.id);
     expect(ids).toEqual(['b', 'd', 'a']);
   });
+
+  it('applies to a storm listed twice, whichever id is the newest', () => {
+    const storms = toStormsAndVolcanoes(
+      { events: [storm(1, 'Hurricane A', 20, 100), storm(2, 'Hurricane A', 2, 90)] },
+      NOW
+    );
+    expect(storms.map(({ id }) => id)).toEqual(['EONET_2']);
+    expect(applyDecisions(storms, [{ event_id: 'EONET_1', decision: 'hidden' }])).toEqual([]);
+    const [pinned] = applyDecisions(storms, [{ event_id: 'EONET_1', decision: 'pinned' }]);
+    expect(pinned?.id).toBe('EONET_1');
+    expect(applyDecisions(storms, [])[0]).not.toHaveProperty('otherIds');
+  });
 });
 
 describe('GET /api/news', () => {

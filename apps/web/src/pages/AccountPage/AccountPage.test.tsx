@@ -174,6 +174,14 @@ describe('account page', () => {
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(presenceApi.savePresence).toHaveBeenCalledWith({ setting: 'chosen', chosen: ['dan'] });
     expect(await within(card).findByText('Saved')).toBeVisible();
+
+    // It was about the previous choice.
+    await user.click(within(card).getByRole('checkbox', { name: 'Dan' }));
+    expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(await within(card).findByText('Saved')).toBeVisible();
+    await user.click(within(card).getByRole('radio', { name: 'All friends' }));
+    expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
   });
 
   it('has no online status setting for a restricted account', async () => {
