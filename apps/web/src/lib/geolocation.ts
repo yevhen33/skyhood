@@ -70,3 +70,14 @@ export function getCurrentCoordinates(timeoutMs = 10_000): Promise<Coordinates> 
     );
   });
 }
+
+/** Undefined when the browser can't tell: no Permissions API, or not for the location. */
+export async function queryLocationPermission(): Promise<PermissionStatus | undefined> {
+  if (typeof navigator === 'undefined' || !navigator.permissions) return undefined;
+  try {
+    return await navigator.permissions.query({ name: 'geolocation' });
+  } catch (error) {
+    console.warn('Could not read the geolocation permission', error);
+    return undefined;
+  }
+}

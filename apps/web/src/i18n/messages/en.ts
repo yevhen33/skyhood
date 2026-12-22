@@ -350,6 +350,7 @@ export const en = {
     heading: 'Weather for your location',
     detecting: 'Detecting your location…',
     fallback: (city: string) => `Showing weather for ${city}.`,
+    allowInSettings: 'To see your own, allow location access in your browser settings.',
     searchForCity: 'Find your city'
   },
 
