@@ -44,4 +44,19 @@ test.describe('on an iPhone', () => {
       await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
     });
   }
+
+  test('the steps end above the tab bar of the account pages in landscape', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Settings/ }).click();
+    await page.getByRole('button', { name: 'Install the app' }).click();
+    const lastStep = page.getByRole('listitem').filter({ hasText: 'Tap Add' });
+    const tabBarHeight = 56;
+    await expect
+      .poll(async () => {
+        const box = await lastStep.boundingBox();
+        return box ? box.y + box.height : Infinity;
+      })
+      .toBeLessThanOrEqual(390 - tabBarHeight);
+  });
 });

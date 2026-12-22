@@ -19,7 +19,7 @@ export function InstallItem(): ReactElement | null {
     if (!areStepsOpen) return;
     const isMotionReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     stepsRef.current?.scrollIntoView({
-      block: 'end',
+      block: 'nearest',
       behavior: isMotionReduced ? 'auto' : 'smooth'
     });
   }, [areStepsOpen]);
@@ -47,11 +47,12 @@ export function InstallItem(): ReactElement | null {
   return (
     <div className="grid gap-4">
       {button}
+      {/* From `md` up the settings are a popover on the page, where the account's tab bar may be. */}
       <div
         ref={stepsRef}
         id={stepsId}
         hidden={!areStepsOpen}
-        className="scroll-mb-[calc(--spacing(6)+env(safe-area-inset-bottom))]">
+        className="scroll-mb-[calc(--spacing(6)+env(safe-area-inset-bottom))] md:scroll-mb-24">
         <InstallSteps />
       </div>
     </div>
