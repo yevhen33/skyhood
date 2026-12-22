@@ -147,6 +147,13 @@ describe('contact function', () => {
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
   });
 
+  it('gives the email 8 seconds when it is the only step', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    mockResend();
+    await submit(FEEDBACK);
+    expect(timeout.mock.calls).toEqual([[8000]]);
+  });
+
   describe('with Supabase', () => {
     beforeEach(() => {
       vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example');
@@ -219,6 +226,20 @@ describe('contact function', () => {
       const [, email] = fetchMock.mock.calls.find(([to]) => hostOf(to) === 'api.resend.com') ?? [];
       expect(String(email?.body)).toContain('Great forecast');
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/ann|Great forecast/i);
+    });
+
+    it('gives a slow database and the email together less than the browser waits', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
+        if (hostOf(url) !== 'db.example') return Response.json({ id: '1' });
+        vi.setSystemTime(Date.now() + 5000);
+        throw new DOMException('timed out', 'TimeoutError');
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      expect((await submit(FEEDBACK)).status).toBe(200);
+      expect(timeout.mock.calls).toEqual([[5000], [7000]]);
     });
 
     it('fails only when neither reaches us', async () => {

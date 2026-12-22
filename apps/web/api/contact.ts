@@ -7,7 +7,13 @@ import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSch
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
+// Everything must fit well within the 15 s the browser waits (src/api/contact.ts): a visitor who sees
+// an error sends the message again.
+const TOTAL_TIMEOUT_MS = 12_000;
 const SEND_TIMEOUT_MS = 8000;
+// If the database is slower than this, the message may be both stored and emailed in full: better
+// twice than lost.
+const STORE_TIMEOUT_MS = 5000;
 // Room for the longest valid form in any script, JSON-escaped.
 const MAX_BODY_BYTES = 20_000;
 // Works without a verified domain, but only delivers to the Resend account's own address.
@@ -70,7 +76,7 @@ async function storeMessage(
       method: 'POST',
       headers: { apikey: secretKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
       body: JSON.stringify(toStoredMessage(submission)),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS)
+      signal: AbortSignal.timeout(STORE_TIMEOUT_MS)
     });
     // Status only, as for the email.
     if (!response.ok) console.error('Storing the contact message failed, status', response.status);
@@ -93,7 +99,12 @@ export function composeNotice(kind: ContactRequest['kind'], adminUrl: string | u
 
 type Email = ReturnType<typeof composeEmail> | ReturnType<typeof composeNotice>;
 
-async function sendEmail(email: Email, apiKey: string, to: string): Promise<boolean> {
+async function sendEmail(
+  email: Email,
+  apiKey: string,
+  to: string,
+  timeoutMs: number
+): Promise<boolean> {
   try {
     const response = await fetch(RESEND_URL, {
       method: 'POST',
@@ -108,7 +119,7 @@ async function sendEmail(email: Email, apiKey: string, to: string): Promise<bool
         to: [to],
         ...email
       }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     // Status only: the provider's error text can quote email addresses.
     if (!response.ok) console.error('Contact email was rejected, status', response.status);
@@ -146,11 +157,14 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: 'not_configured' }, 503);
   }
 
+  const startedAt = Date.now();
   const stored = url && secretKey ? await storeMessage(submission.data, url, secretKey) : false;
   // A stored message is announced without its content; otherwise the email is the only copy.
   const email = stored
     ? composeNotice(submission.data.kind, process.env.SKYHOOD_ADMIN_URL)
     : composeEmail(submission.data);
-  const sent = apiKey && to ? await sendEmail(email, apiKey, to) : false;
+  const left = Math.max(0, TOTAL_TIMEOUT_MS - (Date.now() - startedAt));
+  const sent =
+    apiKey && to ? await sendEmail(email, apiKey, to, Math.min(left, SEND_TIMEOUT_MS)) : false;
   return sent || stored ? json({ ok: true }, 200) : json({ error: 'send_failed' }, 502);
 }

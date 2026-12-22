@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import * as peopleApi from '../../api/people';
@@ -174,6 +174,30 @@ describe('account page', () => {
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(presenceApi.savePresence).toHaveBeenCalledWith({ setting: 'chosen', chosen: ['dan'] });
     expect(await within(card).findByText('Saved')).toBeVisible();
+
+    // It was about the previous choice.
+    await user.click(within(card).getByRole('checkbox', { name: 'Dan' }));
+    expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(await within(card).findByText('Saved')).toBeVisible();
+    await user.click(within(card).getByRole('radio', { name: 'All friends' }));
+    expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('still reports a failure when the online status choice changes meanwhile', async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    open();
+    vi.mocked(presenceApi.savePresence).mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject))
+    );
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    await user.click(within(card).getByRole('radio', { name: 'Nobody' }));
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled());
+    fail(new Error('offline'));
+    expect(await within(card).findByText(/didn't work/i)).toBeVisible();
   });
 
   it('has no online status setting for a restricted account', async () => {
