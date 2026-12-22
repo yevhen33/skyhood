@@ -19,9 +19,17 @@ const SECTIONS = [
   { href: '/log', key: 'log' }
 ] as const;
 
+/** Only strings: a client component can't receive the message functions. */
+export type SidebarText = Pick<
+  Messages,
+  'sections' | 'nav' | 'roles' | 'withSecondFactor' | 'signOut' | 'theme'
+> & { newBadge: string };
+
 interface SidebarProps {
-  text: Messages;
+  text: SidebarText;
   staff: StaffMember;
+  /** People with new reports, for the badge. */
+  newReports: number;
   theme: Theme;
 }
 
@@ -29,7 +37,7 @@ const isCurrent = (path: string, href: string): boolean =>
   href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 
 /** Wide screens: a column on the left. Narrow ones: the same blocks above the page. */
-export function Sidebar({ text, staff, theme }: SidebarProps): ReactElement {
+export function Sidebar({ text, staff, newReports, theme }: SidebarProps): ReactElement {
   const path = usePathname();
   const [isSaving, startSaving] = useTransition();
   // The choice shows at once; the server sets the cookie and the page's theme behind it.
@@ -54,10 +62,16 @@ export function Sidebar({ text, staff, theme }: SidebarProps): ReactElement {
                   href={section.href}
                   aria-current={isCurrent(path, section.href) ? 'page' : undefined}
                   className={classNames(
-                    'flex min-h-11 items-center rounded-md px-3 text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
+                    'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
                     FOCUS_RING
                   )}>
                   {text.nav[section.key]}
+                  {section.key === 'reports' && newReports > 0 && (
+                    <span className="ml-auto min-w-5 rounded-full bg-accent px-1.5 pl-2 text-center text-xs text-on-primary">
+                      <span aria-hidden="true">{newReports}</span>
+                      <span className="sr-only">{text.newBadge}</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}

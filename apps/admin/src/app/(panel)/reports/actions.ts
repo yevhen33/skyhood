@@ -1,0 +1,41 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { parseDecisionForm, type DecisionState } from '@/lib/decisionForm';
+import { toActionError } from '@/lib/reportQueue';
+import { getStaffMember } from '@/lib/staff';
+import { createClient } from '@/lib/supabase/server';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The decision form: "Take" marks the open reports about a person as yours, "Apply" closes them
+ * with one decision. The database checks rank, status and 2FA again, and writes the log.
+ */
+export async function actOnReports(_state: DecisionState, form: FormData): Promise<DecisionState> {
+  const person = form.get('person');
+  if (typeof person !== 'string' || !UUID.test(person)) return { error: 'person_not_found' };
+  // Spares the database requests from sessions without access; it checks everything itself too.
+  if (!(await getStaffMember())) return { error: 'not_staff' };
+  const supabase = await createClient();
+
+  if (form.get('intent') === 'take') {
+    const { error } = await supabase.rpc('take_reports', { person });
+    if (error) return { error: toActionError(error.message) };
+    revalidatePath('/', 'layout');
+    redirect(`/reports?tab=in_progress&person=${person}`);
+  }
+
+  const parsed = parseDecisionForm(form);
+  if ('error' in parsed) return parsed;
+  const { error } = await supabase.rpc('close_reports', {
+    person,
+    decision: parsed.decision,
+    reason: parsed.reason,
+    days: parsed.days
+  });
+  if (error) return { error: toActionError(error.message) };
+  revalidatePath('/', 'layout');
+  redirect('/reports?tab=closed');
+}

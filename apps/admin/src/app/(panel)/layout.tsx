@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { getMessages } from '@/i18n';
 import { NO_ACCESS_PATH } from '@/lib/gate';
+import { countNewReports } from '@/lib/reports';
 import { getStaffMember } from '@/lib/staff';
 import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 
@@ -18,9 +19,23 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
     cookies()
   ]);
   if (!staff) redirect(NO_ACCESS_PATH);
+  const newReports = await countNewReports();
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <Sidebar text={text} staff={staff} theme={parseTheme(cookieStore.get(THEME_COOKIE)?.value)} />
+      <Sidebar
+        text={{
+          sections: text.sections,
+          nav: text.nav,
+          roles: text.roles,
+          withSecondFactor: text.withSecondFactor,
+          signOut: text.signOut,
+          theme: text.theme,
+          newBadge: text.reports.newBadge(newReports)
+        }}
+        staff={staff}
+        newReports={newReports}
+        theme={parseTheme(cookieStore.get(THEME_COOKIE)?.value)}
+      />
       <main id="main" className="min-w-0 px-4 py-8 md:px-10 md:py-12">
         {children}
       </main>
