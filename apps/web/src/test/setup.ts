@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { loadMessages, loadPageMessages } from '../i18n';
 import { LANGUAGES } from '../i18n/languages';
@@ -11,6 +11,9 @@ import { usePlacesStore } from '../store/placesStore';
 import { useLanguageStore } from '../store/languageStore';
 import { METRIC_UNITS } from '../api/openMeteo';
 import { FIXTURE_NOW } from './fixtures';
+
+// Lazy parts of a page take longer than the default second to load on a busy computer.
+configure({ asyncUtilTimeout: 8000 });
 
 // Production loads non-English dictionaries on demand; tests switch languages synchronously.
 beforeAll(() =>

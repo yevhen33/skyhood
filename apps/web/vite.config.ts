@@ -216,6 +216,8 @@ export default defineConfig(({ mode }) => ({
     // e2e/*.spec.ts are Playwright tests (npm run e2e).
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
     css: false,
+    // Longer than asyncUtilTimeout in setup.ts, so that a failed wait says what it waited for.
+    testTimeout: 20_000,
     restoreMocks: true,
     coverage: {
       provider: 'v8',

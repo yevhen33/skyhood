@@ -146,7 +146,7 @@ describe('the install item in the settings', () => {
     await openSettings();
     expect(item()).not.toBeInTheDocument();
     const event = browserOffers();
-    await userEvent.click(item() as HTMLElement);
+    await userEvent.click(await screen.findByRole('button', { name: 'Install the app' }));
     expect(event.prompt).toHaveBeenCalledOnce();
     expect(item()).not.toBeInTheDocument();
   });
