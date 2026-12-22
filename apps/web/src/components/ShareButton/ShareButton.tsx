@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { createPortal } from 'react-dom';
 import { buttonClassName } from '@skyhood/ui';
 import type { Place } from '../../api/types';
 import { APP_NAME } from '../../config/pageHead';
 import { useT } from '../../i18n';
 import { Icon } from '../Icon/Icon';
+import { ToastArea } from '../ToastArea/ToastArea';
 
 const MESSAGE_MS = 4000;
 
@@ -37,8 +37,14 @@ export function ShareButton({ place }: ShareButtonProps): ReactElement {
         await navigator.share({ title, url });
         return;
       } catch (error) {
-        // Closed by the person. After any other failure the link can still be copied.
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Closed by the person, or already open after a double click. After any other failure the
+        // link can still be copied.
+        if (
+          error instanceof DOMException &&
+          (error.name === 'AbortError' || error.name === 'InvalidStateError')
+        ) {
+          return;
+        }
       }
     }
     try {
@@ -59,19 +65,15 @@ export function ShareButton({ place }: ShareButtonProps): ReactElement {
         onClick={() => void share()}>
         <Icon name={copyState === 'copied' ? 'check' : 'share'} size={18} className="shrink-0" />
       </button>
-      {/* Outside the sky, whose colors are for text on a picture. */}
-      {createPortal(
-        <div
-          role="status"
-          className="pointer-events-none fixed inset-x-4 bottom-4 z-30 flex justify-center font-sans">
+      <ToastArea>
+        <div role="status">
           {copyState !== 'idle' && (
-            <p className="rounded-lg border border-border bg-card px-6 py-4 text-sm text-text shadow-popover transition motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
+            <p className="mt-2 rounded-lg border border-border bg-card px-6 py-4 text-sm text-text shadow-popover transition motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
               {copyState === 'copied' ? t.places.linkCopied : t.places.linkCopyFailed}
             </p>
           )}
-        </div>,
-        document.body
-      )}
+        </div>
+      </ToastArea>
     </>
   );
 }

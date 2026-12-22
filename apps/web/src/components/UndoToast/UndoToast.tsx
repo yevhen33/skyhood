@@ -2,6 +2,7 @@ import { useEffect, useState, type FocusEvent, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
 import { useLanguage, useT } from '../../i18n';
 import { usePlacesStore } from '../../store/placesStore';
+import { ToastArea } from '../ToastArea/ToastArea';
 
 const VISIBLE_MS = 10_000;
 
@@ -29,22 +30,24 @@ export default function UndoToast(): ReactElement {
   };
 
   return (
-    <div
-      role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-30 flex justify-center font-sans">
-      {lastRemoved && (
-        <div
-          onPointerEnter={() => setIsHovered(true)}
-          onPointerLeave={() => setIsHovered(false)}
-          onFocus={() => setIsFocused(true)}
-          onBlur={handleBlur}
-          className="pointer-events-auto flex items-center gap-2 rounded-lg border border-border bg-card py-1 pr-2 pl-6 text-sm text-text shadow-popover transition motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
-          <p>{t.places.removed((lastRemoved.place.names?.[language] ?? lastRemoved.place).name)}</p>
-          <Button variant="text" onClick={undoRemove}>
-            {t.places.undo}
-          </Button>
-        </div>
-      )}
-    </div>
+    <ToastArea>
+      <div role="status">
+        {lastRemoved && (
+          <div
+            onPointerEnter={() => setIsHovered(true)}
+            onPointerLeave={() => setIsHovered(false)}
+            onFocus={() => setIsFocused(true)}
+            onBlur={handleBlur}
+            className="pointer-events-auto mt-2 flex items-center gap-2 rounded-lg border border-border bg-card py-1 pr-2 pl-6 text-sm text-text shadow-popover transition motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
+            <p>
+              {t.places.removed((lastRemoved.place.names?.[language] ?? lastRemoved.place).name)}
+            </p>
+            <Button variant="text" onClick={undoRemove}>
+              {t.places.undo}
+            </Button>
+          </div>
+        )}
+      </div>
+    </ToastArea>
   );
 }

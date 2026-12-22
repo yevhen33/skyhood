@@ -46,9 +46,12 @@ describe('ShareButton', () => {
     expect(await screen.findByText('Link copied')).toBeInTheDocument();
   });
 
-  it('does nothing more when the person closes the share sheet', async () => {
+  it.each([
+    ['is closed', 'AbortError'],
+    ['is already open', 'InvalidStateError']
+  ])('does nothing more when the share sheet %s', async (_case, errorName) => {
     const { writeText } = stubNavigator({
-      share: () => Promise.reject(new DOMException('Closed', 'AbortError'))
+      share: () => Promise.reject(new DOMException('Not shared', errorName))
     });
     await clickShare(KYIV);
     expect(writeText).not.toHaveBeenCalled();
