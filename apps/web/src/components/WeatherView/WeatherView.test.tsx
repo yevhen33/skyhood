@@ -190,6 +190,16 @@ describe('WeatherView', () => {
       expect(times).toHaveLength(12);
     });
 
+    it('does not promise a dry day over a lower chance of rain', async () => {
+      const response = makeForecastResponse(3);
+      const { hourly } = response;
+      hourly.precipitation_probability = hourly.time.map(() => 30);
+      mockFetch({ 'v1/forecast': () => jsonResponse(response) });
+      renderWithProviders(<WeatherView place={kyivPlace} />);
+      expect(await screen.findByText('Precipitation possible')).toBeVisible();
+      expect(screen.queryByText('No precipitation')).not.toBeInTheDocument();
+    });
+
     it('refreshes on demand', async () => {
       const fetchMock = mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
       renderWithProviders(<WeatherView place={kyivPlace} />);

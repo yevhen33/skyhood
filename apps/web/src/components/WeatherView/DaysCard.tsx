@@ -11,6 +11,7 @@ import {
   formatTemperature
 } from '../../lib/format';
 import { hoursForDate } from '../../lib/hourly';
+import { SHOWN_PROBABILITY } from '../../lib/precipitation';
 import { describeWeatherCode } from '../../lib/weatherCode';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
@@ -19,8 +20,6 @@ import { WeatherIcon } from '../WeatherIcon/WeatherIcon';
 import { DayDetails } from './DayDetails';
 
 const SHORT_LIST = 7;
-/** Lower chances aren't shown in the list: every day would have a number. */
-const SHOWN_PROBABILITY = 20;
 
 interface Scale {
   min: number;
