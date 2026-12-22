@@ -19,6 +19,16 @@ export default function UndoToast(): ReactElement {
   const [isFocused, setIsFocused] = useState(false);
   const isHeld = isHovered || isFocused;
 
+  // The content goes away under the pointer and the focus without telling: the next one starts anew.
+  const [shown, setShown] = useState(lastRemoved);
+  if (shown !== lastRemoved) {
+    setShown(lastRemoved);
+    if (!lastRemoved) {
+      setIsHovered(false);
+      setIsFocused(false);
+    }
+  }
+
   useEffect(() => {
     if (!lastRemoved || isHeld) return;
     const timer = setTimeout(dismissRemoved, VISIBLE_MS);
