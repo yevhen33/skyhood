@@ -1,11 +1,18 @@
 import { useState, type ReactElement } from 'react';
 import { Button, CARD, classNames, Dialog } from '@skyhood/ui';
+import { AccountError } from '../../api/account';
 import { useDeleteAccount, useSignOut } from '../../hooks/useAccount';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { usePageT } from '../../i18n/pages';
 
+interface AccountActionsProps {
+  email: string;
+  /** Not while the account is suspended or banned: the server refuses it too. */
+  canDelete: boolean;
+}
+
 /** Signing out and, after a confirmation, deleting the account. */
-export function AccountActions({ email }: { email: string }): ReactElement {
+export function AccountActions({ email, canDelete }: AccountActionsProps): ReactElement {
   const text = usePageT().account;
   const signOut = useSignOut();
   const remove = useDeleteAccount();
@@ -28,9 +35,11 @@ export function AccountActions({ email }: { email: string }): ReactElement {
             {text.signOut}
           </Button>
         )}
-        <Button variant="text" onClick={() => setIsConfirming(true)}>
-          {text.delete}
-        </Button>
+        {canDelete && (
+          <Button variant="text" onClick={() => setIsConfirming(true)}>
+            {text.delete}
+          </Button>
+        )}
       </div>
       <p role="status" className="text-sm text-danger empty:sr-only">
         {signOut.isError && text.failed}
@@ -47,7 +56,13 @@ export function AccountActions({ email }: { email: string }): ReactElement {
         </Button>
         <p role="status" className="text-sm empty:sr-only">
           {remove.isPending && text.deleting}
-          {remove.isError && <span className="text-danger">{text.failed}</span>}
+          {remove.isError && (
+            <span className="text-danger">
+              {remove.error instanceof AccountError && remove.error.code === 'notActive'
+                ? text.deleteRestricted
+                : text.failed}
+            </span>
+          )}
         </p>
       </Dialog>
     </section>

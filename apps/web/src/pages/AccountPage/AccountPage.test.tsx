@@ -169,12 +169,15 @@ describe('account page', () => {
   ] as const)('explains %o', async (access, title) => {
     open({ ...account, access });
     expect(await screen.findByText(title)).toBeVisible();
+    // Deleting it now would let the person start again with a clean record.
+    expect(screen.queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
   });
 
   it('says nothing about a suspension that is over', async () => {
     open({ ...account, access: { status: 'suspended', suspended_until: '2020-01-01T00:00:00Z' } });
     await screen.findByDisplayValue('Ann');
     expect(screen.queryByText(/suspended until/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeVisible();
   });
 
   it('can be loaded again after a failure', async () => {

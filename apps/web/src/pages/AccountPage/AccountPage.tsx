@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
+import { isRestricted } from '../../lib/accountRestriction';
 import { AccountActions } from './AccountActions';
 import { AvatarPicker } from './AvatarPicker';
 import { ProfileForm } from './ProfileForm';
@@ -16,7 +17,7 @@ export default function AccountPage(): ReactElement {
         <>
           <ProfileForm key={account.id} account={account} />
           <AvatarPicker key={`${account.id}-avatar`} account={account} />
-          <AccountActions email={account.email} />
+          <AccountActions email={account.email} canDelete={!isRestricted(account.access)} />
         </>
       )}
     </AccountFrame>

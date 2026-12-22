@@ -199,6 +199,13 @@ describe('changing the account', () => {
     await expect(deleteAccount()).rejects.toMatchObject({ code: 'failed' });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
+
+  it('says when a restricted account was kept', async () => {
+    const { auth } = mockClient();
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'restricted' }, { status: 403 }));
+    await expect(deleteAccount()).rejects.toMatchObject({ code: 'notActive', status: 403 });
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
 });
 
 describe('the end of a session', () => {
