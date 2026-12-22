@@ -47,7 +47,11 @@ export function InstallItem(): ReactElement | null {
   return (
     <div className="grid gap-4">
       {button}
-      <div ref={stepsRef} id={stepsId} hidden={!areStepsOpen} className="scroll-mb-6">
+      <div
+        ref={stepsRef}
+        id={stepsId}
+        hidden={!areStepsOpen}
+        className="scroll-mb-[calc(--spacing(6)+env(safe-area-inset-bottom))]">
         <InstallSteps />
       </div>
     </div>
