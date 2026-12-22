@@ -252,6 +252,14 @@ export const enPages = {
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
     visibility: 'Who can see your profile',
     visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    presence: {
+      title: 'Online status',
+      label: 'Who sees that I’m online',
+      options: { friends: 'All friends', chosen: 'Chosen friends', nobody: 'Nobody' },
+      hint: 'People who aren’t your friends never see it. If you hide your status from someone, you don’t see theirs either. When you were last online is not kept anywhere.',
+      chosenLabel: 'Friends who see it',
+      noFriends: 'You have no friends yet. Add them on the Friends page.'
+    },
     save: 'Save',
     saving: 'Saving…',
     saved: 'Saved',
@@ -282,6 +290,7 @@ export const enPages = {
     requestsCount: (count: number) =>
       count === 1 ? '1 friend request' : `${count} friend requests`,
     more: (name: string) => `More for ${name}`,
+    online: 'online',
     meta: { title: 'Friends', description: 'Find people on Skyhood and manage your friends.' },
     title: 'Friends',
     lead: 'Find people by their username and choose who sees your profile.',
@@ -438,6 +447,8 @@ export const enPages = {
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
+      presence:
+        'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:

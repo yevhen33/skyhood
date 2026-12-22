@@ -3,6 +3,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import * as peopleApi from '../../api/people';
+import * as presenceApi from '../../api/presence';
 import type { Connection } from '../../lib/peopleSchema';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
@@ -18,6 +19,12 @@ vi.mock('../../api/account', async importOriginal => ({
   updateAvatar: vi.fn(),
   deleteAccount: vi.fn(),
   onSignedOut: vi.fn(() => () => {})
+}));
+
+vi.mock('../../api/presence', async importOriginal => ({
+  ...(await importOriginal<typeof presenceApi>()),
+  loadOwnPresence: vi.fn(),
+  savePresence: vi.fn()
 }));
 
 vi.mock('../../api/people', async importOriginal => ({
@@ -52,6 +59,12 @@ const account: api.SignedIn = {
 function open(data: api.Account = account) {
   vi.mocked(api.loadAccount).mockResolvedValue(data);
   vi.mocked(peopleApi.loadConnections).mockResolvedValue(CONNECTIONS);
+  vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+    setting: 'friends',
+    chosen: [],
+    topic: 'presence:user-1:0'
+  });
+  vi.mocked(presenceApi.savePresence).mockResolvedValue();
   return renderWithProviders(<AppRoutes />, { route: '/account' });
 }
 
@@ -130,6 +143,28 @@ describe('account page', () => {
     open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/didn't work/i)).toBeVisible();
+  });
+
+  it('saves who sees the online status, with the chosen friends', async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    expect(within(card).getByRole('radio', { name: 'All friends' })).toBeChecked();
+    expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+
+    await user.click(within(card).getByRole('radio', { name: 'Chosen friends' }));
+    // Only friends, not people with a request.
+    expect(within(card).getAllByRole('checkbox')).toHaveLength(1);
+    await user.click(within(card).getByRole('checkbox', { name: 'Dan' }));
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(presenceApi.savePresence).toHaveBeenCalledWith({ setting: 'chosen', chosen: ['dan'] });
+    expect(await within(card).findByText('Saved')).toBeVisible();
+  });
+
+  it('has no online status setting for a restricted account', async () => {
+    open({ ...account, access: { status: 'banned', suspended_until: null } });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'Online status' })).not.toBeInTheDocument();
   });
 
   it('signs out', async () => {

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { SESSION_STORAGE_KEY } from '../lib/accounts';
 
-export const SESSION_STORAGE_KEY = 'skyhood:session';
+export { SESSION_STORAGE_KEY };
 
 let client: Promise<SupabaseClient> | undefined;
 

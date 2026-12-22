@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import type { PeopleAction } from '../../api/people';
+import { useOnlineFriends } from '../../hooks/usePresence';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -26,6 +27,7 @@ function Friends({ me }: { me: string }): ReactElement {
   const text = t.friends;
   const connections = useConnections(me);
   const change = useChangeConnection(me);
+  const online = useOnlineFriends(me);
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
   const [reported, setReported] = useState<Person>();
 
@@ -75,6 +77,7 @@ function Friends({ me }: { me: string }): ReactElement {
               title={text.lists.friend}
               people={friends}
               emptyText={text.noFriends}
+              onlineIds={online}
               // "Write" joins them with the chat (#76).
               actionsFor={() => []}
               menuFor={person => [

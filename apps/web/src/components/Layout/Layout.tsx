@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { reportError } from '../../lib/monitoring';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
@@ -12,8 +12,48 @@ import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
 import { Footer } from './Footer';
 import { Header } from './Header';
+import { hasStoredSession, SESSION_STORAGE_KEY, SIGNED_IN_EVENT } from '../../lib/accounts';
 
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
+const PresenceTracker = lazy(() => import('../PresenceTracker/PresenceTracker'));
+
+/** Fallback for browsers without requestIdleCallback (Safari). */
+const IDLE_FALLBACK_MS = 2000;
+
+/**
+ * True once someone may be signed in and the browser is idle after loading. A sign-in that
+ * finishes later, here or in another tab, counts too.
+ */
+function useSignedInWhenIdle(): boolean {
+  const [hasSession, setHasSession] = useState(hasStoredSession);
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    if (hasSession) return;
+    const onSignedIn = () => setHasSession(hasStoredSession());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SESSION_STORAGE_KEY) onSignedIn();
+    };
+    window.addEventListener(SIGNED_IN_EVENT, onSignedIn);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(SIGNED_IN_EVENT, onSignedIn);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [hasSession]);
+
+  useEffect(() => {
+    if (!hasSession) return;
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(() => setIsReady(true));
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(() => setIsReady(true), IDLE_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [hasSession]);
+
+  return isReady;
+}
 
 export function Layout(): ReactElement {
   const t = useT();
@@ -25,6 +65,7 @@ export function Layout(): ReactElement {
   const mainRef = useRef<HTMLElement>(null);
   const previousPathRef = useRef(location.pathname);
   const announcement = useRouteAnnouncerStore(state => state.message);
+  const isPresenceReady = useSignedInWhenIdle();
 
   // After client-side navigation, the new page starts at the top, and focus moves to its content
   // so keyboard and screen reader users start there instead of on the link they clicked
@@ -87,6 +128,15 @@ export function Layout(): ReactElement {
       <Suspense fallback={null}>
         <UndoToast />
       </Suspense>
+      {/* Online status of friends (#143): supabase-js comes after the weather, and only then. */}
+      {isPresenceReady && (
+        // Offline or a failed download: then nobody is marked online, and nothing else changes.
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <PresenceTracker />
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

@@ -40,8 +40,9 @@
     }
   },
 
+  // Presence of friends (#143). Only private channels: see supabase/migrations.
+  "realtime": { "enabled": true },
   // Not used yet.
-  "realtime": { "enabled": false },
   "storage": { "enabled": false },
   "edge_runtime": { "enabled": false },
   "analytics": { "enabled": false },

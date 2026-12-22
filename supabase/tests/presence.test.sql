@@ -1,0 +1,138 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+-- a: the main user. Friends of a: b (default), c (chose a), d (chose nobody in particular),
+-- e (banned), f (hides the profile from a). 9: not a friend.
+insert into auth.users (id, email)
+select ('00000000-0000-0000-0000-00000000000' || letter)::uuid, letter || '@example.com'
+from unnest(array['a', 'b', 'c', 'd', 'e', 'f', '9']) letter;
+update public.profiles set username = 'sky_' || right(id::text, 1);
+
+create function pg_temp.id(letter text) returns uuid language sql immutable as
+  $$ select ('00000000-0000-0000-0000-00000000000' || letter)::uuid $$;
+create function pg_temp.sign_in(letter text) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    json_build_object('sub', pg_temp.id(letter), 'role', 'authenticated')::text, true);
+$$;
+-- The current channel of a person; rolled back with the rest.
+grant execute on function private.presence_topic(uuid) to authenticated;
+create function pg_temp.topic(letter text) returns text language sql stable as
+  $$ select private.presence_topic(pg_temp.id(letter)) $$;
+grant execute on function pg_temp.id(text), pg_temp.sign_in(text), pg_temp.topic(text) to authenticated;
+
+insert into public.friendships (user_a, user_b)
+select least(pg_temp.id('a'), pg_temp.id(letter)), greatest(pg_temp.id('a'), pg_temp.id(letter))
+from unnest(array['b', 'c', 'd', 'e', 'f']) letter;
+update public.profiles set presence = 'chosen' where id in (pg_temp.id('c'), pg_temp.id('d'));
+insert into public.presence_chosen (owner_id, friend_id) values (pg_temp.id('c'), pg_temp.id('a'));
+update public.user_access set status = 'banned' where user_id = pg_temp.id('e');
+insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('f'), pg_temp.id('a'));
+
+select policies_are('realtime', 'messages', array['listen to allowed presence', 'track own presence'],
+  'Realtime has only the presence policies');
+select is(private.presence_topic_owner(pg_temp.topic('a')), pg_temp.id('a'), 'the current topic');
+select is(private.presence_topic_owner(pg_temp.topic('a') || 'x'), null,
+  'a topic with anything after it belongs to nobody');
+select is(private.presence_topic_owner('presence:' || pg_temp.id('a')), null, 'nor one without an epoch');
+select is(private.presence_topic_owner('presence:' || pg_temp.id('a') || ':99999999999'), null,
+  'nor one with a huge epoch');
+
+set local role authenticated;
+select throws_ok($$ select private.can_see_presence(null, null) $$, '42501', null,
+  'the rule itself cannot be called');
+select throws_ok($$ update public.profiles set presence = 'nobody' $$, '42501', null,
+  'the setting changes only through set_presence');
+select throws_ok(
+  $$ insert into public.presence_chosen (owner_id, friend_id) values (pg_temp.id('a'), pg_temp.id('9')) $$,
+  '42501', null, 'and so do the chosen friends');
+
+select pg_temp.sign_in('a');
+select set_eq($$ select id from public.presence_friends() $$, array[pg_temp.id('b'), pg_temp.id('c')],
+  'friends who show their status to everyone, or chose me; not the banned, the hidden or the rest');
+select results_eq($$ select topic from public.presence_friends() where id = pg_temp.id('b') $$,
+  array[pg_temp.topic('b')], 'with the channel to join');
+select results_eq($$ select presence, topic from public.own_presence() $$,
+  $$ values ('friends', pg_temp.topic('a')) $$, 'and my own setting and channel');
+select ok(private.may_listen_to_presence(pg_temp.topic('a')), 'I join my own channel');
+select ok(private.may_track_presence(pg_temp.topic('a')), 'and track there');
+select ok(private.may_listen_to_presence(pg_temp.topic('b')), 'I listen to an allowed friend');
+select ok(not private.may_track_presence(pg_temp.topic('b')), 'but never track on their channel');
+select ok(not private.may_listen_to_presence(pg_temp.topic('d')), 'a friend who did not choose me');
+select ok(not private.may_listen_to_presence(pg_temp.topic('e')), 'a banned friend');
+select ok(not private.may_listen_to_presence(pg_temp.topic('f')), 'a friend hiding the profile');
+select ok(not private.may_listen_to_presence(pg_temp.topic('9')), 'a stranger');
+select ok(not private.may_listen_to_presence('presence:not-an-id'), 'a broken topic');
+select ok(not private.may_listen_to_presence('room'), 'any other topic');
+
+select pg_temp.sign_in('9');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'a stranger cannot listen to me');
+select pg_temp.sign_in('f');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')),
+  'hiding the profile from me hides mine from them too');
+
+-- Chosen: both ways. Changing the setting moves me to a new channel.
+select pg_temp.sign_in('a');
+create temp table old_topics as select pg_temp.topic('a') as topic;
+grant select on old_topics to authenticated;
+select lives_ok($$ select public.set_presence('chosen', array[pg_temp.id('b'), pg_temp.id('9')]) $$,
+  'I choose who sees me');
+select results_eq($$ select friend_id from public.presence_chosen $$, array[pg_temp.id('b')],
+  'strangers are left out of the choice');
+select set_eq($$ select id from public.presence_friends() $$, array[pg_temp.id('b')],
+  'c chose me, but I did not choose c, so I do not see c');
+select pg_temp.sign_in('c');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'nor does c see me');
+select pg_temp.sign_in('b');
+select ok(not private.may_listen_to_presence((select topic from old_topics)),
+  'even an allowed friend cannot join my old channel');
+select ok(private.may_listen_to_presence(pg_temp.topic('a')), 'only the new one');
+select pg_temp.sign_in('a');
+select ok(not private.may_track_presence((select topic from old_topics)), 'and I track only there');
+
+-- Nobody
+select pg_temp.sign_in('a');
+create temp table before_nobody as select pg_temp.topic('b') as b;
+grant select on before_nobody to authenticated;
+select lives_ok($$ select public.set_presence('nobody', null) $$, 'I hide my status');
+select ok((select b <> pg_temp.topic('b') from before_nobody),
+  'and the friends I watched move, so I stop seeing them at once');
+select is_empty($$ select * from public.presence_chosen $$, 'the choice is forgotten');
+select is_empty($$ select * from public.presence_friends() $$, 'and I see nobody');
+select ok(not private.may_track_presence(pg_temp.topic('a')), 'and do not track');
+select pg_temp.sign_in('b');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'nobody sees me');
+select throws_ok($$ select public.set_presence('everyone', null) $$, 'PT400', 'invalid_presence',
+  'only known settings');
+
+-- An ended friendship takes the choice with it
+select pg_temp.sign_in('a');
+select public.set_presence('chosen', array[pg_temp.id('b')]);
+reset role;
+create temp table before_unfriending as select pg_temp.topic('a') as a, pg_temp.topic('b') as b;
+delete from public.friendships where pg_temp.id('b') in (user_a, user_b);
+select is_empty($$ select * from public.presence_chosen where friend_id = pg_temp.id('b') $$,
+  'unfriending forgets the choice');
+select ok((select a <> pg_temp.topic('a') and b <> pg_temp.topic('b') from before_unfriending),
+  'and moves both to new channels');
+create temp table before_hiding as select pg_temp.topic('c') as c;
+insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('c'), pg_temp.id('a'));
+select ok((select c <> pg_temp.topic('c') from before_hiding), 'hiding the profile moves its owner');
+
+create temp table before_ban as select pg_temp.topic('c') as c, pg_temp.topic('d') as d, pg_temp.topic('a') as a;
+update public.user_access set status = 'banned' where user_id = pg_temp.id('c');
+select ok((select c <> pg_temp.topic('c') and a <> pg_temp.topic('a') from before_ban),
+  'a ban moves the person and their friends');
+select ok((select d = pg_temp.topic('d') from before_ban), 'but not people who aren''t their friends');
+
+set local role authenticated;
+select pg_temp.sign_in('e');
+select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',
+  'a banned person cannot change it');
+
+reset role;
+set local role anon;
+select throws_ok($$ select * from public.presence_friends() $$, '42501', null, 'guests get nothing');
+
+select * from finish();
+rollback;

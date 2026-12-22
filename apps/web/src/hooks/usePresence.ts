@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  loadOwnPresence,
+  loadPresenceFriends,
+  savePresence,
+  watchPresence,
+  type PresenceChoice
+} from '../api/presence';
+import { PEOPLE_QUERY_KEY } from './usePeople';
+
+// Under the people key: signing out forgets them, and a change of friends refreshes them.
+const PRESENCE_QUERY_KEY = [...PEOPLE_QUERY_KEY, 'presence'];
+const ownPresenceKey = (me: string) => [...PRESENCE_QUERY_KEY, 'own', me];
+const presenceFriendsKey = (me: string) => [...PRESENCE_QUERY_KEY, 'friends', me];
+
+/** A tab in the background this long stops counting as online, to spare the battery. */
+export const BACKGROUND_GRACE_MS = 60_000;
+
+/**
+ * How often the setting and the friends' channels are read again: a change made on another device,
+ * or by a friend, moves the channels, and the old ones go quiet.
+ */
+export const PRESENCE_REFRESH_MS = 60_000;
+
+/** False once the page has been hidden for `graceMs`; true again as soon as it's back. */
+export function usePageActive(graceMs = BACKGROUND_GRACE_MS): boolean {
+  const [isActive, setIsActive] = useState(() => document.visibilityState === 'visible');
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onChange = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === 'visible') setIsActive(true);
+      else timer = setTimeout(() => setIsActive(false), graceMs);
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onChange);
+    };
+  }, [graceMs]);
+  return isActive;
+}
+
+export function useOwnPresence(me: string | null) {
+  return useQuery({
+    queryKey: ownPresenceKey(me ?? ''),
+    queryFn: () => loadOwnPresence(me ?? ''),
+    enabled: me !== null,
+    refetchInterval: PRESENCE_REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+}
+
+export function useSavePresence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (presence: PresenceChoice) => savePresence(presence),
+    // The tracker moves to its new channel, or stops, and the friends hidden now go quiet: seeing
+    // goes both ways.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PRESENCE_QUERY_KEY })
+  });
+}
+
+/** The friends online now, among those whose status the user may see. */
+export function useOnlineFriends(me: string): ReadonlySet<string> {
+  const isActive = usePageActive();
+  const friends = useQuery({
+    queryKey: presenceFriendsKey(me),
+    queryFn: loadPresenceFriends,
+    refetchInterval: PRESENCE_REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+  const [online, setOnline] = useState<ReadonlySet<string>>(() => new Set());
+  // The same array while nothing changed (structural sharing), so equal answers don't rejoin.
+  const channels = friends.data;
+
+  useEffect(() => {
+    if (!isActive || !channels || channels.length === 0) return;
+    const stop = watchPresence(channels, setOnline);
+    return () => {
+      stop();
+      setOnline(new Set());
+    };
+  }, [channels, isActive]);
+
+  return online;
+}

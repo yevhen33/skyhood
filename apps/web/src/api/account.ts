@@ -5,6 +5,7 @@ import {
   type ProfileFormValues,
   type ProfileRow
 } from '../lib/profileSchema';
+import { SIGNED_IN_EVENT } from '../lib/accounts';
 import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
@@ -72,6 +73,8 @@ export async function loadAccount(): Promise<Account> {
     return { signedIn: false, signInFailed: isFailedCallback || initError !== null };
   }
 
+  // Pages that wait for a session, such as the online status, can start now.
+  window.dispatchEvent(new Event(SIGNED_IN_EVENT));
   const { id, email } = data.session.user;
   const [profile, access] = await Promise.all([
     supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle(),
