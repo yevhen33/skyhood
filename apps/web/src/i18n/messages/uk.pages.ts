@@ -278,8 +278,10 @@ export const ukPages: PageMessages = {
     errors: {
       nameRequired: 'Введіть ім’я',
       nameTooLong: 'Ім’я може мати до 50 символів',
+      nameReserved: 'Це ім’я схоже на команду Skyhood. Оберіть інше',
       usernameInvalid: 'Від 3 до 20 латинських літер, цифр або _',
-      usernameTaken: 'Це ім’я користувача вже зайняте'
+      usernameTaken: 'Це ім’я користувача вже зайняте',
+      usernameReserved: 'Це ім’я користувача схоже на команду Skyhood. Оберіть інше'
     },
     suspendedTitle: date => `Ваш акаунт призупинено до ${date}`,
     bannedTitle: 'Ваш акаунт заблоковано',
