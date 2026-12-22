@@ -31,14 +31,14 @@ select public.report_person(pg_temp.id('u'), 'impersonation');
 -- Who can read
 
 select pg_temp.sign_in('u', 'aal1');
-select is_empty('select * from public.reports', 'a user reads no reports, not even about themselves');
+select is_empty('select id from public.reports', 'a user reads no reports, not even about themselves');
 select is_empty('select * from public.moderation_actions', 'a user reads no log');
 select results_eq('select count(*)::int from public.user_access', array[1], 'a user reads only their own access');
 select throws_ok($$ select public.ban_person(pg_temp.id('v'), 'spam') $$, 'PT403', 'not_staff', 'a user cannot moderate');
 select throws_ok($$ select public.take_reports(pg_temp.id('u')) $$, 'PT403', 'not_staff', 'a user cannot take reports');
 
 select pg_temp.sign_in('m', 'aal1');
-select is_empty('select * from public.reports', 'without a second factor a moderator reads nothing');
+select is_empty('select id from public.reports', 'without a second factor a moderator reads nothing');
 select throws_ok($$ select public.take_reports(pg_temp.id('u')) $$, 'PT403', 'second_factor_required',
   'and can do nothing');
 
@@ -210,6 +210,81 @@ select throws_ok($$ select public.send_friend_request(pg_temp.id('w')) $$, 'PT40
   'and asking them back does not make friends');
 reset role;
 select results_eq($$ select count(*)::int from public.friendships $$, array[0], 'no friendship was made');
+
+-- Fixes before accounts open (#220). Now a: admin; m, v: moderators; b: user; w: banned.
+
+insert into auth.users (id, email)
+select pg_temp.id(name), name || '@example.com' from unnest(array['c', 'x', 'y']) name;
+update public.user_access set role = 'admin' where user_id = pg_temp.id('c');
+
+set local role authenticated;
+select pg_temp.sign_in('m');
+select throws_ok($$ select public.suspend_person(pg_temp.id('w'), 1, 'spam') $$, 'PT409', 'already_banned',
+  'a suspension does not take the place of a ban');
+select results_eq($$ select status from public.user_access where user_id = pg_temp.id('w') $$, array['banned'],
+  'the ban stays');
+
+select throws_ok('select reporter_id from public.reports', '42501', null, 'staff do not learn who reported');
+select is_empty($$ select id from public.reports where reported_id = pg_temp.id('m') $$,
+  'or that they were reported themselves');
+select is_empty(
+  $$ select id from public.moderation_actions where target_id = pg_temp.id('m') and action = 'take_reports' $$,
+  'not from the log either');
+select results_eq($$ select reported_new + reported_in_progress from public.staff_overview() $$, array[1::bigint],
+  'or from the overview: only the report about a is counted');
+select results_eq($$ select reports_about from public.staff_person_summary(pg_temp.id('m')) $$, array[null::bigint],
+  'or from their own card');
+select results_eq($$ select reports_by from public.staff_person_summary(pg_temp.id('w')) $$, array[1::bigint],
+  'and the card of the reporter leaves that report out');
+select pg_temp.sign_in('a');
+select isnt_empty($$ select id from public.reports where reported_id = pg_temp.id('m') $$, 'others see those reports');
+
+select pg_temp.sign_in('y', 'aal1');
+select public.report_person(pg_temp.id('x'), 'spam');
+select pg_temp.sign_in('m');
+select public.take_reports(pg_temp.id('x'));
+select pg_temp.sign_in('v');
+select throws_ok($$ select public.take_reports(pg_temp.id('x'), true) $$, 'PT409', 'taken_by_someone_else',
+  'a moderator does not take reports over from an active one');
+select pg_temp.sign_in('a');
+select throws_ok($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, 'PT409',
+  'taken_by_someone_else', 'an admin takes them over before deciding');
+select throws_ok($$ select public.take_reports(pg_temp.id('x')) $$, 'PT409', 'taken_by_someone_else',
+  'but not without asking for it');
+select results_eq($$ select public.take_reports(pg_temp.id('x'), true) $$, array[1], 'an admin takes them over');
+select throws_ok($$ select public.take_reports(pg_temp.id('x'), true) $$, 'PT404', 'no_open_reports', 'once');
+select pg_temp.sign_in('m');
+select throws_ok($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, 'PT409',
+  'taken_by_someone_else', 'm has lost them');
+
+reset role;
+update public.reports set assigned_to = pg_temp.id('m') where reported_id = pg_temp.id('x');
+update public.user_access set role = 'user' where user_id = pg_temp.id('m');
+set local role authenticated;
+select pg_temp.sign_in('v');
+select results_eq($$ select public.take_reports(pg_temp.id('x')) $$, array[1],
+  'anyone takes reports left by someone who is no longer staff');
+reset role;
+update public.reports set assigned_to = null where reported_id = pg_temp.id('x');
+set local role authenticated;
+select results_eq($$ select public.take_reports(pg_temp.id('x')) $$, array[1], 'or by a deleted account');
+reset role;
+update public.user_access set status = 'banned', suspended_until = null where user_id = pg_temp.id('v');
+set local role authenticated;
+select pg_temp.sign_in('a');
+select results_eq($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, array[1],
+  'and reports of a restricted moderator are decided at once');
+
+reset role;
+update public.user_access set status = 'banned' where user_id = pg_temp.id('c');
+select throws_ok($$ update public.user_access set role = 'user' where user_id = pg_temp.id('a') $$, 'PT409',
+  'last_admin', 'a banned admin does not count as the other admin');
+select throws_ok($$ update public.user_access set status = 'banned' where user_id = pg_temp.id('a') $$, 'PT409',
+  'last_admin', 'and the last one cannot be banned');
+select lives_ok($$ update public.user_access set status = 'active' where user_id = pg_temp.id('c') $$,
+  'lifting a ban is no problem');
+select lives_ok($$ update public.user_access set status = 'banned' where user_id = pg_temp.id('a') $$,
+  'with another active admin it works');
 
 select * from finish();
 rollback;

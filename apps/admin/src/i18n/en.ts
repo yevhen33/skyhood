@@ -302,7 +302,9 @@ export const en = {
     not_yourself: 'You cannot act on yourself.',
     not_allowed: 'Only an admin can act on a moderator, and nobody on another admin.',
     person_not_found: 'This account no longer exists.',
-    taken_by_someone_else: 'Someone else has taken these reports. Reload the page.',
+    taken_by_someone_else:
+      'Someone else is working on reports about this person: see “In progress”.',
+    already_banned: 'The person is already banned. Lift the ban first to suspend them.',
     no_open_reports: 'These reports are already closed. Reload the page.',
     invalid_decision: 'Choose a decision.',
     invalid_days: 'Choose for how long.',

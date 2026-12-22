@@ -30,7 +30,8 @@ export interface LogEntry {
 
 export interface PersonCard {
   person: PersonRow;
-  reportsAbout: number;
+  /** Null on your own card: staff don't learn that they were reported. */
+  reportsAbout: number | null;
   reportsBy: number;
   friends: number;
   lastSignInAt: string | null;
@@ -117,7 +118,7 @@ export async function searchPeople(query: string): Promise<PersonRow[]> {
 }
 
 interface SummaryRecord {
-  reports_about: number;
+  reports_about: number | null;
   reports_by: number;
   friends: number;
   last_sign_in_at: string | null;
@@ -171,7 +172,7 @@ export async function loadPersonCard(id: string): Promise<PersonCard | null> {
 
   return {
     person: person ?? toPerson(profile.data, undefined),
-    reportsAbout: Number(counts?.reports_about ?? 0),
+    reportsAbout: counts?.reports_about ?? null,
     reportsBy: Number(counts?.reports_by ?? 0),
     friends: Number(counts?.friends ?? 0),
     lastSignInAt: counts?.last_sign_in_at ?? null,

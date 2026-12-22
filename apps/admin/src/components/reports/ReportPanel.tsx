@@ -5,6 +5,7 @@ import type { Messages } from '@/i18n/en';
 import type { Person } from '@/lib/reports';
 import {
   canActOn,
+  canTakeOver,
   SUSPENSION_DAYS,
   type ReportGroup,
   type ReportTab,
@@ -12,6 +13,7 @@ import {
 } from '@/lib/reportQueue';
 import { formatDate } from '@/lib/time';
 import { DecisionForm } from './DecisionForm';
+import { TakeOverForm } from './TakeOverForm';
 
 interface ReportPanelProps {
   group: ReportGroup;
@@ -55,8 +57,13 @@ export function ReportPanel({
       </div>
     );
   } else if (group.assignedTo && group.assignedTo !== staff.id) {
+    const isOpenToMe =
+      person && canActOn(staff, person) && canTakeOver(staff, people[group.assignedTo]);
     action = (
-      <p className="text-sm text-text-secondary">{text.takenBy(nameOf(group.assignedTo))}</p>
+      <div className="grid gap-4">
+        <p className="text-sm text-text-secondary">{text.takenBy(nameOf(group.assignedTo))}</p>
+        {isOpenToMe && <TakeOverForm person={person.id} label={text.take} errors={errors} />}
+      </div>
     );
   } else if (!person || !canActOn(staff, person)) {
     action = <p className="text-sm text-text-secondary">{text.notYourRank}</p>;

@@ -20,8 +20,12 @@ export async function actOnReports(_state: DecisionState, form: FormData): Promi
   if (!(await getStaffMember())) return { error: 'not_staff' };
   const supabase = await createClient();
 
-  if (form.get('intent') === 'take') {
-    const { error } = await supabase.rpc('take_reports', { person });
+  const intent = form.get('intent');
+  if (intent === 'take' || intent === 'take_over') {
+    const { error } = await supabase.rpc('take_reports', {
+      person,
+      take_over: intent === 'take_over'
+    });
     if (error) return { error: toActionError(error.message) };
     revalidatePath('/', 'layout');
     redirect(`/reports?tab=in_progress&person=${person}`);

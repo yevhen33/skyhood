@@ -20,7 +20,7 @@ select pg_temp.sign_in('a');
 
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'spam', '  sends links  ') $$, 'a reports b');
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'again, while the first is open');
-select is_empty('select * from public.reports', 'users read no reports, only staff do');
+select is_empty('select id from public.reports', 'users read no reports, only staff do');
 select throws_ok(
   $$ insert into public.reports (reporter_id, reported_id, reason) values (pg_temp.id('a'), pg_temp.id('b'), 'spam') $$,
   '42501', null, 'reports cannot be written past the function');

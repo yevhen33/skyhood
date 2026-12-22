@@ -142,6 +142,14 @@ export function canActOn(
   return actor.id !== person.id && RANK[actor.role] > rankOf(person.role);
 }
 
+/** The database's rule (take_reports): an admin takes over from anyone, a moderator from staff who left. */
+export function canTakeOver(
+  actor: { role: StaffRole },
+  assignee: { isActiveStaff: boolean } | undefined
+): boolean {
+  return actor.role === 'admin' || !assignee?.isActiveStaff;
+}
+
 export const ACTION_ERRORS = [
   'not_staff',
   'second_factor_required',
@@ -149,6 +157,7 @@ export const ACTION_ERRORS = [
   'not_allowed',
   'person_not_found',
   'taken_by_someone_else',
+  'already_banned',
   'no_open_reports',
   'invalid_decision',
   'invalid_days',
