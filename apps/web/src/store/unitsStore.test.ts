@@ -39,17 +39,25 @@ describe('sanitizeUnits', () => {
     expect(sanitizeUnits(null, METRIC_UNITS)).toEqual(METRIC_UNITS);
     expect(sanitizeUnits('garbage', METRIC_UNITS)).toEqual(METRIC_UNITS);
   });
+
+  it.each([
+    ['uk', 'mm', 'mmhg'],
+    ['de', 'mm', 'hpa'],
+    ['en-US', 'inch', 'inhg'],
+    // Chose metric units in an American browser.
+    ['en-US', 'mm', 'hpa']
+  ])('without a saved pressure, %s with %s gets %s', (locale, precipitation, pressure) => {
+    const saved = { temperature: 'celsius', windSpeed: 'kmh', precipitation };
+    expect(sanitizeUnits(saved, defaultUnitsForLocale(locale))).toEqual({ ...saved, pressure });
+  });
+
+  it('keeps a saved pressure', () => {
+    const saved = { ...METRIC_UNITS, pressure: 'inhg' };
+    expect(sanitizeUnits(saved, METRIC_UNITS)).toEqual(saved);
+  });
 });
 
 describe('useUnitsStore', () => {
-  it('gives people with saved units the default pressure of their region', () => {
-    const saved = { temperature: 'celsius', windSpeed: 'kmh', precipitation: 'mm' };
-    expect(sanitizeUnits(saved, defaultUnitsForLocale('uk'))).toEqual({
-      ...saved,
-      pressure: 'mmhg'
-    });
-  });
-
   it('persists the choice', () => {
     useUnitsStore.getState().setUnits({ temperature: 'fahrenheit' });
     const saved = JSON.parse(localStorage.getItem(UNITS_STORAGE_KEY) ?? '{}');

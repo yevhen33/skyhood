@@ -69,6 +69,14 @@ function pick<T extends string>(allowed: readonly T[], value: unknown, fallback:
 /** Keeps only valid stored values, so a corrupted or outdated entry can't break requests. */
 export function sanitizeUnits(stored: unknown, fallback: Units): Units {
   const value = typeof stored === 'object' && stored !== null ? stored : {};
+  const precipitation = pick(
+    PRECIPITATION_UNITS,
+    'precipitation' in value ? value.precipitation : undefined,
+    fallback.precipitation
+  );
+  // Saved before pressure had a unit: people who chose millimetres don't want inches of mercury.
+  const defaultPressure =
+    fallback.pressure === 'inhg' && precipitation === 'mm' ? 'hpa' : fallback.pressure;
   return {
     temperature: pick(
       TEMPERATURE_UNITS,
@@ -80,15 +88,11 @@ export function sanitizeUnits(stored: unknown, fallback: Units): Units {
       'windSpeed' in value ? value.windSpeed : undefined,
       fallback.windSpeed
     ),
-    precipitation: pick(
-      PRECIPITATION_UNITS,
-      'precipitation' in value ? value.precipitation : undefined,
-      fallback.precipitation
-    ),
+    precipitation,
     pressure: pick(
       PRESSURE_UNITS,
       'pressure' in value ? value.pressure : undefined,
-      fallback.pressure
+      defaultPressure
     )
   };
 }
