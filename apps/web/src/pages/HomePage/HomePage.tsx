@@ -52,10 +52,11 @@ export default function HomePage(): ReactElement {
   const { data } = useCurrentPlace();
   const redetectLocation = useRedetectLocation();
 
-  const permission = useLocationPermission(
-    data?.fallbackReason !== undefined,
-    () => void redetectLocation()
-  );
+  const permission = useLocationPermission(() => {
+    if (data?.fallbackReason) void redetectLocation();
+  });
+  // The notice depends on the permission: shown earlier, it would change and move the page.
+  const isReady = data !== undefined && (!data.fallbackReason || permission !== undefined);
 
   return (
     <>
@@ -65,7 +66,7 @@ export default function HomePage(): ReactElement {
       <p role="status" className="sr-only">
         {data?.fallbackReason && t.geolocation[data.fallbackReason]}
       </p>
-      {data ? (
+      {isReady ? (
         <WeatherView
           place={data.place}
           notice={
