@@ -41,6 +41,9 @@ function sentryEnvironment(mode: string): string {
   return mode === 'production' ? 'local' : mode;
 }
 
+// Visits are counted only on the production site; set in the environment, the value wins.
+if (process.env.VERCEL_ENV === 'production') process.env.VITE_COUNT_VISITS ??= 'true';
+
 // Source maps are built only to be uploaded to Sentry, then deleted: they're never deployed.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
