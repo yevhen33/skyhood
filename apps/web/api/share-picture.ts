@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import opentype, { type Font } from 'opentype.js';
 import sharp from 'sharp';
-import { linkLanguage, sharePicturePath } from '../src/config/sharedLinks.js';
+import { cityPicturePath, linkLanguage, sharePicturePath } from '../src/config/sharedLinks.js';
 import { isPlaceId, lookUpPlace, UnknownPlaceError } from '../src/lib/geocodedPlace.js';
 
 // Next to the function thanks to `includeFiles` in vercel.json.
@@ -24,15 +24,26 @@ const DAY = 86400;
 let fontPromise: Promise<Font> | undefined;
 
 function loadFont(): Promise<Font> {
-  fontPromise ??= readFile(`${FILES}/onest-semibold.ttf`).then(file =>
-    opentype.parse(new Uint8Array(file).buffer)
-  );
+  fontPromise ??= readFile(`${FILES}/onest-semibold.ttf`)
+    .then(file => opentype.parse(new Uint8Array(file).buffer))
+    .catch((error: unknown) => {
+      // The next request reads it again.
+      fontPromise = undefined;
+      throw error;
+    });
   return fontPromise;
 }
 
-/** Our font has Latin and Cyrillic letters only. */
-function canDraw(font: Font, name: string): boolean {
-  return [...name].every(letter => font.charToGlyphIndex(letter) > 0);
+/**
+ * The name in letters of our font: Latin and Cyrillic. Rare ones lose their marks ("Ḩ" → "H").
+ * Undefined for other scripts.
+ */
+function drawableName(font: Font, name: string): string | undefined {
+  const has = (letter: string) => font.charToGlyphIndex(letter) > 0;
+  const letters = [...name.normalize('NFC')].map(letter =>
+    has(letter) ? letter : letter.normalize('NFD').replace(/\p{M}/gu, '')
+  );
+  return letters.every(letter => [...letter].every(has)) ? letters.join('') : undefined;
 }
 
 /** Breaks after spaces and hyphens. */
@@ -70,8 +81,7 @@ function nameSvg(font: Font, name: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><path fill="#fff" d="${outlines.join('')}"/></svg>`;
 }
 
-function withoutCity(request: URL, cacheSeconds: number): Response {
-  const location = new URL(sharePicturePath(linkLanguage(request.searchParams)), request.origin);
+function redirect(location: URL, cacheSeconds: number): Response {
   return new Response(null, {
     status: 302,
     headers: {
@@ -81,15 +91,24 @@ function withoutCity(request: URL, cacheSeconds: number): Response {
   });
 }
 
+function withoutCity(request: URL, cacheSeconds: number): Response {
+  const path = sharePicturePath(linkLanguage(request.searchParams));
+  return redirect(new URL(path, request), cacheSeconds);
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const id = url.searchParams.get('id') ?? '';
   if (!isPlaceId(id)) return withoutCity(url, DAY);
   const language = linkLanguage(url.searchParams);
+  // One address per picture: with anything added to it, the CDN would have it drawn again.
+  const path = cityPicturePath(id, language);
+  if (url.pathname + url.search !== path) return redirect(new URL(path, url), DAY);
 
   try {
-    const [{ name }, font] = await Promise.all([lookUpPlace(id, language), loadFont()]);
-    if (!canDraw(font, name)) return withoutCity(url, DAY);
+    const [place, font] = await Promise.all([lookUpPlace(id, language), loadFont()]);
+    const name = drawableName(font, place.name);
+    if (!name) return withoutCity(url, DAY);
     const picture = await sharp(`${FILES}/city.${language}.png`)
       .composite([{ input: Buffer.from(nameSvg(font, name)) }])
       .jpeg({ quality: 86, mozjpeg: true })

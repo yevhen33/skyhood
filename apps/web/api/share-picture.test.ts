@@ -43,6 +43,7 @@ describe('share picture function', () => {
     ['uk', 'Львів'],
     ['uk', 'Їжакевичі'],
     ['en', 'Łódź'],
+    ['en', 'Al Maḩallah al Kubrá'],
     ['ru', 'Петропавловск-Камчатский'],
     ['en', 'San Fernando del Valle de Catamarca'],
     ['en', 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogoch']
@@ -83,13 +84,23 @@ describe('share picture function', () => {
   it('tries again soon when the geocoder fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockGeocoder(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
-    const response = await picture('id=9');
+    const response = await picture('id=9&lang=en');
     expect(response.headers.get('Location')).toBe('https://weather.example/og-image.jpg');
     expect(response.headers.get('Cache-Control')).toContain('s-maxage=60');
   });
 
+  it('draws a picture at one address only', async () => {
+    const fetchMock = mockGeocoder(() => Response.json({ name: 'Lviv' }));
+    const response = await picture('id=1&lang=uk&x=1');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe(
+      'https://weather.example/api/share-picture?id=1&lang=uk'
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('takes markup in a name as text', async () => {
     mockGeocoder(() => Response.json({ name: '<b>A & B' }));
-    expect((await picture('id=1')).status).toBe(200);
+    expect((await picture('id=1&lang=en')).status).toBe(200);
   });
 });
