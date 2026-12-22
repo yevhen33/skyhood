@@ -254,7 +254,7 @@ export const en = {
       'It is deleted at once and cannot be brought back. The email notice stays in the mailbox.'
   },
   log: {
-    lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel.',
+    lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel. Times and days are in Kyiv time.',
     filters: 'Filters',
     staff: 'Staff member',
     person: 'Person',
