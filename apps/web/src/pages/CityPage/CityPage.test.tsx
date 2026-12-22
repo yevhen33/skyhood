@@ -54,6 +54,10 @@ describe('CityPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/city not found/i);
     await waitFor(() => expect(document.title).toBe('City not found · Skyhood'));
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex'
+    );
   });
 
   it('does not call a server outage "city not found"', async () => {
@@ -63,5 +67,13 @@ describe('CityPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/could not load this city/i);
     expect(alert).toHaveTextContent(/temporarily unavailable/i);
+  });
+
+  it('does not take a city out of search engines when we ask too often', async () => {
+    mockFetch({ 'v1/get': () => jsonResponse({ error: true }, 429) });
+    renderWithProviders(<CityPage />, { route: '/search/703448', path: '/search/:id' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load this city/i);
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 });

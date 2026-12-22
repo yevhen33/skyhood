@@ -29,14 +29,25 @@ function upsertHeadElement<K extends 'meta' | 'link'>(
   update(element);
 }
 
+interface PageMetaOptions {
+  noIndex?: boolean;
+}
+
 /**
  * Per-page head metadata:
  * - a unique document title (WCAG 2.4.2), announced to screen readers after client-side
  *   navigation (not on the initial load: the page is read anyway);
  * - the meta description and canonical URL, for search engines that render JS.
  *   Bots that don't run JS get the same tags from prerendered HTML (STATIC_PAGES, api/city-preview).
+ *
+ * `noIndex` keeps the page out of search engines. Every address answers 200 with the app, so a page
+ * that doesn't exist has to say so itself.
  */
-export function usePageMeta(pageTitle: string, description: string): void {
+export function usePageMeta(
+  pageTitle: string,
+  description: string,
+  { noIndex = false }: PageMetaOptions = {}
+): void {
   const announce = useRouteAnnouncerStore(state => state.announce);
   const { pathname } = useLocation();
 
@@ -62,13 +73,26 @@ export function usePageMeta(pageTitle: string, description: string): void {
   }, [description]);
 
   useEffect(() => {
+    const canonical = 'link[rel="canonical"]';
+    const robots = 'meta[name="robots"]';
+    if (noIndex) {
+      document.head.querySelector(canonical)?.remove();
+      upsertHeadElement(
+        'meta',
+        robots,
+        meta => (meta.name = 'robots'),
+        meta => (meta.content = 'noindex')
+      );
+      return;
+    }
+    document.head.querySelector(robots)?.remove();
     // Query strings and trailing slashes would otherwise count as separate pages.
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
     upsertHeadElement(
       'link',
-      'link[rel="canonical"]',
+      canonical,
       link => (link.rel = 'canonical'),
       link => (link.href = `${window.location.origin}${path}`)
     );
-  }, [pathname]);
+  }, [pathname, noIndex]);
 }

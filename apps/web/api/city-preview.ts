@@ -12,6 +12,9 @@ export interface PreviewPlace {
   country?: string;
 }
 
+/** Open-Meteo knows no place with this id. */
+class UnknownPlaceError extends Error {}
+
 /** "Lviv, Ukraine"; just "Lviv" when the API gives no country. */
 export function placeLabel(place: PreviewPlace): string {
   return place.country && place.country !== place.name
@@ -38,17 +41,20 @@ function isPreviewPlace(value: unknown): value is PreviewPlace {
   );
 }
 
-async function lookUpPlace(id: string): Promise<PreviewPlace | null> {
+async function lookUpPlace(id: string): Promise<PreviewPlace> {
   const url = new URL(GEOCODING_GET_URL);
   url.search = new URLSearchParams({ id, language: 'en', format: 'json' }).toString();
   const response = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
-  if (!response.ok) return null;
+  if (response.status === 400 || response.status === 404) throw new UnknownPlaceError(id);
+  if (!response.ok) throw new Error(`The geocoder answered ${response.status}`);
   const body: unknown = await response.json();
-  return isPreviewPlace(body) ? body : null;
+  if (!isPreviewPlace(body)) throw new Error('Unexpected answer of the geocoder');
+  return body;
 }
 
-function html(body: string, cacheSeconds: number): Response {
+function html(body: string, cacheSeconds: number, status = 200): Response {
   return new Response(body, {
+    status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       // Shared by every bot asking for this city; names don't change.
@@ -76,15 +82,15 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const id = requestUrl.searchParams.get('id') ?? '';
-  if (!/^\d{1,10}$/.test(id)) return html(indexHtml, 3600);
+  if (!/^\d{1,10}$/.test(id)) return html(indexHtml, 3600, 404);
 
   try {
     const place = await lookUpPlace(id);
-    // Unknown id: the generic preview (the app shows its own "not found" state).
-    if (!place) return html(indexHtml, 3600);
     const pageUrl = `${requestUrl.origin}/search/${id}`;
     return html(applyPageHead(indexHtml, cityHead(place, pageUrl)), 7 * 86400);
   } catch (error) {
+    // The app shows its own "not found" state; search engines need the status.
+    if (error instanceof UnknownPlaceError) return html(indexHtml, 3600, 404);
     // A slow or failing geocoder must not break the link preview: fall back to the generic one.
     console.error('City preview lookup failed', id, error);
     return html(indexHtml, 60);
