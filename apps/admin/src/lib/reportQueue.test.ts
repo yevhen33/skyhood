@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canActOn,
+  canTakeOver,
   countPeople,
   groupReports,
   parseTab,
@@ -121,5 +122,14 @@ describe('small parsers', () => {
     expect(toActionError('taken_by_someone_else')).toBe('taken_by_someone_else');
     expect(toActionError('relation "x" does not exist')).toBe('failed');
     expect(toActionError(undefined)).toBe('failed');
+  });
+});
+
+describe('canTakeOver', () => {
+  it('lets an admin take from anyone, a moderator only from staff who left', () => {
+    expect(canTakeOver({ role: 'admin' }, { isActiveStaff: true })).toBe(true);
+    expect(canTakeOver({ role: 'moderator' }, { isActiveStaff: true })).toBe(false);
+    expect(canTakeOver({ role: 'moderator' }, { isActiveStaff: false })).toBe(true);
+    expect(canTakeOver({ role: 'moderator' }, undefined)).toBe(true);
   });
 });

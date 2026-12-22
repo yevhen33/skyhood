@@ -125,7 +125,31 @@ select ok((select c <> pg_temp.topic('c') and a <> pg_temp.topic('a') from befor
   'a ban moves the person and their friends');
 select ok((select d = pg_temp.topic('d') from before_ban), 'but not people who aren''t their friends');
 
+-- Nobody can keep moving someone else's channel
+create temp table before_stranger as select pg_temp.topic('a') as a;
+insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('9'), pg_temp.id('a'));
+select ok((select a = pg_temp.topic('a') from before_stranger), 'a stranger hiding from me does not move me');
 set local role authenticated;
+select pg_temp.sign_in('d');
+select public.set_presence('friends', null);
+create temp table before_repeating as select pg_temp.topic('a') as a;
+grant select, update on before_repeating to authenticated;
+select public.set_presence('nobody', null);
+select ok((select a <> pg_temp.topic('a') from before_repeating), 'a friend who hides moves me once');
+update before_repeating set a = pg_temp.topic('a');
+select public.set_presence('nobody', null);
+select ok((select a = pg_temp.topic('a') from before_repeating), 'and saving the same again does not');
+reset role;
+update private.rate_limits set hits = 30, window_start = now()
+where user_id = pg_temp.id('d') and action = 'set_presence_hour';
+insert into private.rate_limits (user_id, action, hits) values (pg_temp.id('d'), 'hide_from_friend_hour', 30);
+set local role authenticated;
+select throws_ok($$ select public.set_presence('friends', null) $$, 'PT429', 'too_many_requests',
+  'changing the setting is limited');
+select throws_ok(
+  $$ insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('d'), pg_temp.id('a')) $$,
+  'PT429', 'too_many_requests', 'and so is hiding from a friend');
+
 select pg_temp.sign_in('e');
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',
   'a banned person cannot change it');

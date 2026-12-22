@@ -1,4 +1,5 @@
 import 'server-only';
+import { isActiveStaff, type AccessRow } from './access';
 import {
   countPeople,
   groupReports,
@@ -15,6 +16,8 @@ const REPORT_COLUMNS =
 const MAX_ROWS = 1000;
 const MAX_CLOSED_ROWS = 200;
 
+const NO_ACCESS: AccessRow = { role: 'user', status: 'active', suspended_until: null };
+
 export interface Person {
   id: string;
   name: string;
@@ -22,6 +25,8 @@ export interface Person {
   avatar: string | null;
   createdAt: string | null;
   role: string;
+  /** Can sign in to the panel now. */
+  isActiveStaff: boolean;
 }
 
 export interface ReportQueue {
@@ -39,10 +44,10 @@ async function loadPeople(ids: readonly string[]): Promise<Record<string, Person
       .from('profiles')
       .select('id, display_name, username, avatar, created_at')
       .in('id', ids),
-    supabase.from('user_access').select('user_id, role').in('user_id', ids)
+    supabase.from('user_access').select('user_id, role, status, suspended_until').in('user_id', ids)
   ]);
   if (profiles.error || access.error) throw new Error('Loading people failed');
-  const roles = new Map(access.data.map(row => [row.user_id as string, row.role as string]));
+  const accessOf = new Map(access.data.map(row => [row.user_id as string, row as AccessRow]));
   return Object.fromEntries(
     profiles.data.map(row => [
       row.id as string,
@@ -52,7 +57,8 @@ async function loadPeople(ids: readonly string[]): Promise<Record<string, Person
         username: row.username as string | null,
         avatar: row.avatar as string | null,
         createdAt: row.created_at as string | null,
-        role: roles.get(row.id as string) ?? 'user'
+        role: accessOf.get(row.id as string)?.role ?? 'user',
+        isActiveStaff: isActiveStaff(accessOf.get(row.id as string) ?? NO_ACCESS)
       }
     ])
   );
