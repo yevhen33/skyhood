@@ -1,4 +1,4 @@
-import { useId, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
 import { Icon } from '../components/Icon/Icon';
 import { useT } from '../i18n';
@@ -12,6 +12,18 @@ export function InstallItem(): ReactElement | null {
   const stepsId = useId();
   const way = useInstallWay();
   const [areStepsOpen, setAreStepsOpen] = useState(false);
+  const stepsRef = useRef<HTMLDivElement>(null);
+
+  // The button is the last item of the settings, so the steps open below the edge of the sheet.
+  useEffect(() => {
+    if (!areStepsOpen) return;
+    const isMotionReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    stepsRef.current?.scrollIntoView({
+      block: 'end',
+      behavior: isMotionReduced ? 'auto' : 'smooth'
+    });
+  }, [areStepsOpen]);
+
   if (!way) return null;
 
   const button = (
@@ -35,7 +47,7 @@ export function InstallItem(): ReactElement | null {
   return (
     <div className="grid gap-4">
       {button}
-      <div id={stepsId} hidden={!areStepsOpen}>
+      <div ref={stepsRef} id={stepsId} hidden={!areStepsOpen} className="scroll-mb-6">
         <InstallSteps />
       </div>
     </div>

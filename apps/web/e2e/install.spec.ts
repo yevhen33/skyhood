@@ -22,3 +22,26 @@ test('people who came back are offered the installation once', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Install the app' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('skyhood:install'))).toBe('offered');
 });
+
+test.describe('on an iPhone', () => {
+  test.use({
+    viewport: { width: 320, height: 568 },
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1'
+  });
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`the steps come into view in the settings (motion: ${reducedMotion})`, async ({
+      page
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Settings/ }).click();
+      await page.getByRole('button', { name: 'Install the app' }).click();
+      for (const step of await page.getByRole('dialog').getByRole('listitem').all()) {
+        await expect(step).toBeInViewport({ ratio: 1 });
+      }
+      await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+    });
+  }
+});
