@@ -8,6 +8,7 @@ import { RoleForm } from '@/components/users/RoleForm';
 import { StatusBadge } from '@/components/users/StatusBadge';
 import { getLanguage, getMessages } from '@/i18n';
 import { NO_ACCESS_PATH } from '@/lib/gate';
+import { logHref } from '@/lib/logFilters';
 import { logLabel } from '@/lib/logLabel';
 import { loadPersonCard, type PersonCard } from '@/lib/people';
 import { allowedActions, isRole } from '@/lib/personRules';
@@ -137,6 +138,13 @@ export default async function UserPage({ params }: UserPageProps): Promise<React
                 {text.logTitle}
               </h2>
               <p className="text-sm text-text-secondary">{text.logLead}</p>
+              {card.log.length > 0 && (
+                <Link
+                  href={logHref({ person: person.username ?? person.id })}
+                  className={classNames(TEXT_LINK, 'justify-self-start text-sm')}>
+                  {messages.log.allOfPerson}
+                </Link>
+              )}
             </div>
             <ol className="divide-y divide-border border-t border-border">
               {[

@@ -183,6 +183,43 @@ export const uk: Messages = {
     back: 'Усі користувачі',
     openCard: 'Відкрити картку користувача'
   },
+  log: {
+    lead: 'Усі рішення модераторів і адмінів, нові вгорі. Записи не можна змінити чи видалити з панелі.',
+    filters: 'Фільтри',
+    staff: 'Співробітник',
+    person: 'Людина',
+    personHint: 'Нік',
+    action: 'Дія',
+    from: 'З',
+    to: 'По',
+    all: 'Усі',
+    show: 'Показати',
+    reset: 'Скинути',
+    actionNames: {
+      close_reports: 'Скарги закрито',
+      take_reports: 'Скарги взято',
+      suspend: 'Призупинення',
+      ban: 'Блокування',
+      lift: 'Обмеження знято',
+      hide_name: 'Ім’я сховано',
+      set_role: 'Роль змінено',
+      delete_account: 'Акаунт видалено'
+    },
+    columns: {
+      when: 'Коли',
+      action: 'Дія',
+      staff: 'Співробітник',
+      person: 'Людина',
+      reason: 'Причина'
+    },
+    noReason: 'Без причини',
+    empty: 'Немає записів за цими фільтрами.',
+    personUnknown: (username: string) => `Ніхто не має ніка @${username}.`,
+    older: 'Раніше',
+    newest: 'Найновіші',
+    allOfPerson: 'Увесь журнал про цю людину',
+    loadFailed: 'Журнал не завантажився. Оновіть сторінку за хвилину.'
+  },
   actionErrors: {
     not_staff: 'Ваш сеанс більше не має доступу співробітника. Увійдіть знову.',
     second_factor_required: 'Увійдіть знову з додатком автентифікації.',
