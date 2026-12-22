@@ -10,7 +10,7 @@ import { ProfileForm } from './ProfileForm';
 
 export default function AccountPage(): ReactElement {
   const text = usePageT().account;
-  usePageMeta(text.meta.title, text.meta.description);
+  usePageMeta(text.meta.title, text.meta.description, { noIndex: true });
 
   return (
     <AccountFrame title={text.title} lead={text.lead}>
