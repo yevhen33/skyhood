@@ -74,6 +74,12 @@ describe('Dialog', () => {
       fireEvent(target, event);
     }
 
+    // jsdom has no matchMedia either.
+    const stubWideScreen = (isWide: boolean) =>
+      vi.stubGlobal('matchMedia', () => ({ matches: isWide }));
+    beforeEach(() => stubWideScreen(false));
+    afterEach(() => vi.unstubAllGlobals());
+
     // jsdom has no layout: a 400 px sheet, so 40 px is a short pull.
     async function openSheet() {
       const opened = await openDialog();
@@ -89,6 +95,16 @@ describe('Dialog', () => {
       touch(grip, 'pointerup', 140, 1050);
       expect(dialog).not.toHaveAttribute('data-dragging');
       expect(screen.queryByText('Units')).not.toBeInTheDocument();
+    });
+
+    it('stays open on a wide screen, where it is a window', async () => {
+      stubWideScreen(true);
+      await openSheet();
+      const title = screen.getByRole('heading', { name: 'Settings' });
+      touch(title, 'pointerdown', 100, 1000);
+      touch(title, 'pointermove', 140, 1040);
+      touch(title, 'pointerup', 140, 1050);
+      expect(screen.getByText('Units')).toBeInTheDocument();
     });
 
     it('stays open when the finger stopped before letting go', async () => {
