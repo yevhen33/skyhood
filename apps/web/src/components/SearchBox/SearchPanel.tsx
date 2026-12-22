@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@skyhood/ui';
 import type { Place } from '../../api/types';
-import { useRedetectLocation } from '../../hooks/queries';
+import { useLocate } from '../../hooks/queries';
 import { useT } from '../../i18n';
 import { Icon } from '../Icon/Icon';
 import { FavoritesEditor, PlaceText, SavedCities } from './SavedCities';
@@ -33,7 +33,7 @@ export default function SearchPanel({
 }: SearchPanelProps): ReactElement {
   const t = useT();
   const navigate = useNavigate();
-  const redetectLocation = useRedetectLocation();
+  const locate = useLocate();
   const [isEditing, setIsEditing] = useState(false);
   const doneRef = useRef<HTMLButtonElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -62,8 +62,7 @@ export default function SearchPanel({
             className="-ml-3 justify-self-start"
             onClick={() => {
               onFinish();
-              // Ask again even if an earlier attempt fell back to the default city.
-              void redetectLocation();
+              void locate();
               navigate('/');
             }}>
             <Icon name="location" size={20} />

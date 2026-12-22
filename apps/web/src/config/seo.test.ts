@@ -1,6 +1,6 @@
 import indexHtml from '../../index.html?raw';
 import vercelConfig from '../../vercel.json';
-import { POPULAR_CITIES } from '../components/SearchBox/popularCities';
+import { POPULAR_ELSEWHERE, POPULAR_IN_UKRAINE } from '../components/SearchBox/popularCities';
 import { LISTED_CITIES } from './cities';
 import { STATIC_PAGES } from './pageHead';
 import {
@@ -63,7 +63,7 @@ describe('listed cities', () => {
   it('are different places and include the popular ones', () => {
     const ids = LISTED_CITIES.map(([id]) => id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const { id, names } of POPULAR_CITIES) {
+    for (const { id, names } of [...POPULAR_IN_UKRAINE, ...POPULAR_ELSEWHERE]) {
       expect(LISTED_CITIES).toContainEqual([id, names.en]);
     }
   });

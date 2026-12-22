@@ -352,7 +352,31 @@ export const en = {
     heading: 'Weather for your location',
     detecting: 'Detecting your location…',
     fallback: (city: string) => `Showing weather for ${city}.`,
-    allowInSettings: 'To see your own, allow location access in your browser settings.',
+    chosenBy: {
+      timeZone: (city: string) => `${city}: chosen by your time zone`,
+      favorite: (city: string) => `${city}: the first of your favorite cities`,
+      default: (city: string) => `Showing weather for ${city}`
+    },
+    whyLocation:
+      'Your location is used only for the forecast: we round it to about 1 km and never store it on our side.',
+    findMyLocation: 'Find my location',
+    locating: 'Finding…',
+    locationHelp: {
+      open: 'How to turn it on',
+      browser: {
+        iosSafari:
+          'Tap the page menu button in the address bar, open Website Settings and set Location to Allow.',
+        ios: 'Open the iPhone or iPad Settings, find your browser in the list of apps and allow Location.',
+        android: 'Tap the icon to the left of the address, open Permissions and allow Location.',
+        macSafari: 'In the Safari menu choose Settings for this website and set Location to Allow.',
+        firefox:
+          'Click the crossed-out location icon to the left of the address and remove the block.',
+        desktop: 'Click the icon to the left of the address and turn on Location.'
+      },
+      device:
+        "If that doesn't help, check in the settings of your device that the browser may use your location.",
+      after: 'Your city will appear by itself. If it does not, reload the page.'
+    },
     searchForCity: 'Find your city'
   },
 

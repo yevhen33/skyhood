@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
-import { COORDINATE_PRECISION } from '../../lib/geolocation';
+import { COORDINATE_PRECISION, LOCATION_ALLOWED_STORAGE_KEY } from '../../lib/geolocation';
 import { THEME_STORAGE_KEY } from '../../store/themeStore';
 import { UNITS_STORAGE_KEY } from '../../store/unitsStore';
 import { PLACES_STORAGE_KEY } from '../../store/placesStore';
@@ -39,6 +39,7 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: THEME_STORAGE_KEY, purpose: 'theme' },
   { key: LANGUAGE_STORAGE_KEY, purpose: 'language' },
   { key: UNITS_STORAGE_KEY, purpose: 'units' },
+  { key: LOCATION_ALLOWED_STORAGE_KEY, purpose: 'locationAllowed' },
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
   { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' }
 ];

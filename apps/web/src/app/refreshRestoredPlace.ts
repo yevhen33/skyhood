@@ -15,7 +15,11 @@ export async function refreshRestoredPlace(queryClient: QueryClient): Promise<vo
 
   if (restored.some(place => place.fallbackReason)) {
     const permission = await queryLocationPermission();
-    if (permission?.state !== 'granted') return;
+    if (permission?.state !== 'granted') {
+      // Asks nothing: a favorite added or a time zone crossed since then can change the city.
+      await queryClient.invalidateQueries({ queryKey: CURRENT_PLACE_QUERY_KEY });
+      return;
+    }
     try {
       // The system can still refuse what the site is allowed: then the saved forecast stays.
       await getCurrentCoordinates();

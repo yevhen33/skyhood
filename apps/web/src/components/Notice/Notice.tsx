@@ -8,10 +8,12 @@ interface NoticeProps {
   text: string;
   /** A button or a link. */
   action?: ReactNode;
+  /** More under the message, over the whole width. */
+  details?: ReactNode;
 }
 
 /** A message above the content of a page that doesn't replace it. */
-export function Notice({ icon, title, text, action }: NoticeProps): ReactElement {
+export function Notice({ icon, title, text, action, details }: NoticeProps): ReactElement {
   return (
     <div
       className={classNames(
@@ -26,6 +28,7 @@ export function Notice({ icon, title, text, action }: NoticeProps): ReactElement
         </div>
       </div>
       {action}
+      {details && <div className="w-full empty:hidden has-[>[hidden]]:hidden">{details}</div>}
     </div>
   );
 }

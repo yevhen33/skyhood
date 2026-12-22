@@ -73,3 +73,33 @@ export function stubPhone(): void {
     removeEventListener: () => {}
   }));
 }
+
+/** The device's time zone. Undone by itself after the test (restoreMocks). */
+export function stubTimeZone(timeZone: string): void {
+  const options = new Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...options,
+    timeZone
+  });
+}
+
+/**
+ * The browser's location and its permission; `unknown`: a browser that can't tell the permission.
+ * Returns the permission, to change it later. Undo: vi.unstubAllGlobals().
+ */
+export function stubLocation(
+  getCurrentPosition: Geolocation['getCurrentPosition'],
+  permission: PermissionState | 'unknown' = 'granted'
+): EventTarget & { state: PermissionState } {
+  const status = Object.assign(new EventTarget(), {
+    state: permission === 'unknown' ? 'prompt' : permission
+  });
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    userAgent: navigator.userAgent,
+    maxTouchPoints: 0,
+    geolocation: { getCurrentPosition },
+    permissions: permission === 'unknown' ? undefined : { query: vi.fn().mockResolvedValue(status) }
+  });
+  return status;
+}

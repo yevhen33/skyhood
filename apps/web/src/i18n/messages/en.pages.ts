@@ -429,7 +429,7 @@ export const enPages = {
     lead: 'Skyhood has no accounts, no cookies, no ad tracking and no database of its own. Here is exactly what leaves your browser and what stays in it.',
     locationTitle: 'Your location',
     locationText: (precision: number) =>
-      `The Home page asks your browser for your location. If you allow it, the coordinates are rounded to ${precision} decimal places (about 1 km) before they are used, so your exact position never leaves your device. If you deny access, we show Kyiv instead.`,
+      `The Home page first shows a big city of your device's time zone, or your first favorite city; working that out sends nothing anywhere. It asks your browser for your location only when you press the button, or if you have already allowed it. The coordinates are rounded to ${precision} decimal places (about 1 km) before they are used, so your exact position never leaves your device.`,
     servicesTitle: 'Services we call',
     servicesIntro: 'Your browser talks to these services directly. They also see your IP address.',
     services: {
@@ -497,6 +497,8 @@ export const enPages = {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
       units: 'your temperature, wind, precipitation and pressure units',
+      locationAllowed:
+        'whether you have allowed access to your location before (not the location itself)',
       places: 'your favorite and recently viewed cities',
       queryCache:
         'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'

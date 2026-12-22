@@ -71,6 +71,30 @@ export function getCurrentCoordinates(timeoutMs = 10_000): Promise<Coordinates> 
   });
 }
 
+export const LOCATION_ALLOWED_STORAGE_KEY = 'skyhood:location-allowed';
+
+/**
+ * Safari forgets the permission between visits and answers "prompt", so we remember that the
+ * person has allowed it here before: then Home may ask without a click.
+ */
+export function wasLocationAllowed(): boolean {
+  try {
+    return localStorage.getItem(LOCATION_ALLOWED_STORAGE_KEY) === 'true';
+  } catch {
+    // Storage is blocked: ask only after a click.
+    return false;
+  }
+}
+
+export function rememberLocationAllowed(isAllowed: boolean): void {
+  try {
+    if (isAllowed) localStorage.setItem(LOCATION_ALLOWED_STORAGE_KEY, 'true');
+    else localStorage.removeItem(LOCATION_ALLOWED_STORAGE_KEY);
+  } catch {
+    // Storage is blocked or full: the next visit needs a click.
+  }
+}
+
 /** Undefined when the browser can't tell: no Permissions API, or not for the location. */
 export async function queryLocationPermission(): Promise<PermissionStatus | undefined> {
   if (typeof navigator === 'undefined' || !navigator.permissions) return undefined;

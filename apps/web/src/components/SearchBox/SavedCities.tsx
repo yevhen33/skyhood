@@ -6,7 +6,7 @@ import { useLanguage, useT } from '../../i18n';
 import { formatPlaceSubtitle, formatTemperature } from '../../lib/format';
 import { usePlacesStore, useSavedPlaces, type SavedPlace } from '../../store/placesStore';
 import { Icon, type IconName } from '../Icon/Icon';
-import { POPULAR_CITIES } from './popularCities';
+import { popularCities } from './popularCities';
 
 interface PlaceTextProps {
   place: Pick<SavedPlace, 'name' | 'region' | 'country'>;
@@ -180,7 +180,7 @@ function PopularCities({ onSelect }: PopularCitiesProps): ReactElement {
     <section aria-label={t.places.popular}>
       <h2 className="text-sm font-medium text-text-muted">{t.places.popular}</h2>
       <ul>
-        {POPULAR_CITIES.map(({ id, names, country }) => (
+        {popularCities(language).map(({ id, names, country }) => (
           <li key={id}>
             <CityLink
               place={{ id, name: names[language], country: countryNames.of(country) }}
