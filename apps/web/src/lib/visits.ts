@@ -14,8 +14,7 @@ type CounterCall = ['beforeSend', (event: VisitEvent) => VisitEvent];
 
 declare global {
   interface Window {
-    /** Vercel's script replaces it and first runs the calls waiting in `vaq`. */
-    va?: (...call: CounterCall) => void;
+    /** Calls that Vercel's script runs before it reports the first visit. */
     vaq?: CounterCall[];
   }
 }
