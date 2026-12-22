@@ -1,6 +1,7 @@
 import 'server-only';
 import { isPersonId, nextDay, type LogFilters } from './logFilters';
 import { createClient } from './supabase/server';
+import { startOfDay } from './time';
 
 export const LOG_PAGE_SIZE = 50;
 
@@ -98,8 +99,8 @@ export async function loadLogPage(filters: LogFilters): Promise<LogPage> {
   if (filters.staff) query = query.eq('actor_id', filters.staff);
   if (personId) query = query.eq('target_id', personId);
   if (filters.action) query = query.eq('action', filters.action);
-  if (filters.from) query = query.gte('created_at', `${filters.from}T00:00:00Z`);
-  if (filters.to) query = query.lt('created_at', `${nextDay(filters.to)}T00:00:00Z`);
+  if (filters.from) query = query.gte('created_at', startOfDay(filters.from));
+  if (filters.to) query = query.lt('created_at', startOfDay(nextDay(filters.to)));
   if (filters.before) query = query.lt('id', filters.before);
   const log = await query.returns<LogRecord[]>();
   if (log.error) throw new Error(`Loading the log failed: ${log.error.code}`);

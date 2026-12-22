@@ -1,3 +1,9 @@
+/**
+ * One zone for all staff, named next to every time. Pages are rendered on the server, whose own zone
+ * is UTC on Vercel and doesn't matter to anyone.
+ */
+const TIME_ZONE = 'Europe/Kyiv';
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 86_400_000],
   ['hour', 3_600_000],
@@ -19,7 +25,8 @@ export function formatDate(iso: string, language: string): string {
   return new Date(iso).toLocaleDateString(language, {
     day: 'numeric',
     month: 'long',
-    year: 'numeric'
+    year: 'numeric',
+    timeZone: TIME_ZONE
   });
 }
 
@@ -28,6 +35,19 @@ export function formatDateTime(iso: string, language: string): string {
     day: 'numeric',
     month: 'long',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    timeZone: TIME_ZONE,
+    timeZoneName: 'short'
   });
+}
+
+/** The moment a day (YYYY-MM-DD) begins in the staff's time zone, for database filters. */
+export function startOfDay(day: string): string {
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  // Kyiv is ahead of UTC, and its clocks change after this moment, so its hour is the offset.
+  const offsetHours = Number(
+    utcMidnight.toLocaleString('en-GB', { hour: '2-digit', timeZone: TIME_ZONE })
+  );
+  utcMidnight.setUTCHours(-offsetHours);
+  return utcMidnight.toISOString();
 }
