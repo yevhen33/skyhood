@@ -161,6 +161,43 @@ export const en = {
     back: 'All users',
     openCard: 'Open the user card'
   },
+  log: {
+    lead: 'Every decision by moderators and admins, newest first. Entries cannot be changed or deleted from the panel.',
+    filters: 'Filters',
+    staff: 'Staff member',
+    person: 'Person',
+    personHint: 'Username',
+    action: 'Action',
+    from: 'From',
+    to: 'To',
+    all: 'All',
+    show: 'Show',
+    reset: 'Reset',
+    actionNames: {
+      close_reports: 'Reports closed',
+      take_reports: 'Reports taken',
+      suspend: 'Suspension',
+      ban: 'Ban',
+      lift: 'Restriction lifted',
+      hide_name: 'Name hidden',
+      set_role: 'Role changed',
+      delete_account: 'Account deleted'
+    },
+    columns: {
+      when: 'When',
+      action: 'Action',
+      staff: 'Staff member',
+      person: 'Person',
+      reason: 'Reason'
+    },
+    noReason: 'No reason',
+    empty: 'No entries match these filters.',
+    personUnknown: (username: string) => `Nobody has the username @${username}.`,
+    older: 'Older',
+    newest: 'Newest',
+    allOfPerson: 'The whole log about this person',
+    loadFailed: 'The log did not load. Reload the page in a minute.'
+  },
   actionErrors: {
     not_staff: 'Your session no longer has staff access. Sign in again.',
     second_factor_required: 'Sign in again with your authenticator app.',

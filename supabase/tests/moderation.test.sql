@@ -157,6 +157,8 @@ set local role authenticated;
 select pg_temp.sign_in('a');
 select results_eq('select count(*)::int from public.moderation_actions', array[9], 'staff read the log');
 select throws_ok($$ delete from public.moderation_actions $$, '42501', null, 'but cannot delete it');
+select throws_ok($$ update public.moderation_actions set reason = 'nothing happened' $$, '42501', null,
+  'or change it');
 reset role;
 select throws_ok($$ update public.moderation_actions set reason = 'nothing happened' $$, 'PT403', 'log_is_read_only',
   'not even the database owner rewrites it');
