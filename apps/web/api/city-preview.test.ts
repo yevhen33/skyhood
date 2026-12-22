@@ -1,5 +1,5 @@
 import indexHtml from '../index.html?raw';
-import { cityHead, GET, placeLabel } from './city-preview';
+import { cityHead, cityText, GET, placeLabel } from './city-preview';
 
 const LVIV = { id: 702550, name: 'Lviv', country: 'Ukraine', admin1: 'Lviv Oblast' };
 
@@ -54,6 +54,21 @@ describe('city preview function', () => {
       'https://geocoding-api.open-meteo.com/v1/get'
     );
     expect(geocoderUrl.searchParams.get('id')).toBe('702550');
+  });
+
+  it('describes the city in the page for bots that run no JS', () => {
+    const text = cityText({
+      name: 'Lviv',
+      country: 'Ukraine',
+      region: 'Lviv <Oblast>',
+      timezone: 'Europe/Kyiv',
+      population: 717273
+    });
+    expect(text).toContain('<h1>Weather in Lviv, Ukraine</h1>');
+    expect(text).toContain('<li>Region: Lviv &lt;Oblast&gt;</li>');
+    expect(text).toContain('<li>Population: 717,273</li>');
+    expect(text).toContain('<li>Time zone: Europe/Kyiv</li>');
+    expect(cityText({ name: 'Monaco' })).not.toContain('<ul>');
   });
 
   it('answers 404 with the generic preview for unknown ids and bad input', async () => {

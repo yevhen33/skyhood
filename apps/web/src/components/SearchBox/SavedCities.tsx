@@ -2,10 +2,11 @@ import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'reac
 import { Link } from 'react-router';
 import { Button, classNames, FOCUS_RING, IconButton } from '@skyhood/ui';
 import { useCityTemperatures } from '../../hooks/queries';
-import { useT } from '../../i18n';
+import { useLanguage, useT } from '../../i18n';
 import { formatPlaceSubtitle, formatTemperature } from '../../lib/format';
 import { usePlacesStore, useSavedPlaces, type SavedPlace } from '../../store/placesStore';
 import { Icon, type IconName } from '../Icon/Icon';
+import { POPULAR_CITIES } from './popularCities';
 
 interface PlaceTextProps {
   place: Pick<SavedPlace, 'name' | 'region' | 'country'>;
@@ -17,6 +18,38 @@ export function PlaceText({ place }: PlaceTextProps): ReactElement {
       <span className="truncate text-base">{place.name}</span>
       <span className="truncate text-xs text-text-muted">{formatPlaceSubtitle(place)}</span>
     </span>
+  );
+}
+
+interface CityLinkProps {
+  place: Pick<SavedPlace, 'id' | 'name' | 'region' | 'country'>;
+  icon: IconName;
+  iconClassName: string;
+  temperature?: number;
+  onSelect: () => void;
+}
+
+function CityLink({
+  place,
+  icon,
+  iconClassName,
+  temperature,
+  onSelect
+}: CityLinkProps): ReactElement {
+  return (
+    <Link
+      to={`/search/${place.id}`}
+      onClick={onSelect}
+      className={classNames(
+        '-mx-2 flex min-h-14 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-sunken',
+        FOCUS_RING
+      )}>
+      <Icon name={icon} size={20} className={classNames('shrink-0', iconClassName)} />
+      <PlaceText place={place} />
+      {temperature !== undefined && (
+        <span className="text-base font-medium">{formatTemperature(temperature)}</span>
+      )}
+    </Link>
   );
 }
 
@@ -45,26 +78,17 @@ function CityList({
         {action}
       </div>
       <ul>
-        {places.map(place => {
-          const temperature = temperatures.get(place.id);
-          return (
-            <li key={place.id}>
-              <Link
-                to={`/search/${place.id}`}
-                onClick={onSelect}
-                className={classNames(
-                  '-mx-2 flex min-h-14 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-sunken',
-                  FOCUS_RING
-                )}>
-                <Icon name={icon} size={20} className={classNames('shrink-0', iconClassName)} />
-                <PlaceText place={place} />
-                {temperature !== undefined && (
-                  <span className="text-base font-medium">{formatTemperature(temperature)}</span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
+        {places.map(place => (
+          <li key={place.id}>
+            <CityLink
+              place={place}
+              icon={icon}
+              iconClassName={iconClassName}
+              temperature={temperatures.get(place.id)}
+              onSelect={onSelect}
+            />
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -144,12 +168,39 @@ export function FavoritesEditor({ onDone }: FavoritesEditorProps): ReactElement 
   );
 }
 
+interface PopularCitiesProps {
+  onSelect: () => void;
+}
+
+function PopularCities({ onSelect }: PopularCitiesProps): ReactElement {
+  const t = useT();
+  const language = useLanguage();
+  const countryNames = new Intl.DisplayNames(t.locale, { type: 'region' });
+  return (
+    <section aria-label={t.places.popular}>
+      <h2 className="text-sm font-medium text-text-muted">{t.places.popular}</h2>
+      <ul>
+        {POPULAR_CITIES.map(({ id, names, country }) => (
+          <li key={id}>
+            <CityLink
+              place={{ id, name: names[language], country: countryNames.of(country) }}
+              icon="location"
+              iconClassName="text-text-secondary"
+              onSelect={onSelect}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 interface SavedCitiesProps {
   onEdit: () => void;
   onSelect: () => void;
 }
 
-/** Favorites and recently viewed cities, shown before anything is typed. */
+/** Favorites and recently viewed cities, or popular ones, shown before anything is typed. */
 export function SavedCities({ onEdit, onSelect }: SavedCitiesProps): ReactElement {
   const t = useT();
   const favorites = useSavedPlaces('favorites');
@@ -157,6 +208,8 @@ export function SavedCities({ onEdit, onSelect }: SavedCitiesProps): ReactElemen
   const clearRecents = usePlacesStore(state => state.clearRecents);
   // A favorite is already in the list above.
   const otherRecents = recents.filter(recent => !favorites.some(({ id }) => id === recent.id));
+
+  if (favorites.length === 0 && recents.length === 0) return <PopularCities onSelect={onSelect} />;
 
   return (
     <>

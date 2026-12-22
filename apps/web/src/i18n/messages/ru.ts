@@ -405,6 +405,7 @@ export const ru: Messages = {
   },
 
   places: {
+    popular: 'Популярные города',
     favoriteCities: 'Избранные города',
     recent: 'Недавно просмотренные',
     clear: 'Очистить',
