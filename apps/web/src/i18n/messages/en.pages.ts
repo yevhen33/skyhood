@@ -14,7 +14,7 @@ export const enPages = {
       },
       security: {
         title: 'Private by design',
-        text: 'No accounts, no cookies and no tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services, and this site has no database.',
+        text: 'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services, and this site has no database.',
         textWithMonitoring:
           'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. Anonymous error reports help us fix bugs.',
         textWithAccounts:
@@ -424,7 +424,7 @@ export const enPages = {
   privacy: {
     meta: page(STATIC_PAGES['/privacy']),
     title: 'Privacy',
-    lead: 'Skyhood has no accounts, no cookies, no analytics and no database of its own. Here is exactly what leaves your browser and what stays in it.',
+    lead: 'Skyhood has no accounts, no cookies, no ad tracking and no database of its own. Here is exactly what leaves your browser and what stays in it.',
     locationTitle: 'Your location',
     locationText: (precision: number) =>
       `The Home page asks your browser for your location. If you allow it, the coordinates are rounded to ${precision} decimal places (about 1 km) before they are used, so your exact position never leaves your device. If you deny access, we show Kyiv instead.`,
@@ -441,8 +441,18 @@ export const enPages = {
     newsText:
       'The News page asks only this site, which collects the events from public US agencies. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
+    visits: {
+      title: 'Visit counts',
+      purpose:
+        'We only look at how many people visit Skyhood, from which countries and cities, and which types of pages they open, to decide what to improve and for which regions. We don’t follow what a particular person does.',
+      dataBefore: 'The counting is done by ',
+      dataAfter:
+        ', part of our hosting. For each page view it records the time, the type of page (for example “a city page”, never which city), the site you came from, your approximate place by IP address (country, region, city), and your browser, operating system and type of device.',
+      notCollected:
+        'There are no cookies, and nothing is saved in your browser. To avoid counting one visitor twice, Vercel makes a code from the browser’s request and discards it after 24 hours. Your name, email, coordinates, saved cities and search text are not sent.'
+    },
     accounts: {
-      lead: 'Weather and news work without an account. Skyhood has no cookies and no analytics. Here is exactly what leaves your browser and what stays in it.',
+      lead: 'Weather and news work without an account. Skyhood has no cookies and no ad tracking. Here is exactly what leaves your browser and what stays in it.',
       title: 'Your account',
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:

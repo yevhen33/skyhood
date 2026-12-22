@@ -8,6 +8,7 @@ import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
+import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
@@ -82,6 +83,20 @@ export default function PrivacyPage(): ReactElement {
           <p>{text.newsText}</p>
           <p>{text.hostingLogs}</p>
         </Section>
+
+        {isVisitCounterEnabled() && (
+          <Section title={text.visits.title}>
+            <p>{text.visits.purpose}</p>
+            <p>
+              {text.visits.dataBefore}
+              <ExternalLink href="https://vercel.com/docs/analytics/privacy-policy">
+                Vercel Web Analytics
+              </ExternalLink>
+              {text.visits.dataAfter}
+            </p>
+            <p>{text.visits.notCollected}</p>
+          </Section>
+        )}
 
         {isAccountsEnabled() && (
           <Section title={text.accounts.title}>
