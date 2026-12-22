@@ -18,7 +18,7 @@ export const enPages = {
         textWithMonitoring:
           'No accounts, no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. Anonymous error reports help us fix bugs.',
         textWithAccounts:
-          'Weather and news work without an account, and there are no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. An optional account keeps only what it needs, and you can delete it at any time.'
+          'Weather and news work without an account, and there are no cookies and no ad tracking. Only your approximate location (rounded to about 1 km) is sent to the weather and city-name services. An optional account keeps only what it needs, and you can delete it.'
       },
       tool: {
         title: 'Made for every screen',
@@ -264,7 +264,8 @@ export const enPages = {
     suspendedTitle: (date: string) => `Your account is suspended until ${date}`,
     bannedTitle: 'Your account is blocked',
     inactiveText:
-      "You can't change your profile, but you can still sign out or delete the account.",
+      "You can't change your profile or delete the account while it is restricted, but you can sign out.",
+    deleteRestricted: "A suspended or blocked account can't be deleted.",
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
@@ -399,7 +400,7 @@ export const enPages = {
     ],
     leavingTitle: 'Leaving',
     leaving: [
-      'You can delete your account at any time on your profile page. Its data is deleted at once, as the privacy page describes.',
+      'You can delete your account on your profile page, except while it is suspended or blocked, so that a decision of our moderators cannot be undone by signing up again. Its data is deleted at once, as the privacy page describes.',
       'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
     ],
     changesTitle: 'Changes to these terms',
@@ -448,7 +449,7 @@ export const enPages = {
       deletionBefore: 'You can delete the account on the ',
       deletionLink: 'account page',
       deletionAfter:
-        '. Everything listed here is deleted at once; technical logs expire a little later.'
+        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends.'
     },
     messagesTitle: 'Messages you send',
     messagesContent:
