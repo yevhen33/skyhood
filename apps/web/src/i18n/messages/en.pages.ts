@@ -497,6 +497,8 @@ export const enPages = {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
       units: 'your temperature, wind, precipitation and pressure units',
+      install:
+        'the day of your first visit, until we have suggested installing the app; after that, only that we did',
       locationAllowed:
         'whether you have allowed access to your location before (not the location itself)',
       places: 'your favorite and recently viewed cities',

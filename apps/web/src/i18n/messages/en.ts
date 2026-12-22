@@ -436,6 +436,15 @@ export const en = {
     text: "Showing the last loaded data. It will update when you're back online."
   },
 
+  install: {
+    action: 'Install the app',
+    title: 'Install Skyhood',
+    text: 'Opens with one tap, even offline.',
+    confirm: 'Install',
+    close: 'Close',
+    steps: ['Tap Share in the browser menu', 'Choose Add to Home Screen', 'Tap Add']
+  },
+
   updatePrompt: {
     text: 'A new version of the app is available.',
     reload: 'Reload',
