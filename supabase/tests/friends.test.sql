@@ -18,11 +18,12 @@ create function pg_temp.sign_in(letter text) returns void language sql as $$
 $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
 
-select is_empty(
-  $$ select p.oid::regprocedure from pg_proc p
+select set_eq(
+  $$ select p.oid::regprocedure::text from pg_proc p
      where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
        and has_function_privilege('anon', p.oid, 'execute') $$,
-  'guests cannot call any function'
+  array['public_news_decisions()', 'private.public_news_decisions()'],
+  'guests can call only what the news page needs (#173)'
 );
 select is_empty(
   $$ select p.oid::regprocedure from pg_proc p

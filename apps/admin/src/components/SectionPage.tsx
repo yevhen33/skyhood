@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { getMessages } from '@/i18n';
 
 interface SectionPageProps {
-  section: 'overview' | 'news' | 'messages';
+  section: 'overview' | 'messages';
 }
 
 /** A section that has its own issue (#170–#175) and isn't built yet. */

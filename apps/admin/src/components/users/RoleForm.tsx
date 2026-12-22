@@ -12,7 +12,7 @@ import { actOnPerson } from '@/app/(panel)/users/actions';
 import type { DecisionState } from '@/lib/decisionForm';
 import { ROLES, type Role } from '@/lib/personRules';
 import { MAX_DECISION_REASON_LENGTH, type ActionError } from '@/lib/reportQueue';
-import type { ReasonText } from './PersonActionButton';
+import type { ReasonText } from '@/components/ReasonButton';
 
 interface RoleFormProps {
   person: string;
