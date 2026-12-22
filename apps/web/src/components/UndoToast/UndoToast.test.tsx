@@ -42,6 +42,21 @@ describe('UndoToast', () => {
     expect(undo).not.toBeInTheDocument();
   });
 
+  it('starts a new timer after Undo was clicked', () => {
+    render(<UndoToast />);
+    removeKyiv();
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    fireEvent.pointerEnter(undo.parentElement as HTMLElement);
+    act(() => undo.focus());
+    fireEvent.click(undo);
+    expect(undo).not.toBeInTheDocument();
+
+    act(() => usePlacesStore.getState().removeFavorite(kyiv.id));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
   it('waits while the pointer is on it', () => {
     render(<UndoToast />);
     removeKyiv();

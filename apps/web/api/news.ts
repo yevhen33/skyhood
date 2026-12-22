@@ -351,7 +351,8 @@ async function searchGdacs(params: Record<string, string>): Promise<unknown[]> {
 
 const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-async function fetchGdacs(now: number): Promise<Gdacs> {
+/** `isPartial`: one of the two searches failed, so some kinds of events are missing. */
+async function fetchGdacs(now: number): Promise<Gdacs & { isPartial: boolean }> {
   const fires = async () => {
     const all: unknown[] = [];
     for (let page = 1; page <= MAX_FIRE_PAGES; page++) {
@@ -391,7 +392,10 @@ async function fetchGdacs(now: number): Promise<Gdacs> {
   }
   const found = (result: PromiseSettledResult<unknown[]>) =>
     result.status === 'fulfilled' ? result.value : [];
-  return toGdacs([...found(alerts), ...found(wildfires)], now);
+  return {
+    ...toGdacs([...found(alerts), ...found(wildfires)], now),
+    isPartial: alerts.status === 'rejected' || wildfires.status === 'rejected'
+  };
 }
 
 async function fetchEnso(): Promise<Enso> {
@@ -456,7 +460,7 @@ export async function GET(request: Request): Promise<Response> {
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
     orMissing('enso', fetchEnso(), null),
-    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [] }),
+    orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [], isPartial: false }),
     fetchDecisions().catch((error: unknown) => {
       // The news goes out without them, and the short cache asks again soon.
       console.error('News decisions failed', error);
@@ -464,7 +468,10 @@ export async function GET(request: Request): Promise<Response> {
       return [];
     })
   ]);
-  if (unavailable.length === 4) return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
+  // Its other events are shown, but people should know that some are missing.
+  if (gdacs.isPartial) unavailable.push('gdacs');
+  if (unavailable.length === 4 && !gdacs.isPartial)
+    return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
   const sorted = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events].sort(
     (a, b) => Number(b.isMajor) - Number(a.isMajor) || b.time.localeCompare(a.time)

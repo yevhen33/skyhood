@@ -67,3 +67,12 @@ export function eventTitle(event: FeedEvent, typeName: string, language: string)
     .join(' · ')
     .slice(0, 200);
 }
+
+/** Pins the feed doesn't show, usually because the event got old: they still take up a place. */
+export function pinsOutsideFeed<T extends { eventId: string; decision: string }>(
+  decisions: readonly T[],
+  feed: readonly Pick<FeedEvent, 'id'>[]
+): T[] {
+  const shown = new Set(feed.map(event => event.id));
+  return decisions.filter(({ decision, eventId }) => decision === 'pinned' && !shown.has(eventId));
+}

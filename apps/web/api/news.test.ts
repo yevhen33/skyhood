@@ -474,6 +474,31 @@ describe('GET /api/news', () => {
     expect(console.error).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['WF', 'flood'],
+    ['FL;DR', 'wildfire']
+  ])('shows the rest of GDACS and says so when only the %s search fails', async (failed, type) => {
+    mockSources({
+      usgs: down,
+      eonet: down,
+      noaa: down,
+      gdacs: url => {
+        if (url.searchParams.get('eventlist') === failed) return down();
+        return Response.json({
+          features: [
+            type === 'flood' ? gdacs({ id: 1 }) : gdacs({ type: 'WF', id: 1, hectares: 60_000 })
+          ]
+        });
+      }
+    });
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+    const body = newsResponseSchema.parse(await response.json());
+    expect(body.unavailable).toContain('gdacs');
+    expect(body.events.map(event => event.type)).toEqual([type]);
+  });
+
   it('is an error, not an empty list, when every source fails', async () => {
     mockSources({
       usgs: () => Response.json({ changed: true }),

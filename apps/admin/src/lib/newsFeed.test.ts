@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventTitle, parseFeed } from './newsFeed';
+import { eventTitle, parseFeed, pinsOutsideFeed } from './newsFeed';
 
 const quake = {
   id: 'us7000abcd',
@@ -60,5 +60,17 @@ describe('eventTitle', () => {
     expect(flood && eventTitle(flood, 'Наводнение', 'ru')).toBe(
       'Наводнение · Индонезия · Малайзия'
     );
+  });
+});
+
+describe('pinsOutsideFeed', () => {
+  it('finds pins of events that are no longer in the feed', () => {
+    const old = { eventId: 'old', decision: 'pinned' };
+    const decisions = [
+      old,
+      { eventId: 'current', decision: 'pinned' },
+      { eventId: 'hidden', decision: 'hidden' }
+    ];
+    expect(pinsOutsideFeed(decisions, [{ id: 'current' }])).toEqual([old]);
   });
 });

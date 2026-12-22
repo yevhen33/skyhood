@@ -5,7 +5,7 @@ import { ReasonButton, type ReasonText } from '@/components/ReasonButton';
 import { getLanguage, getMessages } from '@/i18n';
 import { readWebUrl } from '@/lib/env';
 import { loadDecisions, loadFeed, type NewsDecision } from '@/lib/news';
-import { eventTitle, type FeedEvent } from '@/lib/newsFeed';
+import { eventTitle, type FeedEvent, pinsOutsideFeed } from '@/lib/newsFeed';
 import { formatDate, formatWhen } from '@/lib/time';
 import { actOnNews } from './actions';
 
@@ -43,6 +43,7 @@ export default async function NewsPage(): Promise<ReactElement> {
 
   const decided = new Map((decisions ?? []).map(decision => [decision.eventId, decision]));
   const hidden = (decisions ?? []).filter(decision => decision.decision === 'hidden');
+  const oldPins = pinsOutsideFeed(decisions ?? [], feed ?? []);
   const reasonText: ReasonText = {
     reasonLabel: messages.reports.reasonLabel,
     reasonHint: messages.reports.reasonHint,
@@ -109,6 +110,22 @@ export default async function NewsPage(): Promise<ReactElement> {
     );
   };
 
+  const decisionRow = (decision: NewsDecision, undo: 'unpin' | 'unhide') => (
+    <li key={decision.eventId} className={ROW}>
+      <div className="grid min-w-0 flex-1 basis-64 gap-1">
+        <p className="font-medium wrap-anywhere">{decision.title}</p>
+        <p className="text-sm text-text-secondary wrap-anywhere">
+          {text.decidedBy(
+            decision.decidedBy || messages.users.deletedStaff,
+            formatWhen(decision.createdAt, language)
+          )}{' '}
+          · {decision.reason}
+        </p>
+      </div>
+      {button(undo, decision.eventId, decision.title)}
+    </li>
+  );
+
   return (
     <div className="grid max-w-5xl gap-6">
       <header className="grid gap-2">
@@ -140,6 +157,18 @@ export default async function NewsPage(): Promise<ReactElement> {
         )}
       </section>
 
+      {oldPins.length > 0 && (
+        <section aria-labelledby="pins-title" className={SECTION}>
+          <div className="grid gap-1 p-5 md:px-6">
+            <h2 id="pins-title" className="text-lg font-medium">
+              {text.oldPinsTitle}
+            </h2>
+            <p className="text-sm text-text-secondary">{text.oldPinsLead}</p>
+          </div>
+          <ul>{oldPins.map(decision => decisionRow(decision, 'unpin'))}</ul>
+        </section>
+      )}
+
       <section aria-labelledby="hidden-title" className={SECTION}>
         <div className="grid gap-1 p-5 md:px-6">
           <h2 id="hidden-title" className="text-lg font-medium">
@@ -156,23 +185,7 @@ export default async function NewsPage(): Promise<ReactElement> {
             {text.noHidden}
           </p>
         ) : (
-          <ul>
-            {hidden.map(decision => (
-              <li key={decision.eventId} className={ROW}>
-                <div className="grid min-w-0 flex-1 basis-64 gap-1">
-                  <p className="font-medium wrap-anywhere">{decision.title}</p>
-                  <p className="text-sm text-text-secondary wrap-anywhere">
-                    {text.decidedBy(
-                      decision.decidedBy || messages.users.deletedStaff,
-                      formatWhen(decision.createdAt, language)
-                    )}{' '}
-                    · {decision.reason}
-                  </p>
-                </div>
-                {button('unhide', decision.eventId, decision.title)}
-              </li>
-            ))}
-          </ul>
+          <ul>{hidden.map(decision => decisionRow(decision, 'unhide'))}</ul>
         )}
       </section>
     </div>

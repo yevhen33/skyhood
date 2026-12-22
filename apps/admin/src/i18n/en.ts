@@ -169,6 +169,8 @@ export const en = {
     lead: 'The events people see on the News page now. A decision reaches the site within 15 minutes.',
     currentTitle: 'On the page now',
     currentLead: 'Pinned events first, then major and recent ones. At most 3 can be pinned.',
+    oldPinsTitle: 'Pinned, not in the list above',
+    oldPinsLead: 'They still count toward the limit of 3.',
     hiddenTitle: 'Hidden',
     hiddenLead: 'Not on the site. Only staff see the reason.',
     noHidden: 'No hidden events.',
