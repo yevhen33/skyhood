@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -118,6 +118,14 @@ async function fallbackPlace(
   return { place: defaultPlace(language), fallbackSource: 'default' };
 }
 
+/** The city that stands in was chosen from favorites that have changed since. */
+function isFallbackOutdated(data: CurrentPlace | undefined): boolean {
+  if (!data?.fallbackReason) return false;
+  const [favorite] = usePlacesStore.getState().favorites;
+  const isFavorite = data.fallbackSource === 'favorite';
+  return favorite ? !isFavorite || data.place.id !== favorite.id : isFavorite;
+}
+
 /** The place at these coordinates. Without a name if the look-up fails: the forecast needs none. */
 async function placeAt(
   coords: Coordinates,
@@ -158,6 +166,17 @@ function failureOf(error: unknown): GeolocationFailure {
 export function useCurrentPlace({ enabled = true }: { enabled?: boolean } = {}) {
   const language = useLanguage();
   const queryClient = useQueryClient();
+  const firstFavoriteId = usePlacesStore(state => state.favorites[0]?.id);
+  useEffect(() => {
+    if (!enabled) return;
+    void queryClient.refetchQueries(
+      {
+        queryKey: [...CURRENT_PLACE_QUERY_KEY, language],
+        predicate: query => isFallbackOutdated(query.state.data as CurrentPlace | undefined)
+      },
+      { cancelRefetch: false }
+    );
+  }, [enabled, firstFavoriteId, language, queryClient]);
   return useQuery({
     // Per language, because the place name comes back in it.
     queryKey: [...CURRENT_PLACE_QUERY_KEY, language],
@@ -220,16 +239,19 @@ export function useLocate(): () => Promise<Place | undefined> {
       let found: CurrentPlace;
       try {
         const coords = await askForCoordinates();
-        found = await placeAt(coords, useLanguageStore.getState().language);
+        let language;
+        do {
+          // The person can switch it while the name is on its way.
+          language = useLanguageStore.getState().language;
+          found = await placeAt(coords, language);
+        } while (language !== useLanguageStore.getState().language);
       } catch (error) {
         const reason = failureOf(error);
         const cached = cachedCurrentPlace(queryClient);
         // Found earlier: still better than any other city, unless access was taken back.
         if (cached && !cached.fallbackReason && reason !== 'denied') return undefined;
-        const fallback = cached?.fallbackReason
-          ? cached
-          : await fallbackPlace(useLanguageStore.getState().language);
-        found = { ...fallback, fallbackReason: reason };
+        const { language } = useLanguageStore.getState();
+        found = { ...(await fallbackPlace(language)), fallbackReason: reason };
       }
       const { language } = useLanguageStore.getState();
       // Neither a look-up on its way nor another language's older answer may win over this one.

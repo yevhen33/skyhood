@@ -122,6 +122,50 @@ describe('HomePage', () => {
     expect(screen.getByText('Odesa: the first of your favorite cities')).toBeVisible();
   });
 
+  it('follows the favorites while a favorite city stands in', async () => {
+    const odesa = { id: 1, name: 'Odesa', latitude: 46.48, longitude: 30.73 };
+    stubLocation(inLviv, 'prompt');
+    mockWeather();
+
+    renderWithProviders(<HomePage />);
+    expect(await screen.findByRole('heading', { name: 'Berlin' })).toBeInTheDocument();
+    act(() => usePlacesStore.getState().toggleFavorite(odesa));
+    expect(await screen.findByRole('heading', { name: 'Odesa' })).toBeInTheDocument();
+    act(() => usePlacesStore.getState().toggleFavorite(odesa));
+    expect(await screen.findByRole('heading', { name: 'Berlin' })).toBeInTheDocument();
+  });
+
+  it('keeps the language of the page after a switch and a refusal', async () => {
+    stubLocation(failWith(DENIED), 'prompt');
+    mockWeather();
+
+    renderWithProviders(<HomePage />);
+    expect(await screen.findByRole('heading', { name: 'Berlin' })).toBeInTheDocument();
+    act(() => useLanguageStore.setState({ language: 'uk' }));
+    expect(await screen.findByRole('heading', { name: 'Берлін' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Визначити моє місце' }));
+
+    expect(await screen.findByText('Показуємо погоду для міста Берлін.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Берлін' })).toBeInTheDocument();
+  });
+
+  it('names the place in the language chosen while it was being found', async () => {
+    stubLocation(inLviv, 'prompt');
+    let answer: (response: Response) => void = () => {};
+    mockWeather({
+      'localityLanguage=en': () => new Promise<Response>(resolve => (answer = resolve)),
+      'localityLanguage=ru': () => jsonResponse({ city: 'Львов', countryName: 'Украина' })
+    });
+
+    renderWithProviders(<HomePage />);
+    expect(await screen.findByRole('heading', { name: 'Berlin' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Find my location' }));
+    act(() => useLanguageStore.setState({ language: 'ru' }));
+    answer(jsonResponse({ city: 'Lviv', countryName: 'Ukraine' }));
+
+    expect(await screen.findByRole('heading', { name: 'Львов' })).toBeInTheDocument();
+  });
+
   it('shows Kyiv for a time zone without a city', async () => {
     stubTimeZone('Etc/GMT+3');
     stubLocation(inLviv, 'prompt');
