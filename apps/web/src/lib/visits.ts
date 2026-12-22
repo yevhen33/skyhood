@@ -26,6 +26,7 @@ export function isVisitCounterEnabled(): boolean {
 /**
  * The type of the page instead of its address. Which city someone looks at, their search, a friend's
  * username or a sign-in code never leave the browser with a visit; nor does a mistyped address.
+ * The Referer header would repeat the full address, so vercel.json limits it to the origin.
  */
 export function visitUrl(url: string): string {
   const { origin, pathname } = new URL(url);
