@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { Avatar, CARD, classNames } from '@skyhood/ui';
+import { Avatar, CARD, classNames, TEXT_LINK } from '@skyhood/ui';
 import type { Messages } from '@/i18n/en';
 import type { Person } from '@/lib/reports';
 import {
@@ -18,6 +19,8 @@ interface ReportPanelProps {
   people: Record<string, Person>;
   staff: { id: string; role: StaffRole };
   text: Messages['reports'];
+  openCard: string;
+  errors: Messages['actionErrors'];
   language: string;
 }
 
@@ -28,6 +31,8 @@ export function ReportPanel({
   people,
   staff,
   text,
+  openCard,
+  errors,
   language
 }: ReportPanelProps): ReactElement {
   const person = people[group.personId];
@@ -73,7 +78,7 @@ export function ReportPanel({
             reasonHint: text.reasonHint,
             apply: text.apply,
             take: text.take,
-            errors: text.errors
+            errors
           }}
         />
       </div>
@@ -100,6 +105,13 @@ export function ReportPanel({
           </p>
         </div>
       </header>
+      {person && (
+        <Link
+          href={`/users/${person.id}`}
+          className={classNames(TEXT_LINK, 'justify-self-start text-sm')}>
+          {openCard}
+        </Link>
+      )}
       <ul className="flex flex-wrap gap-2" aria-label={text.columns.reason}>
         {group.reasons.map(({ reason, count }) => (
           <li key={reason} className="rounded-full bg-sunken px-3 py-1 text-xs font-medium">

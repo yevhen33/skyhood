@@ -66,6 +66,8 @@ export default async function ReportsPage({
                 people={queue.people}
                 staff={staff}
                 text={text}
+                openCard={messages.users.openCard}
+                errors={messages.actionErrors}
                 language={language}
               />
             ) : (

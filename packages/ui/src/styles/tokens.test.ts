@@ -41,5 +41,7 @@ describe.each(['light', 'dark'] as const)('%s theme', theme => {
   it('has readable text on primary and accent-soft', () => {
     expect(contrast(color('on-primary', theme), color('primary', theme))).toBeGreaterThan(4.5);
     expect(contrast(color('accent', theme), color('accent-soft', theme))).toBeGreaterThan(4.5);
+    // The danger button.
+    expect(contrast(color('on-primary', theme), color('danger', theme))).toBeGreaterThan(4.5);
   });
 });

@@ -22,3 +22,12 @@ export function formatDate(iso: string, language: string): string {
     year: 'numeric'
   });
 }
+
+export function formatDateTime(iso: string, language: string): string {
+  return new Date(iso).toLocaleString(language, {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
