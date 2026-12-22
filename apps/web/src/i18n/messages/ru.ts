@@ -410,6 +410,7 @@ export const ru: Messages = {
     share: 'Поделиться',
     linkCopied: 'Ссылка скопирована',
     linkCopyFailed: 'Не удалось скопировать ссылку',
+    popular: 'Популярные города',
     favoriteCities: 'Избранные города',
     recent: 'Недавно просмотренные',
     clear: 'Очистить',

@@ -393,6 +393,7 @@ export const en = {
     share: 'Share',
     linkCopied: 'Link copied',
     linkCopyFailed: "Couldn't copy the link",
+    popular: 'Popular cities',
     favoriteCities: 'Favorite cities',
     recent: 'Recently viewed',
     clear: 'Clear',

@@ -411,6 +411,7 @@ export const uk: Messages = {
     share: 'Поділитися',
     linkCopied: 'Посилання скопійовано',
     linkCopyFailed: 'Не вдалося скопіювати посилання',
+    popular: 'Популярні міста',
     favoriteCities: 'Обрані міста',
     recent: 'Нещодавно переглянуті',
     clear: 'Очистити',
