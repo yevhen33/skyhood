@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/alerts';
@@ -66,6 +66,8 @@ const lastSaved = () => vi.mocked(api.saveAlerts).mock.lastCall?.[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The names of the cities can't be looked up, unless a test says otherwise.
+  vi.stubGlobal('fetch', async () => Response.error());
   useUnitsStore.setState({ temperature: 'celsius', windSpeed: 'ms' });
   usePlacesStore.setState({ favorites: [], recents: [] });
   vi.mocked(push.isPushEnabled).mockReturnValue(true);
@@ -76,6 +78,8 @@ beforeEach(() => {
   vi.mocked(api.addPushDevice).mockResolvedValue();
   vi.mocked(api.turnOffAlerts).mockResolvedValue();
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 it.each(LANGUAGES)('has no accessibility violations (%s)', async language => {
   useLanguageStore.setState({ language });
@@ -208,7 +212,6 @@ it('keeps the focus in the window after the last city was picked from the search
   await waitFor(() => expect(within(dialog).queryByRole('searchbox')).toBeNull());
   expect(document.activeElement).not.toBe(document.body);
   expect(dialog).toContainElement(document.activeElement as HTMLElement);
-  vi.unstubAllGlobals();
 });
 
 it('offers no cities of the last search when the new one has no connection', async () => {
@@ -226,7 +229,6 @@ it('offers no cities of the last search when the new one has no connection', asy
   await waitFor(() => expect(within(dialog).queryByRole('button', { name: /Odesa/ })).toBeNull());
   expect(within(dialog).getByText(/Search is not answering|not responding/i)).toBeInTheDocument();
   onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
 });
 
 it('connects another browser without changing the settings', async () => {
@@ -242,6 +244,20 @@ it('follows a change of the units', async () => {
   await waitFor(() =>
     expect(lastSaved()).toMatchObject({ temperatureUnit: 'fahrenheit', windUnit: 'mph' })
   );
+  expect(api.saveAlerts).toHaveBeenCalledTimes(1);
+});
+
+it('follows the language with the names of the cities, and keeps one it cannot look up', async () => {
+  vi.stubGlobal('fetch', async (input: string | URL) =>
+    new URL(input).searchParams.get('id') === '1'
+      ? Response.json({ id: 1, name: 'Kyiv ', latitude: 50, longitude: 30 })
+      : Response.error()
+  );
+  open(settings({ places: [{ ...city(1), name: 'Київ' }, city(2)] }));
+  expect(await screen.findByRole('button', { name: /Cities/ })).toHaveTextContent('Київ, City 2');
+  await waitFor(() => expect(lastSaved()?.places).toEqual([{ ...city(1), name: 'Kyiv' }, city(2)]));
+  // Settled: loading what was saved asks for nothing more.
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)));
   expect(api.saveAlerts).toHaveBeenCalledTimes(1);
 });
 

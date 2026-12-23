@@ -12,7 +12,7 @@ import { SwitchRow } from './SwitchRow';
 /** The list of friends counts only when it is used. */
 const isSameChoice = (one: PresenceChoice, two: PresenceChoice): boolean =>
   one.setting === two.setting &&
-  (one.setting !== 'chosen' ||
+  (one.setting === 'friends' ||
     (one.chosen.length === two.chosen.length &&
       one.chosen.every(friend => two.chosen.includes(friend))));
 
@@ -25,7 +25,7 @@ interface PresenceDraft {
 
 const toDraft = ({ setting, chosen }: PresenceChoice): PresenceDraft => ({
   isShown: setting !== 'nobody',
-  onlyChosen: setting === 'chosen',
+  onlyChosen: setting === 'chosen' || (setting === 'nobody' && chosen.length > 0),
   chosen
 });
 
@@ -42,7 +42,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
   const { isShown, onlyChosen, chosen } = draft ?? toDraft(saved);
   const choice: PresenceChoice = {
     setting: !isShown ? 'nobody' : onlyChosen ? 'chosen' : 'friends',
-    chosen
+    chosen: onlyChosen ? chosen : []
   };
   const isChanged = !isSameChoice(choice, saved);
   if (draft && !isChanged) setDraft(null);

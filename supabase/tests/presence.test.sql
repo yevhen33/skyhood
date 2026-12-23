@@ -105,6 +105,13 @@ select is_empty($$ select * from public.presence_friends() $$, 'and I see nobody
 select ok(not private.may_track_presence(pg_temp.topic('a')), 'and do not track');
 select pg_temp.sign_in('b');
 select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'nobody sees me');
+select pg_temp.sign_in('a');
+select public.set_presence('nobody', array[pg_temp.id('b'), pg_temp.id('9')]);
+select results_eq($$ select friend_id from public.presence_chosen $$, array[pg_temp.id('b')],
+  'hiding can keep the choice, for friends only');
+select pg_temp.sign_in('b');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'which shows me to nobody');
+select is_empty($$ select id from public.presence_friends() where id = pg_temp.id('a') $$, 'at all');
 select throws_ok($$ select public.set_presence('everyone', null) $$, 'PT400', 'invalid_presence',
   'only known settings');
 
