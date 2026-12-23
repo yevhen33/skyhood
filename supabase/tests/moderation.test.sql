@@ -218,7 +218,7 @@ set local role authenticated;
 select pg_temp.sign_in('b', 'aal1');
 select throws_ok($$ select public.accept_friend_request(pg_temp.id('w')) $$, 'PT404', 'request_not_found',
   'a request from a banned person cannot be accepted');
-select is(public.send_friend_request(pg_temp.id('w')) #>> '{}', 'person_not_found',
+select is(public.send_friend_request(pg_temp.id('w')), 'person_not_found',
   'and asking them back does not make friends');
 set local role postgres;
 select results_eq($$ select count(*)::int from public.friendships $$, array[0], 'no friendship was made');

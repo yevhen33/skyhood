@@ -1,7 +1,8 @@
 -- The second step after count_searches: limits that a failing call can't get around.
 
 -- Requests and reports answer a refusal with its code instead of raising it. An error undoes the whole
--- call, so nothing the call wrote down would stay.
+-- call, the count of the attempt too. A caller can still make their own call fail on purpose, but then
+-- the request or report is undone with the count, and ids can't be guessed.
 
 create or replace function private.send_friend_request(person uuid)
 returns text
@@ -78,24 +79,13 @@ $$;
 
 grant execute on function private.report_person(uuid, text, text) to authenticated;
 
--- json, not text: the API can be asked to cast a text, which fails after the function has run and
--- undoes the count. The app gets the same JSON as before.
 create function public.report_person(person uuid, reason text, details text default null)
-returns json
+returns text
 language sql
 set search_path = ''
-as $$ select to_json(private.report_person(person, reason, details)); $$;
+as $$ select private.report_person(person, reason, details); $$;
 
-drop function public.send_friend_request(uuid);
-
-create function public.send_friend_request(person uuid)
-returns json
-language sql
-set search_path = ''
-as $$ select to_json(private.send_friend_request(person)); $$;
-
-grant execute on function public.report_person(uuid, text, text), public.send_friend_request(uuid)
-to authenticated;
+grant execute on function public.report_person(uuid, text, text) to authenticated;
 
 -- Same as before, but only for a search that count_search has counted.
 create or replace function private.search_people(query text)
