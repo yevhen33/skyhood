@@ -45,7 +45,27 @@ describe('people', () => {
     expect(await searchPeople('ann')).toEqual([person]);
     mockClient({ data: [{ ...person, relation: 'friend' }], error: null, status: 200 });
     expect(await loadConnections()).toEqual([{ ...person, relation: 'friend' }]);
-    expect(calls).toEqual([['search_people', { query: 'ann' }]]);
+    expect(calls).toEqual([
+      ['count_search', { query: 'ann' }],
+      ['search_people', { query: 'ann' }]
+    ]);
+  });
+
+  it('searches in a database that does not count separately yet', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'no function' }, status: 404 })
+      .mockResolvedValueOnce({ data: [], error: null, status: 200 });
+    vi.mocked(getSupabase).mockResolvedValue({ rpc } as unknown as Awaited<
+      ReturnType<typeof getSupabase>
+    >);
+    expect(await searchPeople('ann')).toEqual([]);
+  });
+
+  it('does not search past the limit', async () => {
+    const calls = mockClient({ data: null, error: { message: 'too_many_requests' }, status: 429 });
+    await expect(searchPeople('ann')).rejects.toMatchObject({ code: 'tooMany' });
+    expect(calls).toHaveLength(1);
   });
 
   it.each<[PeopleAction, unknown[]]>([
@@ -73,6 +93,29 @@ describe('people', () => {
   ])('turns %s into a code', async (message, status, code) => {
     mockClient({ data: null, error: { message }, status });
     await expect(changeConnection('ask', ME, ANN)).rejects.toMatchObject({ code, status });
+  });
+});
+
+describe('refusals that come as an answer', () => {
+  it.each([
+    ['person_not_found', 'notFound'],
+    ['username_required', 'usernameRequired']
+  ])('request: %s', async (data, code) => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(changeConnection('ask', ME, ANN)).rejects.toMatchObject({ code, status: 409 });
+  });
+
+  it.each([
+    ['person_not_found', 'notFound'],
+    ['invalid_report', 'failed']
+  ])('report: %s', async (data, code) => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(reportPerson(ANN, 'spam', '')).rejects.toMatchObject({ code });
+  });
+
+  it.each(['requested', 'friends'])('%s is a success', async data => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(changeConnection('ask', ME, ANN)).resolves.toBeUndefined();
   });
 });
 

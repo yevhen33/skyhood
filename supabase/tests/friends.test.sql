@@ -21,6 +21,13 @@ create function pg_temp.sign_in(letter text) returns void language sql as $$
 $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
 
+-- What users can't read themselves.
+create function pg_temp.hits() returns integer language sql security definer set search_path = '' as
+  $$ select hits from private.rate_limits where user_id = '00000000-0000-0000-0000-00000000000a' and action = 'search_day' $$;
+create function pg_temp.waiting() returns text[] language sql security definer set search_path = '' as
+  $$ select array_agg(prefix order by id) from private.counted_searches $$;
+grant execute on function pg_temp.hits(), pg_temp.waiting() to authenticated;
+
 -- Event triggers can't be called: a hosted project has one of Supabase's that turns on RLS.
 select set_eq(
   $$ select p.oid::regprocedure::text from pg_proc p
@@ -50,6 +57,34 @@ select is_empty('select * from public.search_people(''%%%'')', 'search has no wi
 select is_empty('select * from public.search_people(null)', 'search without a query');
 select throws_ok('select private.can_see_profile(null, null)', '42501', null, 'helpers cannot be called');
 select throws_ok('select * from private.rate_limits', '42501', null, 'limits cannot be read');
+
+-- A search counted before it runs. The limit then doesn't depend on how the search ends.
+select set_config('test.hits', pg_temp.hits()::text, true);
+select public.count_search('sky');
+select public.count_search('sky');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 2, 'counting a search counts it');
+select isnt_empty('select * from public.search_people('' @SKY '')', 'the counted search, typed another way');
+select isnt_empty('select * from public.search_people(''sky'')', 'and the one at the same time');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 2, 'neither is counted again');
+select is(pg_temp.waiting(), null, 'what was searched for is not kept');
+select isnt_empty('select * from public.search_people(''sky'')', 'a search that was not counted before');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 3, 'counts itself');
+select public.count_search('sky_c');
+select isnt_empty('select * from public.search_people(''sky_b'')', 'a search for something else');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 5, 'counts itself too');
+select public.count_search('john smith');
+select is_empty('select * from public.search_people(''john smith'')', 'a text that is no username');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 6, 'counts once');
+select throws_ok('select * from private.counted_searches', '42501', null, 'searches cannot be read');
+select throws_ok('select private.delete_old_searches()', '42501', null, 'or deleted');
+set local role postgres;
+select private.delete_old_searches();
+select is(pg_temp.waiting(), array['sky_c'], 'a search about to run stays');
+update private.counted_searches set counted_at = now() - interval '1 minute';
+select private.delete_old_searches();
+select is(pg_temp.waiting(), null, 'one that never ran is deleted');
+select isnt_empty($$ select 1 from cron.job where jobname = 'delete-old-searches' $$, 'by a scheduled job');
+set local role authenticated;
 
 -- Requests
 select throws_ok(
@@ -156,6 +191,7 @@ update private.rate_limits set hits = 30, window_start = now() where user_id = p
 set local role authenticated;
 select pg_temp.sign_in('a');
 select throws_ok('select * from public.search_people(''sky'')', 'PT429', 'too_many_requests', 'search is limited');
+select throws_ok('select public.count_search(''sky'')', 'PT429', 'too_many_requests', 'also when counted first');
 select throws_ok($$ select public.send_friend_request(pg_temp.id('b')) $$, 'PT429', 'too_many_requests', 'requests are limited');
 set local role postgres;
 update private.rate_limits set window_start = now() - interval '2 days' where user_id = pg_temp.id('a');

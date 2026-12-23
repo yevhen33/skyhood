@@ -9,16 +9,18 @@ import { getSupabase } from './supabase';
 
 export const FRIENDS_PATH = '/account/friends';
 
-// Messages that the functions in supabase/migrations raise.
+// What the functions in supabase/migrations raise. Requests and reports will answer with these codes
+// instead, so that a refused attempt is counted: `unwrap` takes both.
 const ERROR_CODES = {
   person_not_found: 'notFound',
   request_not_found: 'notFound',
   username_required: 'usernameRequired',
   account_not_active: 'notActive',
-  too_many_requests: 'tooMany'
+  too_many_requests: 'tooMany',
+  invalid_report: 'failed'
 } as const;
 
-export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES] | 'failed';
+export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 export class PeopleError extends HttpError {
   readonly code: PeopleErrorCode;
@@ -40,6 +42,10 @@ interface Result {
 
 function unwrap({ data, error, status }: Result): unknown {
   if (error) throw new PeopleError(status, error.message);
+  // The request itself succeeded, so the refusal has no status of its own.
+  if (typeof data === 'string' && Object.hasOwn(ERROR_CODES, data)) {
+    throw new PeopleError(409, data);
+  }
   return data;
 }
 
@@ -69,6 +75,9 @@ export function inviteLink(username: string): string {
 
 export async function searchPeople(query: string): Promise<Person[]> {
   const supabase = await getSupabase();
+  const counted = await supabase.rpc('count_search', { query });
+  // 404: the site is deployed a few minutes before its database, where the search counts itself.
+  if (counted.status !== 404) unwrap(counted);
   return foundPeopleSchema.parse(unwrap(await supabase.rpc('search_people', { query })));
 }
 
