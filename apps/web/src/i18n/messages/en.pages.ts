@@ -314,6 +314,8 @@ export const enPages = {
     inactiveText:
       "You can't change your profile or delete the account while it is restricted, but you can sign out.",
     deleteRestricted: "A suspended or blocked account can't be deleted.",
+    deleteReported:
+      'Our moderators are looking at a report about this account. You can delete it as soon as they have decided.',
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
@@ -450,7 +452,7 @@ export const enPages = {
     ],
     leavingTitle: 'Leaving',
     leaving: [
-      'You can delete your account on your profile page, except while it is suspended or blocked, so that a decision of our moderators cannot be undone by signing up again. Its data is deleted at once, as the privacy page describes.',
+      'You can delete your account on your profile page, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
       'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
     ],
     changesTitle: 'Changes to these terms',
@@ -513,7 +515,7 @@ export const enPages = {
       deletionBefore: 'You can delete the account on the ',
       deletionLink: 'account page',
       deletionAfter:
-        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends.'
+        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends, and an account with an open report only after our moderators have decided on it.'
     },
     messagesTitle: 'Messages you send',
     messagesContent:

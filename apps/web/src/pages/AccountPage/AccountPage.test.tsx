@@ -347,4 +347,13 @@ describe('builds with and without accounts', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
+
+  it('says why an account with an open report is kept', async () => {
+    vi.mocked(api.deleteAccount).mockRejectedValue(new api.AccountError(409, 'reported', 'kept'));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete forever' }));
+    expect(await within(dialog).findByText(/looking at a report/)).toBeVisible();
+  });
 });

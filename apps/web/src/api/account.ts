@@ -18,7 +18,7 @@ const CHECK_VIOLATION = '23514';
 const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
 export type AccountErrorCode =
-  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'failed';
+  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'reported' | 'failed';
 
 /** An HttpError, so that React Query retries it like the other APIs; only `failed` is reported. */
 export class AccountError extends HttpError {
@@ -172,19 +172,14 @@ export async function deleteAccount(): Promise<void> {
   });
   // 204 and nothing else: a captive portal can answer 200 with its own page.
   if (response.status !== 204) {
-    const isRestricted =
-      response.status === 403 &&
-      (await response.json().then(
-        (body: unknown) =>
-          typeof body === 'object' &&
-          body !== null &&
-          'error' in body &&
-          body.error === 'restricted',
-        () => false
-      ));
-    throw isRestricted
-      ? new AccountError(403, 'notActive', 'A restricted account is not deleted')
-      : new AccountError(response.status, 'failed', 'The account was not deleted');
+    const reason = await response.json().then(
+      (body: unknown) =>
+        typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined,
+      () => undefined
+    );
+    const code =
+      reason === 'restricted' ? 'notActive' : reason === 'reported' ? 'reported' : 'failed';
+    throw new AccountError(response.status, code, 'The account was not deleted');
   }
   await supabase.auth.signOut({ scope: 'local' });
 }

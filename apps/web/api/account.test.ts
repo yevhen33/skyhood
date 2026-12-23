@@ -15,10 +15,12 @@ function remove(headers: Record<string, string> = {}): Promise<Response> {
 function mockSupabase({
   user = () => Response.json({ id: USER_ID }),
   access = () => Response.json([{ status: 'active', suspended_until: null }]),
+  reports = () => Response.json(false),
   deletion = () => Response.json({})
-}: { user?: () => Response; access?: () => Response; deletion?: () => Response } = {}) {
+}: Partial<Record<'user' | 'access' | 'reports' | 'deletion', () => Response>> = {}) {
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (init.method === 'DELETE') return deletion();
+    if (url.endsWith('/rest/v1/rpc/deletion_waits')) return reports();
     return url.includes('/rest/v1/user_access') ? access() : user();
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -43,7 +45,9 @@ describe('account function', () => {
     expect(response.status).toBe(204);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
 
-    const [check, accessCheck, deletion] = fetchMock.mock.calls;
+    const [check, accessCheck, reportsCheck, deletion] = fetchMock.mock.calls;
+    expect(reportsCheck?.[0]).toBe('https://project.supabase.co/rest/v1/rpc/deletion_waits');
+    expect(reportsCheck?.[1].body).toBe(JSON.stringify({ person: USER_ID }));
     expect(accessCheck?.[0]).toBe(
       `https://project.supabase.co/rest/v1/user_access?user_id=eq.${USER_ID}&select=status%2Csuspended_until`
     );
@@ -66,6 +70,14 @@ describe('account function', () => {
     const response = await remove();
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: 'restricted' });
+    expect(fetchMock.mock.calls.some(([, init]) => init.method === 'DELETE')).toBe(false);
+  });
+
+  it('keeps an account while a report about it is open', async () => {
+    const fetchMock = mockSupabase({ reports: () => Response.json(true) });
+    const response = await remove();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'reported' });
     expect(fetchMock.mock.calls.some(([, init]) => init.method === 'DELETE')).toBe(false);
   });
 
@@ -102,6 +114,7 @@ describe('account function', () => {
     ['the check fails', { user: () => new Response(null, { status: 500 }) }],
     ['the check answers without an id', { user: () => Response.json({ id: '../other' }) }],
     ['the account check fails', { access: () => new Response(null, { status: 500 }) }],
+    ['the reports check fails', { reports: () => new Response(null, { status: 500 }) }],
     ['the deletion fails', { deletion: () => new Response(null, { status: 500 }) }]
   ])('reports a failure when %s', async (_name, answers) => {
     mockSupabase(answers);
