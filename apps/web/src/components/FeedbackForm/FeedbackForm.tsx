@@ -53,8 +53,6 @@ export function FeedbackForm({ labelledBy }: FeedbackFormProps): ReactElement {
       className="grid gap-6"
       onSubmit={handleSubmit(onSubmit)}
       noValidate>
-      <HoneypotField inputRef={honeypotRef} />
-
       <TextField
         id="feedback-name"
         label={t.forms.fullName}
@@ -115,6 +113,8 @@ export function FeedbackForm({ labelledBy }: FeedbackFormProps): ReactElement {
 
         <FormStatus status={status} sentText={text.sent} />
       </div>
+
+      <HoneypotField inputRef={honeypotRef} />
     </form>
   );
 }

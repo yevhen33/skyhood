@@ -67,6 +67,45 @@ describe('FeedbackForm', () => {
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
 
+  describe('the hidden field against bots', () => {
+    function trap(): HTMLInputElement {
+      const input = document.querySelector<HTMLInputElement>('input[name="leave-empty"]');
+      if (!input) throw new Error('The hidden field is missing');
+      return input;
+    }
+
+    async function sentTrapValue() {
+      const fetchMock = mockFetch({ '/api/contact': () => jsonResponse({ ok: true }) });
+      renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
+      await fillValidForm();
+      return async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await screen.findByText(/thank you/i);
+        const init = (fetchMock.mock.calls as unknown as [string, RequestInit][])[0]?.[1];
+        return (JSON.parse(String(init?.body)) as { website: string }).website;
+      };
+    }
+
+    it('comes last, so that autofill does not take it for the email', () => {
+      renderWithProviders(<FeedbackForm labelledBy="feedback-title" />);
+      expect([...(trap().form?.elements ?? [])].at(-1)).toBe(trap());
+    });
+
+    it('sends what a bot typed', async () => {
+      const send = await sentTrapValue();
+      trap().value = 'https://spam.example';
+      expect(await send()).toBe('https://spam.example');
+    });
+
+    it('ignores what the browser filled in', async () => {
+      const send = await sentTrapValue();
+      const input = trap();
+      input.value = 'test@example.com';
+      vi.spyOn(input, 'matches').mockImplementation(selector => selector === ':autofill');
+      expect(await send()).toBe('');
+    });
+  });
+
   it('shows progress and blocks a second submit while sending', async () => {
     let answer: (response: Response) => void = () => {};
     mockFetch({ '/api/contact': () => new Promise<Response>(resolve => (answer = resolve)) });
