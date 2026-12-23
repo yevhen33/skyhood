@@ -68,23 +68,34 @@ describe('city preview function', () => {
     const picture = 'https://weather.example/api/share-picture?id=702550&amp;lang=uk';
     expect(html).toContain(`property="og:image" content="${picture}"`);
     expect(html).toContain(`name="twitter:image" content="${picture}"`);
-    expect(html).toContain('content="https://weather.example/search/702550?lang=uk"');
-    expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
+    expect(html).toContain('content="https://weather.example/uk/search/702550"');
+    expect(html).toContain(
+      '<link rel="canonical" href="https://weather.example/uk/search/702550" />'
+    );
+    expect(html).toContain(
+      '<link rel="alternate" hreflang="ru" href="https://weather.example/ru/search/702550" />'
+    );
+    expect(html).toContain('<html lang="uk">');
+    expect(html).toContain('<h1>Погода: Львів, Україна</h1>');
+    expect(html).toContain('<a href="/uk/search">Погода в інших містах</a>');
   });
 
   it('describes the city in the page for bots that run no JS', () => {
-    const text = cityText({
-      name: 'Lviv',
-      country: 'Ukraine',
-      region: 'Lviv <Oblast>',
-      timezone: 'Europe/Kyiv',
-      population: 717273
-    });
+    const text = cityText(
+      {
+        name: 'Lviv',
+        country: 'Ukraine',
+        region: 'Lviv <Oblast>',
+        timezone: 'Europe/Kyiv',
+        population: 717273
+      },
+      'en'
+    );
     expect(text).toContain('<h1>Weather in Lviv, Ukraine</h1>');
     expect(text).toContain('<li>Region: Lviv &lt;Oblast&gt;</li>');
     expect(text).toContain('<li>Population: 717,273</li>');
     expect(text).toContain('<li>Time zone: Europe/Kyiv</li>');
-    expect(cityText({ name: 'Monaco' })).not.toContain('<ul>');
+    expect(cityText({ name: 'Monaco' }, 'en')).not.toContain('<ul>');
   });
 
   it('answers 404 with the generic preview for unknown ids and bad input', async () => {

@@ -1,4 +1,4 @@
-import { plural } from '../languages';
+import { plural } from '../languages.ts';
 import type { PageMessages } from './en.pages';
 
 export const ruPages: PageMessages = {

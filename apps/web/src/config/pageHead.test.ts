@@ -10,6 +10,7 @@ function meta(html: string, attribute: string, key: string): string | undefined 
 describe('applyPageHead', () => {
   it('sets the title, description, Open Graph and Twitter tags and canonical URL', () => {
     const html = applyPageHead(indexHtml, {
+      language: 'en',
       title: 'About · Skyhood',
       description: 'What it does.',
       url: 'https://weather.example/about'
@@ -34,6 +35,7 @@ describe('applyPageHead', () => {
       '<meta property="og:url" content="https://weather.example/" />'
     );
     const html = applyPageHead(withUrl, {
+      language: 'en',
       title: 't',
       description: 'd',
       url: 'https://weather.example/privacy'
@@ -42,11 +44,14 @@ describe('applyPageHead', () => {
   });
 
   it('leaves out the canonical link without a URL', () => {
-    expect(applyPageHead(indexHtml, { title: 't', description: 'd' })).not.toContain('canonical');
+    expect(
+      applyPageHead(indexHtml, { language: 'en', title: 't', description: 'd' })
+    ).not.toContain('canonical');
   });
 
   it('escapes text so a place name cannot inject markup', () => {
     const html = applyPageHead(indexHtml, {
+      language: 'en',
       title: 'Weather in "<script>alert(1)</script>"',
       description: 'A & B'
     });
@@ -61,6 +66,7 @@ describe('applyPageHead', () => {
   it("keeps `$` sequences in a place name literal ($&, $', $1)", () => {
     const title = "Weather in $& $' $` $1";
     const html = applyPageHead(indexHtml, {
+      language: 'en',
       title,
       description: title,
       url: 'https://weather.example/search/1?$&'
@@ -76,7 +82,9 @@ describe('applyPageHead', () => {
 
   it('fails when index.html no longer has a tag it must replace', () => {
     const broken = indexHtml.replace(/<meta\s+property="og:title"[^>]*>/, '');
-    expect(() => applyPageHead(broken, { title: 't', description: 'd' })).toThrow(/og:title/);
+    expect(() => applyPageHead(broken, { language: 'en', title: 't', description: 'd' })).toThrow(
+      /og:title/
+    );
   });
 
   it('builds titles from the app name and has a description for every static page', () => {

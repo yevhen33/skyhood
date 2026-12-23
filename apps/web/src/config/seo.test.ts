@@ -2,13 +2,12 @@ import indexHtml from '../../index.html?raw';
 import vercelConfig from '../../vercel.json';
 import { POPULAR_ELSEWHERE, POPULAR_IN_UKRAINE } from '../components/SearchBox/popularCities';
 import { LISTED_CITIES } from './cities';
+import { localizedPath } from './languagePaths';
 import { STATIC_PAGES } from './pageHead';
 import {
   absoluteHeadTags,
-  PRERENDERED_PATHS,
+  PRERENDERED_PAGES,
   resolveSiteUrl,
-  sharedHomeFile,
-  sharedHomePages,
   robotsTxt,
   sitemapXml,
   staticPageFile,
@@ -54,6 +53,34 @@ describe('sitemap.xml and absolute tags', () => {
     expect(xml).toContain('<loc>https://weather.example/search/703448</loc>');
   });
 
+  it('lists every language of a page, each with links to all of them', () => {
+    const xml = new DOMParser().parseFromString(
+      sitemapXml('https://weather.example'),
+      'application/xml'
+    );
+    expect(xml.querySelector('parsererror')).toBeNull();
+    const kyiv = [...xml.querySelectorAll('url')].filter(url =>
+      url.querySelector('loc')?.textContent?.endsWith('/search/703448')
+    );
+    expect(kyiv.map(url => url.querySelector('loc')?.textContent)).toEqual([
+      'https://weather.example/search/703448',
+      'https://weather.example/uk/search/703448',
+      'https://weather.example/ru/search/703448'
+    ]);
+    for (const url of kyiv) {
+      expect(
+        [...url.children]
+          .slice(1)
+          .map(link => [link.getAttribute('hreflang'), link.getAttribute('href')])
+      ).toEqual([
+        ['en', 'https://weather.example/search/703448'],
+        ['uk', 'https://weather.example/uk/search/703448'],
+        ['ru', 'https://weather.example/ru/search/703448'],
+        ['x-default', 'https://weather.example/search/703448']
+      ]);
+    }
+  });
+
   it('points og:image and og:url at the site', () => {
     const tags = absoluteHeadTags('https://weather.example');
     expect(tags).toContain('property="og:image" content="https://weather.example/og-image.jpg"');
@@ -66,50 +93,103 @@ describe('listed cities', () => {
     const ids = LISTED_CITIES.map(([id]) => id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { id, names } of [...POPULAR_IN_UKRAINE, ...POPULAR_ELSEWHERE]) {
-      expect(LISTED_CITIES).toContainEqual([id, names.en]);
+      expect(LISTED_CITIES).toContainEqual([id, names.en, names.uk, names.ru]);
     }
   });
 
-  it('are linked in the HTML of the search page only', () => {
+  it('are linked in the HTML of the search pages only, in their language', () => {
+    const links = {
+      'search.html': '<a href="/search/703448">Weather in Kyiv</a>',
+      'search.uk.html': '<a href="/uk/search/703448">Погода: Київ</a>',
+      'search.ru.html': '<a href="/ru/search/703448">Погода: Киев</a>'
+    };
     for (const { fileName, source } of staticPages(indexHtml, undefined)) {
-      expect(source.includes('<a href="/search/703448">Weather in Kyiv</a>')).toBe(
-        fileName === 'search.html'
-      );
+      for (const [file, link] of Object.entries(links)) {
+        expect(source.includes(link), `${file} in ${fileName}`).toBe(fileName === file);
+      }
     }
   });
 });
 
 describe('prerendered static pages', () => {
-  it('emits one HTML file per static route except "/" with its own head tags', () => {
-    const pages = staticPages(indexHtml, 'https://weather.example');
-    expect(pages.map(page => page.fileName)).toEqual([
-      'search.html',
-      'news.html',
-      'about.html',
-      'privacy.html',
-      'terms.html'
+  const built = indexHtml.replace(
+    '<!-- seo:absolute-tags -->',
+    absoluteHeadTags('https://weather.example')
+  );
+  const pages = staticPages(built, 'https://weather.example');
+  const page = (fileName: string) => pages.find(item => item.fileName === fileName)?.source ?? '';
+
+  it('has every static route in every language, except the English "/"', () => {
+    const names = ['search', 'news', 'about', 'privacy', 'terms'];
+    expect(pages.map(item => item.fileName)).toEqual([
+      ...names.map(name => `${name}.html`),
+      ...['home', ...names].map(name => `${name}.uk.html`),
+      ...['home', ...names].map(name => `${name}.ru.html`)
     ]);
-    const about = pages.find(page => page.fileName === 'about.html')?.source ?? '';
-    expect(about).toContain('<title>About · Skyhood</title>');
-    expect(about).toContain(STATIC_PAGES['/about'].description);
-    expect(about).toContain('<link rel="canonical" href="https://weather.example/about" />');
   });
 
-  it('omits canonical URLs when the site origin is unknown', () => {
-    for (const page of staticPages(indexHtml, undefined)) {
-      expect(page.source).not.toContain('rel="canonical"');
+  it('has its own head tags', () => {
+    expect(page('about.html')).toContain('<title>About · Skyhood</title>');
+    expect(page('about.html')).toContain(STATIC_PAGES['/about'].description);
+    expect(page('about.html')).toContain('<html lang="en">');
+    expect(page('about.html')).toContain(
+      '<link rel="canonical" href="https://weather.example/about" />'
+    );
+  });
+
+  it.each([
+    ['uk', 'Про проєкт'],
+    ['ru', 'О проекте']
+  ])('has head tags in %s', (language, title) => {
+    const about = page(`about.${language}.html`);
+    expect(about).toContain(`<html lang="${language}">`);
+    expect(about).toContain(`<title>${title} · Skyhood</title>`);
+    expect(about).toContain(
+      `<link rel="canonical" href="https://weather.example/${language}/about" />`
+    );
+    expect(about).toContain(
+      `property="og:url" content="https://weather.example/${language}/about"`
+    );
+    expect(about).toContain(
+      `property="og:image" content="https://weather.example/og-image.${language}.jpg"`
+    );
+    const home = page(`home.${language}.html`);
+    expect(home).toContain(`<link rel="canonical" href="https://weather.example/${language}" />`);
+    expect(home).toMatch(/property="og:title" content="Погода/);
+  });
+
+  it('links to its translations', () => {
+    for (const fileName of ['about.html', 'about.uk.html', 'about.ru.html']) {
+      for (const [hreflang, path] of [
+        ['en', '/about'],
+        ['uk', '/uk/about'],
+        ['ru', '/ru/about'],
+        ['x-default', '/about']
+      ]) {
+        expect(page(fileName)).toContain(
+          `<link rel="alternate" hreflang="${hreflang}" href="https://weather.example${path}" />`
+        );
+      }
     }
   });
 
-  it('has a vercel.json rewrite for each prerendered route, before the SPA fallback', () => {
+  it('omits addresses when the site origin is unknown', () => {
+    for (const { source } of staticPages(indexHtml, undefined)) {
+      expect(source).not.toContain('rel="canonical"');
+      expect(source).not.toContain('hreflang');
+    }
+  });
+
+  it('has a vercel.json rewrite for each page, before the SPA fallback', () => {
     const rewrites = vercelConfig.rewrites;
     const fallback = rewrites.findIndex(rewrite => rewrite.destination === '/index.html');
-    for (const path of PRERENDERED_PATHS) {
+    for (const item of PRERENDERED_PAGES) {
+      const source = localizedPath(item.path, item.language);
       const index = rewrites.findIndex(
-        rewrite => rewrite.source === path && rewrite.destination === `/${staticPageFile(path)}`
+        rewrite => rewrite.source === source && rewrite.destination === `/${staticPageFile(item)}`
       );
-      expect(index, path).toBeGreaterThanOrEqual(0);
-      expect(index, path).toBeLessThan(fallback);
+      expect(index, source).toBeGreaterThanOrEqual(0);
+      expect(index, source).toBeLessThan(fallback);
     }
   });
 });
@@ -136,6 +216,14 @@ describe('city preview rewrite (vercel.json)', () => {
     }
   });
 
+  it('treats the addresses with a language the same way', () => {
+    const localized = vercelConfig.rewrites.find(
+      item => item.destination === '/api/city-preview?id=:id&lang=:lang'
+    );
+    expect(localized?.source).toBe('/:lang(uk|ru)/search/:id(\\d+)');
+    expect(localized?.has).toEqual(rewrite?.has);
+  });
+
   it('keeps people on the static app', () => {
     for (const browser of [
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
@@ -151,35 +239,5 @@ describe('city preview rewrite (vercel.json)', () => {
     const fallback = rewrites.findIndex(item => item.destination === '/index.html');
     expect(rewrites.indexOf(rewrite as (typeof rewrites)[number])).toBeLessThan(fallback);
     expect(rewrites[fallback]?.source).toBe('/((?!assets/|sky/|api/).*)');
-  });
-});
-
-describe('shared links to the home page', () => {
-  const built = indexHtml.replace(
-    '<!-- seo:absolute-tags -->',
-    absoluteHeadTags('https://weather.example')
-  );
-
-  it.each(sharedHomePages(built, 'https://weather.example').map(page => [page.fileName, page]))(
-    '%s has the picture and the texts in its language',
-    (fileName, { source }) => {
-      const language = fileName.split('.')[1];
-      expect(source).toContain(
-        `property="og:image" content="https://weather.example/og-image.${language}.jpg"`
-      );
-      expect(source).toContain(`property="og:url" content="https://weather.example/${language}"`);
-      expect(source).toContain('<link rel="canonical" href="https://weather.example/" />');
-      expect(source).toMatch(/property="og:title" content="Погода там/);
-    }
-  );
-
-  it('are served by vercel.json, and built without a known site too', () => {
-    for (const language of ['uk', 'ru'] as const) {
-      expect(vercelConfig.rewrites).toContainEqual({
-        source: `/${language}`,
-        destination: `/${sharedHomeFile(language)}`
-      });
-    }
-    expect(sharedHomePages(indexHtml, undefined)).toHaveLength(2);
   });
 });

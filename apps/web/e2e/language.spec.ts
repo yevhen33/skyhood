@@ -89,6 +89,33 @@ test.describe('a secondary page in a Russian browser', () => {
   });
 });
 
+test('the address follows the language, and the page stays', async ({ page }) => {
+  await page.goto('/search/703448');
+  await chooseSetting(page, /Settings/, 'Українська');
+  await expect(page).toHaveURL('/uk/search/703448');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/uk\/search\/703448$/
+  );
+
+  const nav = page.getByRole('banner').getByRole('navigation');
+  await nav.getByRole('link', { name: 'Новини' }).click();
+  await expect(page).toHaveURL('/uk/news');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Новини світу');
+  await expect(nav.getByRole('link', { name: 'Новини' })).toHaveAttribute('aria-current', 'page');
+
+  await page.goBack();
+  await expect(page).toHaveURL('/uk/search/703448');
+  await chooseSetting(page, /Налаштування/, 'English');
+  await expect(page).toHaveURL('/search/703448');
+});
+
+test('an unknown address with a language shows the 404 page in it', async ({ page }) => {
+  await page.goto('/ru/no-such-page');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Страница не найдена');
+  await expect(page.locator('link[hreflang]')).toHaveCount(0);
+});
+
 test('switching the language on a secondary page translates its texts', async ({ page }) => {
   await page.goto('/privacy');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');

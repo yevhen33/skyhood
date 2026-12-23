@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState, type ReactElement } from 'react';
-import { BrowserRouter } from 'react-router';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createPersistOptions, createQueryClient } from './queryClient';
 import { refreshRestoredPlace } from './refreshRestoredPlace';
 import { ErrorBoundary } from 'react-error-boundary';
 import { AppRoutes } from './AppRoutes';
+import { LanguageRouter } from './LanguageRouter';
 import { useApplyTheme } from '../hooks/useApplyTheme';
 import { useApplyLanguage } from '../hooks/useApplyLanguage';
 
@@ -23,9 +23,9 @@ export function App(): ReactElement {
       client={queryClient}
       persistOptions={persistOptions}
       onSuccess={() => void refreshRestoredPlace(queryClient)}>
-      <BrowserRouter>
+      <LanguageRouter>
         <AppRoutes />
-      </BrowserRouter>
+      </LanguageRouter>
       {/* Extras: if one fails to load, the weather stays. */}
       {[UpdatePrompt, InstallOffer].map((Extra, index) => (
         <ErrorBoundary key={index} fallback={null}>

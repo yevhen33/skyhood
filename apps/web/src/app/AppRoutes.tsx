@@ -1,8 +1,7 @@
 import { lazy, useEffect, type ReactElement } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { Layout } from '../components/Layout/Layout';
 import HomePage from '../pages/HomePage/HomePage';
-import { SHARED_HOME_LANGUAGES, sharedHomePath } from '../config/sharedLinks';
 import { isAccountsEnabled } from '../lib/accounts';
 import { prefetchLikelyRoutes, routeModules } from './routeModules';
 
@@ -23,14 +22,6 @@ export function AppRoutes(): ReactElement {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        {/* The address only chooses the preview in messengers: the reader keeps their language. */}
-        {SHARED_HOME_LANGUAGES.map(language => (
-          <Route
-            key={language}
-            path={sharedHomePath(language)}
-            element={<Navigate to="/" replace />}
-          />
-        ))}
         <Route path="search" element={<SearchPage />} />
         <Route path="search/:id" element={<CityPage />} />
         <Route path="news" element={<NewsPage />} />
