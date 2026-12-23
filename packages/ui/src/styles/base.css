@@ -12,6 +12,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Fields show the focus with every click, so theirs is quieter: a thicker edge, not a ring. */
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+  outline-color: var(--sky-primary);
+  outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
