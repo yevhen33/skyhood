@@ -1,7 +1,10 @@
+import { SESSION_STORAGE_KEY } from './accounts';
 import {
   currentPushEndpoint,
+  dropLeftoverPush,
   getPushSupport,
   hasPushMoved,
+  PUSH_STORAGE_KEY,
   PushRefusedError,
   rememberPush,
   subscribeToPush,
@@ -97,4 +100,34 @@ it('has nothing to disconnect without a service worker', async () => {
   vi.stubGlobal('navigator', {});
   expect(await currentPushEndpoint()).toBeNull();
   await expect(unsubscribeFromPush()).resolves.toBeUndefined();
+});
+
+describe('warnings left by a session that ended by itself', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+    rememberPush(device.endpoint);
+  });
+  afterEach(() => localStorage.clear());
+
+  it('stop, and are tried again after a failure', async () => {
+    const old = subscription();
+    old.unsubscribe.mockRejectedValueOnce(new Error('push service'));
+    stubPush().getSubscription.mockResolvedValue(old);
+    await expect(dropLeftoverPush()).rejects.toThrow('push service');
+    expect(localStorage.getItem(PUSH_STORAGE_KEY)).toBe(device.endpoint);
+    await dropLeftoverPush();
+    expect(old.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem(PUSH_STORAGE_KEY)).toBeNull();
+    await dropLeftoverPush();
+    expect(old.unsubscribe).toHaveBeenCalledTimes(2);
+  });
+
+  it('stay while someone is signed in, maybe since a moment ago in another tab', async () => {
+    const current = subscription();
+    stubPush().getSubscription.mockResolvedValue(current);
+    localStorage.setItem(SESSION_STORAGE_KEY, '{}');
+    await dropLeftoverPush();
+    expect(current.unsubscribe).not.toHaveBeenCalled();
+  });
 });

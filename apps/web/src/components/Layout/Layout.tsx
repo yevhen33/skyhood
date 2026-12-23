@@ -9,6 +9,7 @@ import { ErrorState } from '../ErrorState/ErrorState';
 import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
+import { dropLeftoverPush } from '../../lib/push';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
 import { Footer } from './Footer';
@@ -28,6 +29,13 @@ export function Layout(): ReactElement {
   const previousPathRef = useRef(location.pathname);
   const announcement = useRouteAnnouncerStore(state => state.message);
   const isPresenceReady = useSignedInWhenIdle();
+
+  // Again at every start, in case it failed when the session ended.
+  useEffect(() => {
+    dropLeftoverPush().catch((error: unknown) =>
+      reportError('Failed to stop the weather warnings', error)
+    );
+  }, []);
 
   // After client-side navigation, the new page starts at the top, and focus moves to its content
   // so keyboard and screen reader users start there instead of on the link they clicked

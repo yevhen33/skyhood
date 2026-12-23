@@ -1,4 +1,5 @@
 // Push messages of this browser. The database keeps the address that the browser gets here.
+import { hasStoredSession } from './accounts';
 import { detectBrowserKind } from './browserKind';
 
 /**
@@ -97,10 +98,26 @@ export async function hasPushMoved(): Promise<boolean> {
 }
 
 export async function unsubscribeFromPush(): Promise<void> {
+  const subscription = await currentSubscription();
+  if (subscription && !(await subscription.unsubscribe())) throw new Error('Still subscribed');
+  // Only now: after a failure, dropLeftoverPush() tries again.
   try {
     localStorage.removeItem(PUSH_STORAGE_KEY);
   } catch {
     // Storage is blocked: nothing was remembered either.
   }
-  await (await currentSubscription())?.unsubscribe();
+}
+
+/**
+ * A session can end by itself, without "Sign out". The next person in this browser must not get the
+ * warnings of the last one. The session is looked up now: it may have started in another tab.
+ */
+export async function dropLeftoverPush(): Promise<void> {
+  if (hasStoredSession()) return;
+  try {
+    if (localStorage.getItem(PUSH_STORAGE_KEY) === null) return;
+  } catch {
+    return;
+  }
+  await unsubscribeFromPush();
 }
