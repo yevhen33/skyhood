@@ -1,5 +1,7 @@
 import { useState, type ReactElement } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog.tsx';
 
@@ -26,6 +28,28 @@ async function openDialog() {
 }
 
 describe('Dialog', () => {
+  it.each([false, true])('takes over a page from the server, open: %s', async open => {
+    const page = (
+      <main>
+        <Dialog open={open} onClose={() => {}} title="Settings" closeLabel="Done">
+          <p>Units</p>
+        </Dialog>
+        <p>Page</p>
+      </main>
+    );
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(page);
+    expect(container.innerHTML).toBe('<main><p>Page</p></main>');
+
+    const onRecoverableError = vi.fn();
+    const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('dialog', { name: 'Settings' })).toHaveLength(open ? 1 : 0);
+    act(() => root.unmount());
+    container.remove();
+  });
+
   it('moves focus to the title, so a tap shows no focus outline on the close button', async () => {
     await openDialog();
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus();
