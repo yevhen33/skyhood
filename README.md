@@ -44,7 +44,7 @@ The repository uses npm workspaces: the app is in `apps/web`, the shared design 
 
 ### Database
 
-Accounts (#73) are in progress: `supabase/` holds the database, and there is no hosted project yet. Weather and news don't need it.
+Accounts (#73) are in progress: `supabase/` holds the database. `skyhood-test`, a hosted project in the EU, is for the test site; production has none yet. Weather and news don't need it.
 
 `npm run db:start` runs it in Docker on ports 553xx, with Studio at http://localhost:55323. Each change is a new file from `npx supabase migration new <name> </dev/null` (without the redirect the command can wait for input); apply it with `npm run db:reset`, which also erases local data.
 
@@ -59,13 +59,13 @@ Accounts (#73) are in progress: `supabase/` holds the database, and there is no 
 - A ban or suspension works at once for everything that goes through the database, also in open sessions; the session itself ends when its token expires (1 hour)
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
-To try accounts locally, at http://localhost:8008/account and `/account/friends` (nothing links to them yet; an invite link is `/account/friends?add=<username>`):
+To try accounts locally, at http://localhost:8008/account and `/account/friends` (from the button in the header, or the first row of the settings on phones; an invite link is `/account/friends?add=<username>`):
 
 1. In Google Cloud, create an OAuth client of type _Web application_ with the redirect URI `http://127.0.0.1:55321/auth/v1/callback`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`
 3. Copy `VITE_SUPABASE_URL` (API URL), `VITE_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` there from `npx supabase status`, and restart `npm run dev`
 
-Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it, and is the only code that uses the secret key. A hosted project also needs its `https://` origin in `connect-src` in `vercel.json`. Before sign-in opens to the public, the site needs terms of use with a minimum age.
+Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it, and is the only code that uses the secret key. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write. Before sign-in opens to the public, the site needs terms of use with a minimum age.
 
 Appoint the first admin by hand, in the SQL editor:
 

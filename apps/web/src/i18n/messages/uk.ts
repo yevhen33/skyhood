@@ -57,6 +57,13 @@ export const uk: Messages = {
     short: { en: 'EN', uk: 'UA', ru: 'RU' }
   },
 
+  accountEntry: {
+    signIn: 'Увійти в акаунт',
+    open: (name: string) => `Акаунт: ${name}`,
+    signedOutHint: 'Друзі та статус «у\u00A0мережі»',
+    signedInHint: 'Профіль і друзі'
+  },
+
   settings: {
     title: 'Налаштування',
     open: (summary: string) => `Налаштування: ${summary}`

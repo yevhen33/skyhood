@@ -5,6 +5,8 @@ import { prefetchRoute } from '../../app/routeModules';
 import { APP_NAME } from '../../config/pageHead';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
+import { isAccountsEnabled } from '../../lib/accounts';
+import { AccountButton } from '../AccountEntry/AccountEntry';
 import { Icon } from '../Icon/Icon';
 import { SearchBox } from '../SearchBox/SearchBox';
 import { SettingsMenu } from '../SettingsMenu/SettingsMenu';
@@ -67,6 +69,8 @@ export function Header(): ReactElement {
                 </Link>
               )}
           <SettingsMenu />
+          {/* Phones have it in the settings: at 320 px a third button doesn't fit. */}
+          {isDesktop && isAccountsEnabled() && <AccountButton />}
         </div>
       </div>
     </header>

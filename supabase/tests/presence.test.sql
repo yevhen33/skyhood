@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -108,7 +111,7 @@ select throws_ok($$ select public.set_presence('everyone', null) $$, 'PT400', 'i
 -- An ended friendship takes the choice with it
 select pg_temp.sign_in('a');
 select public.set_presence('chosen', array[pg_temp.id('b')]);
-reset role;
+set local role postgres;
 create temp table before_unfriending as select pg_temp.topic('a') as a, pg_temp.topic('b') as b;
 delete from public.friendships where pg_temp.id('b') in (user_a, user_b);
 select is_empty($$ select * from public.presence_chosen where friend_id = pg_temp.id('b') $$,
@@ -139,7 +142,7 @@ select ok((select a <> pg_temp.topic('a') from before_repeating), 'a friend who 
 update before_repeating set a = pg_temp.topic('a');
 select public.set_presence('nobody', null);
 select ok((select a = pg_temp.topic('a') from before_repeating), 'and saving the same again does not');
-reset role;
+set local role postgres;
 update private.rate_limits set hits = 30, window_start = now()
 where user_id = pg_temp.id('d') and action = 'set_presence_hour';
 insert into private.rate_limits (user_id, action, hits) values (pg_temp.id('d'), 'hide_from:' || pg_temp.id('a'), 5);
@@ -154,7 +157,7 @@ select pg_temp.sign_in('e');
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',
   'a banned person cannot change it');
 
-reset role;
+set local role postgres;
 set local role anon;
 select throws_ok($$ select * from public.presence_friends() $$, '42501', null, 'guests get nothing');
 

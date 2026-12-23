@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -34,7 +37,7 @@ select lives_ok($$ select public.report_person(pg_temp.id('a'), 'other', '') $$,
 
 set local role anon;
 select throws_ok($$ select public.report_person(pg_temp.id('a'), 'spam') $$, '42501', null, 'guests cannot report');
-reset role;
+set local role postgres;
 
 select results_eq(
   'select reporter_id, reported_id, reason, details, status from public.reports order by id',
@@ -47,11 +50,11 @@ update public.reports set status = 'closed', decision = 'no_violation', closed_a
 set local role authenticated;
 select pg_temp.sign_in('a');
 select lives_ok($$ select public.report_person(pg_temp.id('b'), 'harassment') $$, 'a new report after the first was closed');
-reset role;
+set local role postgres;
 update private.rate_limits set hits = 10, window_start = now() where user_id = pg_temp.id('a') and action = 'report_day';
 set local role authenticated;
 select throws_ok($$ select public.report_person(pg_temp.id('c'), 'spam') $$, 'PT429', 'too_many_requests', 'reports are limited');
-reset role;
+set local role postgres;
 
 delete from auth.users where id = pg_temp.id('a');
 select results_eq(

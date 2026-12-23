@@ -5,3 +5,4 @@ package-lock.json
 .claude
 .next
 next-env.d.ts
+supabase/.temp

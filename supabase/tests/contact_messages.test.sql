@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -33,13 +36,13 @@ select throws_ok($$ insert into public.contact_messages (kind, name, email, body
 select throws_ok($$ insert into public.contact_messages (kind, name, body, status, kept) values ('idea', 'Oleg', 'x', 'read', true) $$,
   '42501', null, 'but sets no status or keep');
 select throws_ok($$ select * from public.contact_messages $$, '42501', null, 'and reads nothing back');
-reset role;
+set local role postgres;
 
 set local role anon;
 select throws_ok($$ insert into public.contact_messages (kind, name, body) values ('idea', 'Bot', 'spam') $$,
   '42501', null, 'guests cannot store messages past the function');
 select throws_ok($$ select * from public.contact_messages $$, '42501', null, 'or read them');
-reset role;
+set local role postgres;
 
 -- Reading: admins with a second factor
 
@@ -76,7 +79,7 @@ select throws_ok($$ select private.delete_old_contact_messages() $$, '42501', nu
 
 -- The cleanup after 90 days
 
-reset role;
+set local role postgres;
 update public.contact_messages set created_at = now() - interval '91 days';
 select results_eq($$ select private.delete_old_contact_messages() $$, array[2],
   'old messages are deleted');
