@@ -1,15 +1,23 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect } from 'react';
 import { useAccount } from '../../hooks/useAccount';
 import type { EntryProfile } from './AccountEntry';
 
 interface SignedInProfileProps {
-  children: (profile: EntryProfile | null) => ReactNode;
+  /** Null: the stored session has ended. */
+  onChange: (profile: EntryProfile | null) => void;
 }
 
-/** Loaded lazily, only when a session is stored: it brings supabase-js. */
-export default function SignedInProfile({ children }: SignedInProfileProps): ReactElement {
+/** Shows nothing itself. Loaded lazily, only when a session is stored: it brings supabase-js. */
+export default function SignedInProfile({ onChange }: SignedInProfileProps): null {
   const { data } = useAccount();
-  if (!data?.signedIn) return <>{children(null)}</>;
-  const { avatar, display_name, username } = data.profile;
-  return <>{children({ avatar, name: display_name ?? username ?? data.email })}</>;
+  useEffect(() => {
+    if (!data) return;
+    if (!data.signedIn) {
+      onChange(null);
+      return;
+    }
+    const { avatar, display_name, username } = data.profile;
+    onChange({ avatar, name: display_name ?? username ?? data.email });
+  }, [data, onChange]);
+  return null;
 }

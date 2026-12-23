@@ -18,7 +18,7 @@ vi.mock('../../api/account', async importOriginal => ({
   updateProfile: vi.fn(),
   updateAvatar: vi.fn(),
   deleteAccount: vi.fn(),
-  onSignedOut: vi.fn(() => () => {})
+  onUserChange: vi.fn(() => () => {})
 }));
 
 vi.mock('../../api/presence', async importOriginal => ({
@@ -229,8 +229,8 @@ describe('account page', () => {
   it('follows a sign-out in another tab', async () => {
     open();
     await screen.findByDisplayValue('Ann');
-    const announce = vi.mocked(api.onSignedOut).mock.lastCall?.[0];
-    act(() => announce?.());
+    const announce = vi.mocked(api.onUserChange).mock.lastCall?.[0];
+    act(() => announce?.(null));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
 

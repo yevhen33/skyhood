@@ -58,6 +58,7 @@ export const uk: Messages = {
   },
 
   accountEntry: {
+    title: 'Акаунт',
     signIn: 'Увійти в акаунт',
     open: (name: string) => `Акаунт: ${name}`,
     signedOutHint: 'Друзі та статус «у\u00A0мережі»',

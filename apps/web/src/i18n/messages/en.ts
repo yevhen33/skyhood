@@ -46,6 +46,7 @@ export const en = {
   },
 
   accountEntry: {
+    title: 'Account',
     signIn: 'Sign in',
     open: (name: string) => `Account: ${name}`,
     signedOutHint: 'Friends and online status',

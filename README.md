@@ -65,7 +65,7 @@ To try accounts locally, at http://localhost:8008/account and `/account/friends`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`
 3. Copy `VITE_SUPABASE_URL` (API URL), `VITE_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` there from `npx supabase status`, and restart `npm run dev`
 
-Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it, and is the only code that uses the secret key. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write. Before sign-in opens to the public, the site needs terms of use with a minimum age.
+Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it, and is the only code that uses the secret key. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write, but count rows, so run them while the project has no users. Before sign-in opens to the public, the site needs terms of use with a minimum age.
 
 Appoint the first admin by hand, in the SQL editor:
 

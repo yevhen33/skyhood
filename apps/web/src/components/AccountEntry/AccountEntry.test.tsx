@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import { SESSION_STORAGE_KEY } from '../../lib/accounts';
@@ -8,7 +8,7 @@ import { Header } from '../Layout/Header';
 vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof api>()),
   loadAccount: vi.fn(),
-  onSignedOut: vi.fn(() => () => {})
+  onUserChange: vi.fn(() => () => {})
 }));
 
 const account: api.SignedIn = {
@@ -45,12 +45,38 @@ describe('the way to the account', () => {
     expect(link).toHaveAttribute('href', '/account');
   });
 
-  it('stays a sign-in button when the profile cannot be loaded', async () => {
+  it('keeps the same link, and the focus, while the profile arrives', async () => {
+    localStorage.setItem(SESSION_STORAGE_KEY, '{}');
+    vi.mocked(api.loadAccount).mockResolvedValue(account);
+    renderWithProviders(<Header />);
+    const link = screen.getByRole('link', { name: 'Account' });
+    link.focus();
+    await waitFor(() => expect(link).toHaveAccessibleName('Account: Ann'));
+    expect(link).toHaveFocus();
+  });
+
+  it('follows a sign-out and a sign-in in another tab', async () => {
+    localStorage.setItem(SESSION_STORAGE_KEY, '{}');
+    vi.mocked(api.loadAccount).mockResolvedValue(account);
+    renderWithProviders(<Header />);
+    await screen.findByRole('link', { name: 'Account: Ann' });
+    const announce = vi.mocked(api.onUserChange).mock.lastCall?.[0];
+
+    act(() => announce?.(null));
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+
+    const bob = { ...account, id: 'user-2', profile: { ...account.profile, display_name: 'Bob' } };
+    vi.mocked(api.loadAccount).mockResolvedValue(bob);
+    act(() => announce?.('user-2'));
+    expect(await screen.findByRole('link', { name: 'Account: Bob' })).toBeInTheDocument();
+  });
+
+  it('stays a plain account button when the profile cannot be loaded', async () => {
     localStorage.setItem(SESSION_STORAGE_KEY, '{}');
     vi.mocked(api.loadAccount).mockRejectedValue(new api.AccountError(0, 'failed', 'offline'));
     renderWithProviders(<Header />);
     await waitFor(() => expect(api.loadAccount).toHaveBeenCalled());
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Account' })).toBeInTheDocument();
   });
 
   it('is the first row of the settings on phones, and closes them', async () => {

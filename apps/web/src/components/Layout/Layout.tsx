@@ -39,7 +39,16 @@ export function Layout(): ReactElement {
     if (!location.hash) window.scrollTo(0, 0);
     // The search page focuses its own field.
     if (isSearchPage) return;
-    mainRef.current?.focus({ preventScroll: true });
+    const focusMain = () => mainRef.current?.focus({ preventScroll: true });
+    // A link in a modal (the settings on phones): the page takes no focus until the modal has slid
+    // away and given the focus back to its button.
+    const modal = document.querySelector('dialog[open]');
+    if (!modal) {
+      focusMain();
+      return;
+    }
+    modal.addEventListener('close', focusMain, { once: true });
+    return () => modal.removeEventListener('close', focusMain);
   }, [location.pathname, location.hash, isSearchPage]);
 
   return (

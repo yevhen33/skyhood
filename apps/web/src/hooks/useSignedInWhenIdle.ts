@@ -4,13 +4,16 @@ import { hasStoredSession, SESSION_STORAGE_KEY, SIGNED_IN_EVENT } from '../lib/a
 /** Fallback for browsers without requestIdleCallback (Safari). */
 const IDLE_FALLBACK_MS = 2000;
 
+/** The page has been idle once: a component shown later doesn't wait again. */
+let wasIdle = false;
+
 /**
  * True once someone may be signed in and the browser is idle after loading. A sign-in that
  * finishes later, here or in another tab, counts too.
  */
 export function useSignedInWhenIdle(): boolean {
   const [hasSession, setHasSession] = useState(hasStoredSession);
-  const [isReady, setIsReady] = useState(false);
+  const [isReady, setIsReady] = useState(() => wasIdle && hasSession);
 
   useEffect(() => {
     if (hasSession) return;
@@ -28,11 +31,15 @@ export function useSignedInWhenIdle(): boolean {
 
   useEffect(() => {
     if (!hasSession) return;
+    const onIdle = () => {
+      wasIdle = true;
+      setIsReady(true);
+    };
     if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(() => setIsReady(true));
+      const id = window.requestIdleCallback(onIdle);
       return () => window.cancelIdleCallback(id);
     }
-    const timer = setTimeout(() => setIsReady(true), IDLE_FALLBACK_MS);
+    const timer = setTimeout(onIdle, IDLE_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [hasSession]);
 
