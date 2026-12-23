@@ -9,16 +9,17 @@ import { getSupabase } from './supabase';
 
 export const FRIENDS_PATH = '/account/friends';
 
-// Messages that the functions in supabase/migrations raise.
+// What the functions in supabase/migrations raise, or answer when the attempt has to be counted.
 const ERROR_CODES = {
   person_not_found: 'notFound',
   request_not_found: 'notFound',
   username_required: 'usernameRequired',
   account_not_active: 'notActive',
-  too_many_requests: 'tooMany'
+  too_many_requests: 'tooMany',
+  invalid_report: 'failed'
 } as const;
 
-export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES] | 'failed';
+export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 export class PeopleError extends HttpError {
   readonly code: PeopleErrorCode;
@@ -40,6 +41,10 @@ interface Result {
 
 function unwrap({ data, error, status }: Result): unknown {
   if (error) throw new PeopleError(status, error.message);
+  // The request itself succeeded, so the refusal has no status of its own.
+  if (typeof data === 'string' && Object.hasOwn(ERROR_CODES, data)) {
+    throw new PeopleError(409, data);
+  }
   return data;
 }
 

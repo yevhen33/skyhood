@@ -76,6 +76,29 @@ describe('people', () => {
   });
 });
 
+describe('refusals that come as an answer', () => {
+  it.each([
+    ['person_not_found', 'notFound'],
+    ['username_required', 'usernameRequired']
+  ])('request: %s', async (data, code) => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(changeConnection('ask', ME, ANN)).rejects.toMatchObject({ code, status: 409 });
+  });
+
+  it.each([
+    ['person_not_found', 'notFound'],
+    ['invalid_report', 'failed']
+  ])('report: %s', async (data, code) => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(reportPerson(ANN, 'spam', '')).rejects.toMatchObject({ code });
+  });
+
+  it.each(['requested', 'friends'])('%s is a success', async data => {
+    mockClient({ data, error: null, status: 200 });
+    await expect(changeConnection('ask', ME, ANN)).resolves.toBeUndefined();
+  });
+});
+
 describe('invites and reports', () => {
   it('builds the invite link', () => {
     expect(inviteLink('ann_1')).toBe(`${window.location.origin}/account/friends?add=ann_1`);

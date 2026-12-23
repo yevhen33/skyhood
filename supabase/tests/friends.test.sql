@@ -19,7 +19,15 @@ create function pg_temp.sign_in(letter text) returns void language sql as $$
   select set_config('request.jwt.claims',
     json_build_object('sub', pg_temp.id(letter), 'role', 'authenticated')::text, true);
 $$;
-grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
+-- Asks a stranger; false once the limit is reached.
+create function pg_temp.asks() returns boolean language plpgsql as $$
+begin
+  return public.send_friend_request(gen_random_uuid()) = 'person_not_found';
+exception when sqlstate 'PT429' then
+  return false;
+end;
+$$;
+grant execute on function pg_temp.id(text), pg_temp.sign_in(text), pg_temp.asks() to authenticated;
 
 -- Event triggers can't be called: a hosted project has one of Supabase's that turns on RLS.
 select set_eq(
@@ -60,10 +68,10 @@ select throws_ok(
   '42501', null, 'nobody can make themselves a friend');
 select is(public.send_friend_request(pg_temp.id('b')), 'requested', 'a asks b');
 select is(public.send_friend_request(pg_temp.id('b')), 'requested', 'asking again changes nothing');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('a')) $$, 'PT404', 'person_not_found', 'not yourself');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('d')) $$, 'PT404', 'person_not_found', 'not a banned person');
-select throws_ok($$ select public.send_friend_request(gen_random_uuid()) $$, 'PT404', 'person_not_found', 'not an unknown person');
-select throws_ok($$ select public.send_friend_request(null) $$, 'PT404', 'person_not_found', 'not nobody');
+select is(public.send_friend_request(pg_temp.id('a')), 'person_not_found', 'not yourself');
+select is(public.send_friend_request(pg_temp.id('d')), 'person_not_found', 'not a banned person');
+select is(public.send_friend_request(gen_random_uuid()), 'person_not_found', 'not an unknown person');
+select is(public.send_friend_request(null), 'person_not_found', 'not nobody');
 select throws_ok($$ select public.accept_friend_request(pg_temp.id('b')) $$, 'PT404', 'request_not_found',
   'a cannot accept their own request');
 
@@ -95,7 +103,7 @@ select pg_temp.sign_in('a');
 select results_eq('select username from public.search_people(''sky_b'')', $$ values ('sky_b') $$, 'friends: found by a friend');
 select pg_temp.sign_in('c');
 select is_empty('select * from public.search_people(''sky_b'')', 'friends: not found by others');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('b')) $$, 'PT404', 'person_not_found',
+select is(public.send_friend_request(pg_temp.id('b')), 'person_not_found',
   'friends: others cannot send a request');
 
 select pg_temp.sign_in('b');
@@ -134,7 +142,7 @@ select results_eq('select relation, username from public.my_people()',
 select is_empty('select * from public.search_people(''sky'')', 'the blocker does not find them');
 select pg_temp.sign_in('a');
 select is_empty('select * from public.search_people(''sky_c'')', 'they do not find the blocker');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('c')) $$, 'PT404', 'person_not_found',
+select is(public.send_friend_request(pg_temp.id('c')), 'person_not_found',
   'they cannot ask, and get the same answer as for an unknown person');
 select is_empty('select * from public.blocks', 'they are not told');
 select pg_temp.sign_in('c');
@@ -147,10 +155,17 @@ select throws_ok('select * from public.search_people(''sky'')', 'PT403', 'accoun
 select throws_ok($$ select public.send_friend_request(pg_temp.id('a')) $$, 'PT403', 'account_not_active', 'or ask');
 select lives_ok($$ select public.block_person(pg_temp.id('a')) $$, 'but can block');
 select pg_temp.sign_in('e');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('a')) $$, 'PT409', 'username_required',
+select is(public.send_friend_request(pg_temp.id('a')), 'username_required',
   'a request needs a username, so that the other side sees who asks');
 
 -- Limits
+-- Refused requests count too.
+set local role postgres;
+delete from private.rate_limits where user_id = pg_temp.id('b');
+set local role authenticated;
+select pg_temp.sign_in('b');
+select is((select count(*) from generate_series(1, 40) where pg_temp.asks()), 30::bigint,
+  'refused requests count towards the limit');
 set local role postgres;
 update private.rate_limits set hits = 30, window_start = now() where user_id = pg_temp.id('a');
 set local role authenticated;
