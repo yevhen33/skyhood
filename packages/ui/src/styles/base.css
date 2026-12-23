@@ -16,6 +16,10 @@ body {
 :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
   outline-color: var(--sky-primary);
   outline-offset: -2px;
+
+  &[aria-invalid='true'] {
+    outline-color: var(--sky-danger);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
