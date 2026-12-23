@@ -459,7 +459,7 @@ export const enPages = {
       title: 'Your account',
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
-        'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
+        'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. What you type to find people is deleted once the search has run, or within minutes if it didn’t. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       presence:
         'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
       reports:

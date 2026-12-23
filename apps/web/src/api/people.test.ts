@@ -51,6 +51,17 @@ describe('people', () => {
     ]);
   });
 
+  it('searches in a database that does not count separately yet', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'no function' }, status: 404 })
+      .mockResolvedValueOnce({ data: [], error: null, status: 200 });
+    vi.mocked(getSupabase).mockResolvedValue({ rpc } as unknown as Awaited<
+      ReturnType<typeof getSupabase>
+    >);
+    expect(await searchPeople('ann')).toEqual([]);
+  });
+
   it('does not search past the limit', async () => {
     const calls = mockClient({ data: null, error: { message: 'too_many_requests' }, status: 429 });
     await expect(searchPeople('ann')).rejects.toMatchObject({ code: 'tooMany' });

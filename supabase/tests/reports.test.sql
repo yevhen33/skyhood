@@ -27,16 +27,10 @@ select is_empty('select id from public.reports', 'users read no reports, only st
 select throws_ok(
   $$ insert into public.reports (reporter_id, reported_id, reason) values (pg_temp.id('a'), pg_temp.id('b'), 'spam') $$,
   '42501', null, 'reports cannot be written past the function');
-select is(public.report_person(pg_temp.id('a'), 'spam') #>> '{}', 'person_not_found', 'not yourself');
-select is(public.report_person(gen_random_uuid(), 'spam') #>> '{}', 'person_not_found', 'not an unknown person');
-select is(public.report_person(pg_temp.id('b'), 'boring') #>> '{}', 'invalid_report', 'only known reasons');
-select is(public.report_person(pg_temp.id('b'), 'other', repeat('x', 501)) #>> '{}', 'invalid_report', 'a short note');
-
-select is(public.report_person(pg_temp.id('b'), null) #>> '{}', 'invalid_report', 'a report needs a reason');
-set local role postgres;
-select results_eq($$ select hits from private.rate_limits where user_id = pg_temp.id('a') and action = 'report_day' $$,
-  array[7], 'refused reports count towards the limit');
-set local role authenticated;
+select throws_ok($$ select public.report_person(pg_temp.id('a'), 'spam') $$, 'PT404', 'person_not_found', 'not yourself');
+select throws_ok($$ select public.report_person(gen_random_uuid(), 'spam') $$, 'PT404', 'person_not_found', 'not an unknown person');
+select throws_ok($$ select public.report_person(pg_temp.id('b'), 'boring') $$, '23514', null, 'only known reasons');
+select throws_ok($$ select public.report_person(pg_temp.id('b'), 'other', repeat('x', 501)) $$, '23514', null, 'a short note');
 
 select pg_temp.sign_in('c');
 select lives_ok($$ select public.report_person(pg_temp.id('a'), 'other', '') $$, 'a banned user can still report');

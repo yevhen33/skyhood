@@ -9,7 +9,8 @@ import { getSupabase } from './supabase';
 
 export const FRIENDS_PATH = '/account/friends';
 
-// What the functions in supabase/migrations raise, or answer when the attempt has to be counted.
+// What the functions in supabase/migrations raise. Requests and reports will answer with these codes
+// instead, so that a refused attempt is counted: `unwrap` takes both.
 const ERROR_CODES = {
   person_not_found: 'notFound',
   request_not_found: 'notFound',
@@ -74,8 +75,9 @@ export function inviteLink(username: string): string {
 
 export async function searchPeople(query: string): Promise<Person[]> {
   const supabase = await getSupabase();
-  // The database answers only a search that it has counted.
-  unwrap(await supabase.rpc('count_search', { query }));
+  const counted = await supabase.rpc('count_search', { query });
+  // 404: the site is deployed a few minutes before its database, where the search counts itself.
+  if (counted.status !== 404) unwrap(counted);
   return foundPeopleSchema.parse(unwrap(await supabase.rpc('search_people', { query })));
 }
 
