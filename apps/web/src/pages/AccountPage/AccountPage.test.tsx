@@ -291,12 +291,32 @@ describe('account page', () => {
     vi.mocked(api.deleteAccount).mockResolvedValueOnce();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(/can’t be brought back/);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.deleteAccount).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }));
     const confirm = screen.getByRole('button', { name: 'Delete forever' });
     await userEvent.click(confirm);
     expect(await screen.findByText(/didn't work/i)).toBeVisible();
     await userEvent.click(confirm);
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  });
+
+  it('still says how the deletion went after the warning was closed and opened again', async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(api.deleteAccount).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    open();
+    const openWarning = async () =>
+      userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    await openWarning();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete forever' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openWarning();
+    expect(screen.getByRole('button', { name: 'Delete forever' })).toBeDisabled();
+    fail(new api.AccountError(502, 'failed', ''));
+    expect(await screen.findByText(/didn't work/i)).toBeVisible();
   });
 
   it('follows a sign-out in another tab', async () => {

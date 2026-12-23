@@ -321,9 +321,11 @@ export const enPages = {
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
     delete: 'Delete account',
+    deleteZone: 'Deleting the account',
+    deleteWhat: 'Your profile, friends and account settings are deleted at once.',
     deleteTitle: 'Delete your account?',
     deleteText:
-      'Your profile and everything connected to it will be deleted. This cannot be undone.',
+      'Your profile, friends and account settings will be deleted at once. They can’t be brought back, even if you sign in again with the same address.',
     deleteConfirm: 'Delete forever',
     deleting: 'Deleting…',
     cancel: 'Cancel'
