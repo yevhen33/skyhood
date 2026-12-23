@@ -53,6 +53,13 @@ describe('LanguageRouter', () => {
     expect(address()).toBe('/uk/search/702550');
   });
 
+  it('survives an address with a double slash', () => {
+    window.history.pushState(null, '', `${window.location.origin}/uk//nope`);
+    open(window.location.href, 'uk');
+    switchTo('en');
+    expect(address()).toBe('//nope');
+  });
+
   it('changes the address with the language and keeps the page as it is', async () => {
     open('/', 'en');
     await userEvent.click(screen.getByRole('button'));

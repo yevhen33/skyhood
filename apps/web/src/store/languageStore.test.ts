@@ -31,6 +31,16 @@ describe('useLanguageStore', () => {
     }
   );
 
+  it('keeps the language of the first link when nothing was chosen', async () => {
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    window.history.replaceState(null, '', '/uk/news');
+    vi.resetModules();
+    await vi.importActual('./languageStore');
+    window.history.replaceState(null, '', '/');
+    const stored = JSON.parse(localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? 'null');
+    expect(stored?.state).toEqual({ language: 'uk' });
+  });
+
   it('ignores an unsupported stored language', async () => {
     localStorage.setItem(
       LANGUAGE_STORAGE_KEY,
