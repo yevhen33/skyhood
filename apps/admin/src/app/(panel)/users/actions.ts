@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import type { DecisionState } from '@/lib/decisionForm';
 import { isPersonAction, isRole } from '@/lib/personRules';
 import { MAX_DECISION_REASON_LENGTH, toActionError } from '@/lib/reportQueue';
-import { getStaffMember } from '@/lib/staff';
+import { checkStaff } from '@/lib/staff';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +23,8 @@ export async function actOnPerson(_state: DecisionState, form: FormData): Promis
   if (!isPersonAction(action)) return { error: 'failed' };
   if (!reason) return { error: 'reason_required' };
   if (reason.length > MAX_DECISION_REASON_LENGTH) return { error: 'reason_too_long' };
-  if (!(await getStaffMember())) return { error: 'not_staff' };
+  const check = await checkStaff();
+  if ('error' in check) return check;
 
   const supabase = await createClient();
   let result;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logHref, nextDay, parseLogFilters } from './logFilters';
+import { isUsername, logHref, nextDay, parseLogFilters } from './logFilters';
 
 const ID = '0b6c1f0e-8a4e-4d61-9a43-6f1b0d3c2a11';
 
@@ -28,7 +28,6 @@ describe('parseLogFilters', () => {
     expect(
       parseLogFilters({
         staff: 'admin',
-        person: 'oleg,p)',
         action: 'drop',
         from: '2026-02-30',
         to: '22.12.2026',
@@ -36,6 +35,14 @@ describe('parseLogFilters', () => {
       })
     ).toEqual({});
     expect(parseLogFilters({ before: '1.5', action: ['ban', 'lift'] })).toEqual({});
+  });
+
+  it('keeps a person nobody can be, to say so instead of showing everything', () => {
+    expect(parseLogFilters({ person: ' @Іван Петренко ' })).toEqual({ person: 'іван петренко' });
+    expect(isUsername('іван петренко')).toBe(false);
+    expect(isUsername('oleg,p)')).toBe(false);
+    expect(isUsername('oleg_p')).toBe(true);
+    expect(parseLogFilters({ person: ' @ ' })).toEqual({});
   });
 
   it('takes an id for a person', () => {

@@ -2,7 +2,7 @@ import 'server-only';
 import type { InboxTab } from './inbox';
 import { createClient } from './supabase/server';
 
-const MAX_MESSAGES = 200;
+const PAGE_SIZE = 50;
 
 export interface ContactMessage {
   id: number;
@@ -28,18 +28,32 @@ interface MessageRecord {
   created_at: string;
 }
 
-/** Row-level security gives the messages to admins only; anyone else gets an empty list. */
-export async function loadMessages(status: InboxTab): Promise<ContactMessage[]> {
+export interface MessagePage {
+  messages: ContactMessage[];
+  /** The id to continue from, when there are older messages. */
+  nextBefore: number | null;
+}
+
+/**
+ * One page of a tab, newest first. Row-level security gives the messages to admins only; anyone else
+ * gets an empty list.
+ */
+export async function loadMessages(status: InboxTab, before: number | null): Promise<MessagePage> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from('contact_messages')
     .select('id, kind, name, email, rating, body, status, kept, created_at')
     .eq('status', status)
-    .order('created_at', { ascending: false })
-    .limit(MAX_MESSAGES)
-    .returns<MessageRecord[]>();
+    .order('id', { ascending: false })
+    .limit(PAGE_SIZE + 1);
+  if (before !== null) query = query.lt('id', before);
+  const { data, error } = await query.returns<MessageRecord[]>();
   if (error) throw new Error(`Loading messages failed: ${error.code}`);
-  return data.map(({ created_at: createdAt, ...rest }) => ({ ...rest, createdAt }));
+  const page = data.slice(0, PAGE_SIZE);
+  return {
+    messages: page.map(({ created_at: createdAt, ...rest }) => ({ ...rest, createdAt })),
+    nextBefore: data.length > PAGE_SIZE ? (page.at(-1)?.id ?? null) : null
+  };
 }
 
 export async function countNewMessages(): Promise<number> {

@@ -226,6 +226,7 @@ export const en = {
     lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
     adminsOnly: 'Only admins read messages: they contain email addresses.',
     tabsLabel: 'Messages by status',
+    pagesLabel: 'Pages of messages',
     tabs: { new: 'New', read: 'Read', archived: 'Archive' },
     newCount: (count: number) =>
       plural('en', count, { one: '1 new message', other: `${count} new messages` }),
