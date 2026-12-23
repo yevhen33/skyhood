@@ -63,6 +63,11 @@ declare
   me uuid := private.require_active_user();
   wanted text := private.search_prefix(query);
 begin
+  -- Nobody can have such a username, so there is nothing to limit.
+  if wanted is null then
+    return;
+  end if;
+
   -- Uses up one count. Two searches for the same text at once have a row each.
   delete from private.counted_searches c
   where c.id = (
@@ -74,10 +79,6 @@ begin
   );
   if not found then
     perform private.check_search_limits(me);
-  end if;
-
-  if wanted is null then
-    return;
   end if;
 
   return query

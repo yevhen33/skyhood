@@ -72,6 +72,9 @@ select is(pg_temp.hits() - current_setting('test.hits')::int, 3, 'counts itself'
 select public.count_search('sky_c');
 select isnt_empty('select * from public.search_people(''sky_b'')', 'a search for something else');
 select is(pg_temp.hits() - current_setting('test.hits')::int, 5, 'counts itself too');
+select public.count_search('john smith');
+select is_empty('select * from public.search_people(''john smith'')', 'a text that is no username');
+select is(pg_temp.hits() - current_setting('test.hits')::int, 6, 'counts once');
 select throws_ok('select * from private.counted_searches', '42501', null, 'searches cannot be read');
 select throws_ok('select private.delete_old_searches()', '42501', null, 'or deleted');
 set local role postgres;
