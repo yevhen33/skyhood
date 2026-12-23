@@ -60,7 +60,8 @@ const earthquakeSchema = z.object({
     place: z.nullable(z.string()),
     time: z.number(),
     alert: z.nullable(z.string()),
-    url: z.string().check(z.startsWith('https://'))
+    url: z.string().check(z.startsWith('https://')),
+    ids: z.optional(z.nullable(z.string()))
   }),
   geometry: z.object({ coordinates: z.tuple([z.number(), z.number()], z.number()) })
 });
@@ -107,11 +108,18 @@ const eventsSchema = z.object({ events: z.array(z.unknown()) });
 type EonetEvent = z.infer<typeof eonetEventSchema>;
 type Storm = Extract<NewsEvent, { type: 'storm' }>;
 
-/** EONET can list one storm twice: staff may have decided about it under its other id. */
+/**
+ * EONET can list one storm twice, and USGS changes the main id of an earthquake when another network
+ * takes over: staff may have decided about the event under its other id.
+ */
 type ListedEvent = NewsEvent & { otherIds?: string[] };
 
-async function request(url: string | URL, headers?: HeadersInit): Promise<Response> {
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
+async function request(
+  url: string | URL,
+  headers?: HeadersInit,
+  signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS)
+): Promise<Response> {
+  const response = await fetch(url, { headers, signal });
   if (!response.ok) throw new Error(`Status ${response.status}`);
   return response;
 }
@@ -131,11 +139,11 @@ function parseEach<T>(records: unknown[], schema: z.ZodMiniType<T>, source: News
 
 const isRecent = (time: number, days: number, now: number) => now - time <= days * DAY_MS;
 
-export function toEarthquakes(body: unknown, now: number): NewsEvent[] {
+export function toEarthquakes(body: unknown, now: number): ListedEvent[] {
   const { features } = featuresSchema.parse(body);
   return parseEach(features, earthquakeSchema, 'earthquakes').flatMap(
-    ({ id, properties, geometry }): NewsEvent[] => {
-      const { mag, alert, time, place, url, type } = properties;
+    ({ id, properties, geometry }): ListedEvent[] => {
+      const { mag, alert, time, place, url, type, ids } = properties;
       // The feed also has explosions and the like.
       if (type !== 'earthquake' || mag === null) return [];
       const isMajor = mag >= MAJOR_MAGNITUDE || alert === 'orange' || alert === 'red';
@@ -143,8 +151,11 @@ export function toEarthquakes(body: unknown, now: number): NewsEvent[] {
       const days = isMajor ? MAJOR_EARTHQUAKE_DAYS : EARTHQUAKE_DAYS;
       if (!isImportant || !isRecent(time, days, now)) return [];
       const [longitude, latitude] = geometry.coordinates;
+      // ",us6000uezj,aka2026xvdqji,"
+      const otherIds = ids?.split(',').filter(other => other !== '' && other !== id) ?? [];
       return [
         {
+          ...(otherIds.length > 0 && { otherIds }),
           type: 'earthquake',
           id,
           isMajor,
@@ -327,7 +338,7 @@ export function toEnso(html: string): Enso {
   return { ...common, phase: 'neutral', stage: null };
 }
 
-async function fetchEarthquakes(now: number): Promise<NewsEvent[]> {
+async function fetchEarthquakes(now: number): Promise<ListedEvent[]> {
   return toEarthquakes(await (await request(USGS_URL)).json(), now);
 }
 
@@ -344,10 +355,13 @@ async function fetchStormsAndVolcanoes(now: number): Promise<ListedEvent[]> {
 /** GDACS asks API users to be known, and an address helps if something goes wrong. */
 const GDACS_HEADERS = { 'User-Agent': 'Skyhood (+https://github.com/yevhen33/skyhood)' };
 
-async function searchGdacs(params: Record<string, string>): Promise<unknown[]> {
+async function searchGdacs(
+  params: Record<string, string>,
+  signal?: AbortSignal
+): Promise<unknown[]> {
   const url = new URL(GDACS_URL);
   url.search = new URLSearchParams({ ...params, pagesize: String(GDACS_PAGE_SIZE) }).toString();
-  const response = await request(url, GDACS_HEADERS);
+  const response = await request(url, GDACS_HEADERS, signal);
   // "No events" is an empty answer.
   if (response.status === 204) return [];
   return featuresSchema.parse(await response.json()).features;
@@ -355,30 +369,35 @@ async function searchGdacs(params: Record<string, string>): Promise<unknown[]> {
 
 const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-/** `isPartial`: one of the two searches failed, so some kinds of events are missing. */
+/** `isPartial`: a search or a page of it failed, so some events may be missing. */
 async function fetchGdacs(now: number): Promise<Gdacs & { isPartial: boolean }> {
   const fires = async () => {
     const all: unknown[] = [];
+    // One deadline for all pages: the whole answer waits for the slowest source.
+    const deadline = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
     for (let page = 1; page <= MAX_FIRE_PAGES; page++) {
       let features: unknown[];
       try {
-        features = await searchGdacs({
-          eventlist: 'WF',
-          alertlevel: 'Green;Orange;Red',
-          fromdate: day(now - FIRE_DAYS * DAY_MS),
-          todate: day(now),
-          pagenumber: String(page)
-        });
+        features = await searchGdacs(
+          {
+            eventlist: 'WF',
+            alertlevel: 'Green;Orange;Red',
+            fromdate: day(now - FIRE_DAYS * DAY_MS),
+            todate: day(now),
+            pagenumber: String(page)
+          },
+          deadline
+        );
       } catch (error) {
-        // The pages that arrived are still the largest fires: keep them.
         if (page === 1) throw error;
+        // Pages aren't sorted by size, so a large fire can be on the one that is missing.
         console.error(`GDACS wildfire page ${page} failed`, error);
-        break;
+        return { features: all, isComplete: false };
       }
       all.push(...features);
       if (features.length < GDACS_PAGE_SIZE) break;
     }
-    return all;
+    return { features: all, isComplete: true };
   };
   // Floods and droughts don't depend on the wildfire pages, nor those on them.
   const [alerts, wildfires] = await Promise.allSettled([
@@ -394,11 +413,12 @@ async function fetchGdacs(now: number): Promise<Gdacs & { isPartial: boolean }> 
   for (const result of [alerts, wildfires]) {
     if (result.status === 'rejected') console.error('GDACS search failed', result.reason);
   }
-  const found = (result: PromiseSettledResult<unknown[]>) =>
-    result.status === 'fulfilled' ? result.value : [];
+  const foundAlerts = alerts.status === 'fulfilled' ? alerts.value : [];
+  const foundFires = wildfires.status === 'fulfilled' ? wildfires.value.features : [];
   return {
-    ...toGdacs([...found(alerts), ...found(wildfires)], now),
-    isPartial: alerts.status === 'rejected' || wildfires.status === 'rejected'
+    ...toGdacs([...foundAlerts, ...foundFires], now),
+    isPartial:
+      alerts.status === 'rejected' || wildfires.status === 'rejected' || !wildfires.value.isComplete
   };
 }
 

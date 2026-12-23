@@ -99,7 +99,8 @@ export const enPages = {
       earthquakes: 'The earthquake service is not answering right now.',
       stormsAndVolcanoes: 'The storm and volcano service is not answering right now.',
       enso: 'The El Niño service is not answering right now.',
-      gdacs: 'The flood, wildfire and drought service is not answering right now.'
+      // Often only a part of it failed, so it doesn't say that the service is down.
+      gdacs: 'Some floods, wildfires and droughts may be missing right now.'
     },
     drought: {
       title: 'Severe drought',

@@ -105,7 +105,7 @@ describe('NewsPage', () => {
   it('says when GDACS is missing, without a drought card', async () => {
     renderNews({ events: [], droughts: [], unavailable: ['gdacs'] }, '/news?type=flood');
     expect(
-      await screen.findByText('The flood, wildfire and drought service is not answering right now.')
+      await screen.findByText('Some floods, wildfires and droughts may be missing right now.')
     ).toBeInTheDocument();
     expect(screen.queryByText('Severe drought')).not.toBeInTheDocument();
   });
