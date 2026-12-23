@@ -83,7 +83,8 @@ export async function GET(request: Request): Promise<Response> {
     const index = await fetch(new URL('/index.html', requestUrl.origin), {
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS)
     });
-    if (!index.ok) return new Response('Not found', { status: 404 });
+    // Also a 404: the page is part of every deployment, so its absence says nothing about the city.
+    if (!index.ok) throw new Error(`Status ${index.status}`);
     indexHtml = await index.text();
   } catch (error) {
     // Not cached anywhere, so the next bot gets a real preview.
