@@ -11,7 +11,7 @@ const HOUR = 3600;
 const HOURS_AHEAD = 12;
 const DAY_HOURS = 24;
 
-const HEAT = 32;
+export const HEAT = 32;
 const HEAT_ABOVE_USUAL = 4;
 const HARD_FROST = -15;
 const HARD_FROST_BELOW_USUAL = 5;

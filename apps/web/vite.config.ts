@@ -166,7 +166,9 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // The app shell is index.html; the per-route copies exist only for bots.
-        globIgnores: PRERENDERED_PAGES.map(staticPageFile),
+        globIgnores: [...PRERENDERED_PAGES.map(staticPageFile), 'push.js'],
+        // Shows the weather warnings.
+        importScripts: ['push.js'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching

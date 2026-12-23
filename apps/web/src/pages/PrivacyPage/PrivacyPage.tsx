@@ -9,6 +9,7 @@ import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
+import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
 import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -43,7 +44,8 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: LOCATION_ALLOWED_STORAGE_KEY, purpose: 'locationAllowed' },
   { key: INSTALL_STORAGE_KEY, purpose: 'install' },
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
-  { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' }
+  { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' },
+  ...(isPushEnabled() ? [{ key: PUSH_STORAGE_KEY, purpose: 'push' } as const] : [])
 ];
 
 interface ExternalLinkProps {
@@ -106,6 +108,7 @@ export default function PrivacyPage(): ReactElement {
             <p>{text.accounts.data}</p>
             <p>{text.accounts.friends}</p>
             <p>{text.accounts.presence}</p>
+            {isPushEnabled() && <p>{text.accounts.alerts}</p>}
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
             <p>

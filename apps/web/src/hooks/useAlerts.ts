@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  addPushDevice,
+  AlertsError,
+  loadAlerts,
+  saveAlerts,
+  turnOffAlerts,
+  type AlertReaderSettings,
+  type AlertSettings,
+  type OwnAlerts
+} from '../api/alerts';
+import { useLanguage } from '../i18n';
+import { reportError } from '../lib/monitoring';
+import {
+  currentPushEndpoint,
+  hasPushMoved,
+  PushRefusedError,
+  rememberPush,
+  subscribeToPush,
+  unsubscribeFromPush
+} from '../lib/push';
+import { useUnitsStore } from '../store/unitsStore';
+import { PEOPLE_QUERY_KEY } from './usePeople';
+
+interface AlertsHere extends OwnAlerts {
+  /** Whether this browser gets the warnings. */
+  isHere: boolean;
+}
+
+// Under the people key: signing out forgets them.
+const alertsKey = (me: string) => [...PEOPLE_QUERY_KEY, 'alerts', me];
+
+async function loadAlertsHere(me: string): Promise<AlertsHere> {
+  const [alerts, endpoint] = await Promise.all([loadAlerts(me), currentPushEndpoint()]);
+  return { ...alerts, isHere: endpoint !== null && alerts.endpoints.includes(endpoint) };
+}
+
+export function useAlerts(me: string) {
+  return useQuery({
+    queryKey: alertsKey(me),
+    queryFn: () => loadAlertsHere(me),
+    // Maybe changed on another device in the meantime.
+    refetchOnWindowFocus: true
+  });
+}
+
+/** What the server needs to know to write in the person's language, units and time. */
+export function useAlertReader(): AlertReaderSettings {
+  const language = useLanguage();
+  const temperatureUnit = useUnitsStore(state => state.temperature);
+  const windUnit = useUnitsStore(state => state.windSpeed);
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return { language, temperatureUnit, windUnit, timeZone };
+}
+
+/** What changes, worked out from the settings as they are: another device may have changed the rest. */
+export type AlertsChange = (settings: AlertSettings) => Partial<AlertSettings>;
+
+interface AlertsMutation<Variables> {
+  run: (variables: Variables) => Promise<void>;
+  /** What to show before the answer. */
+  preview?: (alerts: AlertsHere, variables: Variables) => AlertsHere;
+}
+
+/**
+ * All changes go one after another. After the last of them the stored settings are read again, and
+ * `failure` tells whether something couldn't be saved: `count` goes up each time.
+ */
+function useAlertsMutation<Variables>(me: string, { run, preview }: AlertsMutation<Variables>) {
+  const queryClient = useQueryClient();
+  const queryKey = alertsKey(me);
+  const mutationKey = ['change', ...queryKey];
+  const errorRef = useRef<Error | null>(null);
+  const [failure, setFailure] = useState<{ count: number; error: Error | null }>({
+    count: 0,
+    error: null
+  });
+  const { mutate, isPending } = useMutation({
+    mutationKey,
+    scope: { id: mutationKey.join() },
+    mutationFn: run,
+    onMutate: async variables => {
+      setFailure(({ count }) => ({ count, error: null }));
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<AlertsHere>(
+        queryKey,
+        alerts => alerts && (preview?.(alerts, variables) ?? alerts)
+      );
+    },
+    onError: error => {
+      errorRef.current = error;
+      if (error instanceof PushRefusedError) return;
+      reportError('Failed to change the weather warnings', error);
+    },
+    onSettled: async () => {
+      // This one still counts.
+      if (queryClient.isMutating({ mutationKey }) === 1) {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      const error = errorRef.current;
+      errorRef.current = null;
+      if (error) setFailure(({ count }) => ({ count: count + 1, error }));
+    }
+  });
+  return { mutate, isPending, failure };
+}
+
+/** Saves a change at once and shows it before the answer. */
+export function useSaveAlerts(me: string) {
+  return useAlertsMutation<AlertsChange>(me, {
+    run: async change => {
+      const { settings } = await loadAlerts(me);
+      // Null: turned off on another device.
+      if (settings) await saveAlerts({ ...settings, ...change(settings) });
+    },
+    preview: ({ settings, ...alerts }, change) => ({
+      ...alerts,
+      settings: settings && { ...settings, ...change(settings) }
+    })
+  });
+}
+
+async function connectThisBrowser(): Promise<void> {
+  const device = await subscribeToPush();
+  await addPushDevice(device);
+  rememberPush(device.endpoint);
+}
+
+/** Turns the warnings on with these settings. */
+export function useTurnOnAlerts(me: string) {
+  return useAlertsMutation<AlertSettings>(me, {
+    run: async settings => {
+      const device = await subscribeToPush();
+      await saveAlerts(settings);
+      await addPushDevice(device);
+      rememberPush(device.endpoint);
+    }
+  });
+}
+
+/** Adds this browser to the ones that get the warnings. */
+export function useConnectAlerts(me: string) {
+  return useAlertsMutation<undefined>(me, { run: connectThisBrowser });
+}
+
+export function useTurnOffAlerts(me: string) {
+  return useAlertsMutation<undefined>(me, {
+    run: async () => {
+      await turnOffAlerts(me);
+      await unsubscribeFromPush();
+    },
+    preview: alerts => ({ ...alerts, settings: null })
+  });
+}
+
+/**
+ * Browsers give a subscription a new address now and then, and warnings to the old one are lost. So
+ * the app tells the new one when it opens.
+ */
+export function useKeepPushAddress(isSignedIn: boolean): void {
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const update = async () => {
+      if (!(await hasPushMoved())) return;
+      try {
+        await connectThisBrowser();
+      } catch (error) {
+        // Turned off on another device: nothing to keep.
+        if (error instanceof AlertsError && error.status === 409) await unsubscribeFromPush();
+        else throw error;
+      }
+    };
+    update().catch((error: unknown) => reportError('Failed to renew the push address', error));
+  }, [isSignedIn]);
+}

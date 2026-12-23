@@ -253,6 +253,43 @@ export const enPages = {
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
     visibility: 'Who can see your profile',
     visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    alerts: {
+      title: 'Weather warnings',
+      text: 'They come to your phone or computer even when Skyhood is closed.',
+      kindsTitle: 'What about',
+      kinds: { storm: 'Storm', wind: 'Strong wind', heat: 'Heat', frost: 'Frost', rain: 'Rain' },
+      kindHints: {
+        storm: 'when it is likely in the next 12 hours',
+        wind: (speed: string) => `gusts from ${speed}, if that is unusual for the city`,
+        heat: (temperature: string) => `from ${temperature}, if that is unusual for the city`,
+        frost: 'the first one, or an unusually hard one',
+        rain: 'any noticeable rain'
+      },
+      noKinds: 'Nothing chosen: no warnings will come',
+      placesTitle: 'Cities',
+      placesHint: (count: number) => `Up to ${count} cities.`,
+      noPlaces: 'Choose at least one city',
+      search: 'Find another city',
+      searching: 'Searching…',
+      notFound: 'No such city found',
+      searchFailed: 'The search is not answering. Try again later.',
+      quietTitle: 'Do not disturb',
+      quietFrom: 'From',
+      quietTo: 'Until',
+      quietHint:
+        'Nothing comes during these hours. If the danger is still ahead, the warning comes after them. The same time twice turns them off.',
+      noQuiet: 'Off',
+      notHere: 'This browser does not get them.',
+      connect: 'Turn on here',
+      install: 'On iPhone and iPad the warnings come only to the app on the Home Screen:',
+      installThen: 'Then open Skyhood from there and turn the warnings on.',
+      blocked:
+        'Notifications for this site are blocked. Allow them in the settings of your browser, then come back.',
+      unsupported: 'This browser does not support push notifications.',
+      failed: "That didn't work. Please try again in a few minutes.",
+      note: 'They are calculated from the forecast and can be late or missing. Not an official warning service.',
+      benefit: 'With an account, Skyhood can warn you about storms, strong wind, heat and frost.'
+    },
     presence: {
       title: 'Online status',
       label: 'Who sees that I’m online',
@@ -377,7 +414,7 @@ export const enPages = {
     meta: page(STATIC_PAGES['/terms']),
     title: 'Terms of use',
     lead: 'Skyhood is a free weather app made by an independent developer. These are the rules for using it.',
-    updated: 'Last updated on 21 December 2026.',
+    updated: 'Last updated on 23 December 2026.',
     serviceTitle: 'What Skyhood is',
     service: [
       'Skyhood shows weather forecasts, air quality and news about natural events around the world. It is free, has no ads, and its code is open on GitHub.',
@@ -387,6 +424,7 @@ export const enPages = {
     warnings: [
       'Weather forecasts come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
+      'Weather warnings are calculated from the forecast. They can be wrong, come late or not at all.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
     ],
     accountsTitle: 'Accounts',
@@ -462,6 +500,8 @@ export const enPages = {
         'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. What you type to find people is deleted once the search has run, or within minutes if it didn’t. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       presence:
         'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
+      alerts:
+        'If you turn on weather warnings, we store what to warn about, up to five cities, your quiet hours, time zone, language and units, the address that your browser gets for push messages, and when a warning about each city was last sent. The text goes encrypted through the push service of your browser (Google, Apple, Mozilla or Microsoft), which sees when it was sent, but can not read it. Turning the warnings off deletes all of this.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:
@@ -503,6 +543,7 @@ export const enPages = {
       locationAllowed:
         'whether you have allowed access to your location before (not the location itself)',
       places: 'your favorite and recently viewed cities',
+      push: 'the address for weather warnings, while they are on in this browser',
       queryCache:
         'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'
     },
