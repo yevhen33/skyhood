@@ -69,7 +69,8 @@ export async function savePresence(presence: PresenceChoice): Promise<void> {
   unwrap(
     await supabase.rpc('set_presence', {
       visibility: presence.setting,
-      chosen: presence.setting === 'chosen' ? presence.chosen : []
+      // Kept while the status is hidden, for when it is shown again.
+      chosen: presence.setting === 'friends' ? [] : presence.chosen
     })
   );
 }

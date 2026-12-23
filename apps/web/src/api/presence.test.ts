@@ -125,7 +125,7 @@ describe('presence', () => {
     expect(client.channel).toHaveBeenCalledTimes(2);
   });
 
-  it('sends the chosen friends only with the chosen setting', async () => {
+  it('sends the chosen friends, also while the status is hidden', async () => {
     const client = fakeClient();
     client.rpc.mockResolvedValue({ data: null, error: null, status: 204 });
     await savePresence({ setting: 'friends', chosen: ['ann'] });
@@ -136,6 +136,11 @@ describe('presence', () => {
     await savePresence({ setting: 'chosen', chosen: ['ann'] });
     expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
       visibility: 'chosen',
+      chosen: ['ann']
+    });
+    await savePresence({ setting: 'nobody', chosen: ['ann'] });
+    expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
+      visibility: 'nobody',
       chosen: ['ann']
     });
   });

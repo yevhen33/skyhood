@@ -16,6 +16,7 @@ import {
   useTurnOnAlerts,
   type AlertsChange
 } from '../../hooks/useAlerts';
+import { usePlaceNames } from '../../hooks/queries';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { getPushSupport, isPushEnabled, PushRefusedError } from '../../lib/push';
@@ -180,6 +181,24 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
       sync(() => ({ language, temperatureUnit, windUnit, timeZone }));
     }
   }, [isOutdated, hasSaveFailed, sync, language, temperatureUnit, windUnit, timeZone]);
+
+  // The names of the cities go into the warnings, so they follow the language as well.
+  const cities = (canEdit && settings?.places) || [];
+  const names = usePlaceNames(cities.map(city => city.id));
+  // A string, so that the effect runs only when a name differs.
+  const renamed = JSON.stringify(
+    cities.flatMap(({ id, name }, index) => {
+      const current = names[index];
+      return current && current !== name ? [[id, current]] : [];
+    })
+  );
+  useEffect(() => {
+    const newNames = new Map(JSON.parse(renamed) as [number, string][]);
+    if (newNames.size === 0 || hasSaveFailed) return;
+    sync(({ places }) => ({
+      places: places.map(place => ({ ...place, name: newNames.get(place.id) ?? place.name }))
+    }));
+  }, [renamed, hasSaveFailed, sync]);
 
   // Until it loads, or if it can't, the card waits: the rest of the account works without it.
   if (!alerts || (!settings && !canEdit)) return null;

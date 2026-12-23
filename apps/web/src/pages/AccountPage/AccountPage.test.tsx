@@ -261,6 +261,30 @@ describe('account page', () => {
     await waitFor(() => expect(show).not.toBeChecked());
   });
 
+  it('remembers the chosen friends while the status is hidden', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = open();
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+      setting: 'chosen',
+      chosen: ['dan'],
+      topic: 'presence:1'
+    });
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    await act(() => queryClient.invalidateQueries());
+    const show = within(card).getByRole('switch', { name: SHOW });
+    await user.click(show);
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(presenceApi.savePresence).toHaveBeenLastCalledWith({
+      setting: 'nobody',
+      chosen: ['dan']
+    });
+    expect(await within(card).findByText('Saved')).toBeVisible();
+
+    await user.click(show);
+    expect(within(card).getByRole('switch', { name: ONLY_CHOSEN })).toBeChecked();
+    expect(within(card).getByRole('switch', { name: 'Dan' })).toBeChecked();
+  });
+
   it('follows a profile changed on another device, but keeps what is being typed', async () => {
     const { queryClient } = open();
     await screen.findByDisplayValue('Ann');
