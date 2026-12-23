@@ -10,13 +10,13 @@ import { Icon, type IconName } from '../../components/Icon/Icon';
 import {
   useAlertReader,
   useAlerts,
+  useCityNames,
   useConnectAlerts,
   useSaveAlerts,
   useTurnOffAlerts,
   useTurnOnAlerts,
   type AlertsChange
 } from '../../hooks/useAlerts';
-import { usePlaceNames } from '../../hooks/queries';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { getPushSupport, isPushEnabled, PushRefusedError } from '../../lib/push';
@@ -184,11 +184,11 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
 
   // The names of the cities go into the warnings, so they follow the language as well.
   const cities = (canEdit && settings?.places) || [];
-  const names = usePlaceNames(cities.map(city => city.id));
+  const names = useCityNames(cities.map(city => city.id));
   // A string, so that the effect runs only when a name differs.
   const renamed = JSON.stringify(
-    cities.flatMap(({ id, name }, index) => {
-      const current = names[index];
+    cities.flatMap(({ id, name }) => {
+      const current = names?.[id];
       return current && current !== name ? [[id, current]] : [];
     })
   );

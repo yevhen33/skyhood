@@ -10,6 +10,7 @@ import {
   type AlertSettings,
   type OwnAlerts
 } from '../api/alerts';
+import { getPlaceById } from '../api/openMeteo';
 import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import {
@@ -43,6 +44,29 @@ export function useAlerts(me: string) {
     // Maybe changed on another device in the meantime.
     refetchOnWindowFocus: true
   });
+}
+
+/**
+ * The names of these cities in the current language, by id; those that can't be looked up are left
+ * out. Not among the queries for the weather: those stay in the browser after signing out.
+ */
+export function useCityNames(ids: number[]): Record<number, string> | undefined {
+  const language = useLanguage();
+  const { data } = useQuery({
+    queryKey: [...PEOPLE_QUERY_KEY, 'city-names', language, ids],
+    enabled: ids.length > 0,
+    staleTime: Infinity,
+    queryFn: async ({ signal }) => {
+      const places = await Promise.allSettled(ids.map(id => getPlaceById(id, language, signal)));
+      return Object.fromEntries(
+        places.flatMap((place, index) =>
+          // Trimmed, as the database stores it: otherwise the two would differ forever.
+          place.status === 'fulfilled' ? [[ids[index], place.value.name.trim()]] : []
+        )
+      );
+    }
+  });
+  return data;
 }
 
 /** What the server needs to know to write in the person's language, units and time. */

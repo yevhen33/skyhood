@@ -4,7 +4,6 @@ import {
   queryOptions,
   useIsMutating,
   useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
   type Query,
@@ -337,14 +336,6 @@ export function usePlace(id: number | undefined) {
         .getQueriesData<Place>({ queryKey: ['place', id] })
         .find(([, data]) => data !== undefined)?.[1]
   });
-}
-
-const toNames = (results: { data?: Place }[]) => results.map(({ data }) => data?.name);
-
-/** The names of cities in the current language, undefined for those not known (yet). */
-export function usePlaceNames(ids: number[]): (string | undefined)[] {
-  const language = useLanguage();
-  return useQueries({ queries: ids.map(id => placeQuery(id, language)), combine: toNames });
 }
 
 /**

@@ -1,5 +1,5 @@
--- Hiding the status keeps the friends chosen before (#264), so that showing it again doesn't show it
--- to everyone. They still don't see it: only the setting 'chosen' uses the list.
+-- Hiding the status keeps the friends chosen before (#264), so that showing it again starts
+-- from the same choice. They still don't see it: only the setting 'chosen' uses the list.
 create or replace function private.set_presence(new_presence text, chosen uuid[])
 returns void
 language plpgsql
