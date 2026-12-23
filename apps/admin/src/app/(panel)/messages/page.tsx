@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { buttonClassName, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
 import { MessageActions, type MessageActionsText } from '@/components/messages/MessageActions';
@@ -59,6 +60,9 @@ export default async function MessagesPage({
     console.error('Loading messages failed', error instanceof Error ? error.message : error);
     page = null;
   }
+
+  // The last message of an older page was moved or deleted: "no new messages" would be wrong here.
+  if (before !== null && page?.messages.length === 0) redirect(`/messages?tab=${tab}`);
 
   const actionsText = (name: string): MessageActionsText => ({
     intents: text.intents,
