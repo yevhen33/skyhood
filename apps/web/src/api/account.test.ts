@@ -223,10 +223,13 @@ describe('changing the account', () => {
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
-  it('says when a restricted account was kept', async () => {
+  it.each([
+    ['restricted', 403, 'notActive'],
+    ['reported', 409, 'reported']
+  ])('says why a %s account was kept', async (error, status, code) => {
     const { auth } = mockClient();
-    vi.stubGlobal('fetch', async () => Response.json({ error: 'restricted' }, { status: 403 }));
-    await expect(deleteAccount()).rejects.toMatchObject({ code: 'notActive', status: 403 });
+    vi.stubGlobal('fetch', async () => Response.json({ error }, { status }));
+    await expect(deleteAccount()).rejects.toMatchObject({ code, status });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });

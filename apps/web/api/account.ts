@@ -5,10 +5,11 @@ import * as z from 'zod/mini';
 import { isRestricted } from '../src/lib/accountRestriction.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 
-const TIMEOUT_MS = 6000;
+/** Three steps: together less than the app waits for (DELETE_TIMEOUT_MS in src/api/account.ts). */
+const TIMEOUT_MS = 4500;
 
 type AccountErrorCode =
-  'forbidden' | 'unauthorized' | 'not_configured' | 'restricted' | 'delete_failed';
+  'forbidden' | 'unauthorized' | 'not_configured' | 'restricted' | 'reported' | 'delete_failed';
 
 const userSchema = z.object({ id: z.uuid() });
 const accessSchema = z.array(
@@ -48,6 +49,18 @@ async function isCallerRestricted(url: string, secretKey: string, id: string): P
   return access ? isRestricted(access) : false;
 }
 
+/** Whether moderators still have a report about the person to decide on: it would be deleted too. */
+async function hasOpenReport(url: string, secretKey: string, id: string): Promise<boolean> {
+  const response = await fetch(`${url}/rest/v1/rpc/deletion_waits`, {
+    method: 'POST',
+    headers: { apikey: secretKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ person: id }),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Checking the reports failed with status ${response.status}`);
+  return z.boolean().parse(await response.json());
+}
+
 async function deleteUser(url: string, secretKey: string, id: string): Promise<void> {
   const response = await fetch(`${url}/auth/v1/admin/users/${id}`, {
     method: 'DELETE',
@@ -78,7 +91,12 @@ export async function DELETE(request: Request): Promise<Response> {
   try {
     const id = await findCaller(url, publishableKey, token);
     if (!id) return failure('unauthorized', 401);
-    if (await isCallerRestricted(url, secretKey, id)) return failure('restricted', 403);
+    const [isRestrictedNow, isReported] = await Promise.all([
+      isCallerRestricted(url, secretKey, id),
+      hasOpenReport(url, secretKey, id)
+    ]);
+    if (isRestrictedNow) return failure('restricted', 403);
+    if (isReported) return failure('reported', 409);
     await deleteUser(url, secretKey, id);
     return new Response(null, { status: 204, headers: NO_STORE });
   } catch (error) {
