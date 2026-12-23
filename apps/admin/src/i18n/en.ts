@@ -133,6 +133,7 @@ export const en = {
     accountCreated: 'Account created',
     system: 'System',
     deletedStaff: 'Deleted account',
+    longerStays: (label: string) => `${label} (the longer suspension stays)`,
     logActions: {
       take_reports: (count: number) =>
         plural('en', count, { one: 'Took 1 report', other: `Took ${count} reports` }),

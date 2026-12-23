@@ -145,6 +145,7 @@ export const uk: Messages = {
     accountCreated: 'Акаунт створено',
     system: 'Система',
     deletedStaff: 'Видалений акаунт',
+    longerStays: (label: string) => `${label} (залишилося довше призупинення)`,
     logActions: {
       take_reports: (count: number) =>
         plural('uk', count, {
