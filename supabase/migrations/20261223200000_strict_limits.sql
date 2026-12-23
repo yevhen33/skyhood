@@ -1,4 +1,4 @@
--- The second step after count_searches: limits that a failing call can't get around.
+-- The second step after count_searches: refused attempts count, and a search has to be counted first.
 
 -- Requests and reports answer a refusal with its code instead of raising it. An error undoes the whole
 -- call, the count of the attempt too. A caller can still make their own call fail on purpose, but then
@@ -103,7 +103,8 @@ begin
     return;
   end if;
 
-  -- Uses up one count. Two searches for the same text at once have a row each.
+  -- Uses up one count. Two searches for the same text at once have a row each. A call made to fail
+  -- keeps its count for the rest of the minute, but only for the text that was counted.
   delete from private.counted_searches c
   where c.id = (
     select waiting.id from private.counted_searches waiting
