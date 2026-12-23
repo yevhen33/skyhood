@@ -2,9 +2,7 @@ import type { DailyForecast, HourlyForecast } from '../api/types';
 import { en, type Messages } from '../i18n/messages/en';
 import { addDays, formatTime } from './format';
 import { describeWeatherCode } from './weatherCode';
-
-/** From this chance on, we tell people to expect it. */
-export const WET_PROBABILITY = 50;
+import { WET_PROBABILITY } from './weatherLimits';
 
 /** Lower chances aren't shown: every day and hour would have a number. */
 export const SHOWN_PROBABILITY = 20;

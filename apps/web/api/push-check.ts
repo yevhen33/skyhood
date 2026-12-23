@@ -1,0 +1,374 @@
+// Vercel Function: sends push warnings about dangerous weather (#74). The database calls it every hour
+// (private.request_alert_check). Its log has only counts and statuses, nothing about people.
+// The `.js` extension is required: Vercel runs functions as ESM without bundling.
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { sendNotification, WebPushError } from 'web-push';
+import * as z from 'zod/mini';
+import { LANGUAGES } from '../src/i18n/languages.js';
+import { composeNotification, type AlertNotification } from '../src/lib/alertMessage.js';
+import {
+  ALERT_KINDS,
+  chooseAlerts,
+  findAlerts,
+  type AlertKind,
+  type WeatherAlert
+} from '../src/lib/weatherAlerts.js';
+
+const DATABASE_TIMEOUT_MS = 10_000;
+const FORECAST_TIMEOUT_MS = 10_000;
+const PUSH_TIMEOUT_MS = 8000;
+/** Open-Meteo takes several cities in one request, but counts each of them. */
+const PLACES_PER_REQUEST = 50;
+/** About so many an hour: 4,800 of the 10,000 free requests a day. */
+const MAX_PLACES = 200;
+const SENT_AT_ONCE = 50;
+/** How long a push service keeps a warning for a phone that is offline, seconds. */
+const MAX_TIME_TO_LIVE = 3 * 60 * 60;
+/** A warning is no use longer than this after the danger starts. */
+const USEFUL_AFTER_START = 60 * 60;
+/** With the two days ahead that is 14 days, the most that counts as one request. */
+const PAST_DAYS = 12;
+const HOUR_MS = 60 * 60 * 1000;
+const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+/** Push services want an address to turn to if something goes wrong. */
+const CONTACT = 'https://skyhood.app';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+const checkSchema = z.object({
+  user_id: z.uuid(),
+  kinds: z.array(z.enum(ALERT_KINDS)),
+  language: z.enum(LANGUAGES),
+  temperature_unit: z.enum(['celsius', 'fahrenheit']),
+  wind_unit: z.enum(['ms', 'kmh', 'mph']),
+  seconds_until_quiet: z.nullable(z.number()),
+  places: z.array(
+    z.object({ id: z.number(), name: z.string(), latitude: z.number(), longitude: z.number() })
+  ),
+  devices: z.array(
+    z.object({ id: z.uuid(), endpoint: z.url(), p256dh: z.string(), auth: z.string() })
+  )
+});
+type Check = z.infer<typeof checkSchema>;
+type Device = Check['devices'][number];
+type Coordinates = Pick<Check['places'][number], 'latitude' | 'longitude'>;
+
+const claimsSchema = z.array(
+  z.object({ user_id: z.uuid(), place_id: z.number(), kind: z.enum(ALERT_KINDS) })
+);
+type Claim = z.infer<typeof claimsSchema>[number];
+
+const valuesSchema = z.array(z.nullable(z.number()));
+const forecastSchema = z.object({
+  utc_offset_seconds: z.number(),
+  hourly: z.object({
+    time: z.array(z.number()),
+    temperature_2m: valuesSchema,
+    weather_code: valuesSchema,
+    precipitation_probability: valuesSchema,
+    precipitation: valuesSchema,
+    wind_gusts_10m: valuesSchema
+  })
+});
+type ForecastResponse = z.infer<typeof forecastSchema>;
+
+interface PlaceWeather {
+  utcOffset: number;
+  alerts: WeatherAlert[];
+}
+
+interface Message {
+  timeToLive: number;
+  notification: AlertNotification;
+  devices: Device[];
+  claims: Claim[];
+}
+
+type Delivery = 'sent' | 'gone' | 'failed';
+
+function isAuthorized(request: Request, secret: string): boolean {
+  const hash = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(
+    hash(request.headers.get('Authorization') ?? ''),
+    hash(`Bearer ${secret}`)
+  );
+}
+
+function chunks<T>(list: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, index) =>
+    list.slice(index * size, (index + 1) * size)
+  );
+}
+
+const placeKey = ({ latitude, longitude }: Coordinates) => `${latitude},${longitude}`;
+
+/** One person's unusable data leaves out only that person. */
+function parseChecks(data: unknown): Check[] {
+  const results = z
+    .array(z.unknown())
+    .parse(data)
+    .map(item => checkSchema.safeParse(item));
+  const unusable = results.filter(result => !result.success).length;
+  if (unusable > 0) console.error(`Weather warnings: ${unusable} people with unusable data`);
+  return results.flatMap(result => (result.success ? result.data : []));
+}
+
+/**
+ * Each city once. When there are too many, a different part of them every hour. The part of a city
+ * doesn't depend on the other cities: they change as people enter and leave their quiet hours. The
+ * number of parts doubles, so a city keeps its turn when it changes.
+ */
+function placesToCheck(checks: Check[], now: number): Coordinates[] {
+  const places = new Map<string, Coordinates>();
+  for (const place of checks.flatMap(check => check.places)) places.set(placeKey(place), place);
+  if (places.size <= MAX_PLACES) return [...places.values()];
+
+  const parts = 2 ** Math.ceil(Math.log2(places.size / MAX_PLACES));
+  console.warn(`Weather warnings: ${places.size} cities, each checked every ${parts} hours`);
+  const turn = Math.floor(now / HOUR_MS) % parts;
+  return [...places]
+    .filter(([key]) => createHash('sha256').update(key).digest().readUInt32BE() % parts === turn)
+    .map(([, place]) => place);
+}
+
+async function fetchForecasts(places: Coordinates[]): Promise<ForecastResponse[]> {
+  const query = new URLSearchParams({
+    latitude: places.map(place => place.latitude).join(','),
+    longitude: places.map(place => place.longitude).join(','),
+    hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,wind_gusts_10m',
+    past_days: String(PAST_DAYS),
+    forecast_days: '2',
+    timezone: 'auto',
+    timeformat: 'unixtime',
+    wind_speed_unit: 'ms'
+  });
+  const response = await fetch(`${FORECAST_URL}?${query}`, {
+    signal: AbortSignal.timeout(FORECAST_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Open-Meteo answered with status ${response.status}`);
+  const data: unknown = await response.json();
+  // A single city comes without the list around it.
+  const forecasts = z.array(forecastSchema).parse(Array.isArray(data) ? data : [data]);
+  if (forecasts.length !== places.length) throw new Error('Open-Meteo left out some cities');
+  return forecasts;
+}
+
+/** Cities whose forecast can't be loaded are left out: the next check is in an hour. */
+async function loadWeather(
+  places: Coordinates[],
+  now: number
+): Promise<{ weather: Map<string, PlaceWeather>; isComplete: boolean }> {
+  const weather = new Map<string, PlaceWeather>();
+  let isComplete = true;
+  await Promise.all(
+    chunks(places, PLACES_PER_REQUEST).map(async part => {
+      try {
+        const forecasts = await fetchForecasts(part);
+        for (const [index, place] of part.entries()) {
+          const forecast = forecasts[index];
+          if (!forecast) continue;
+          const { hourly } = forecast;
+          weather.set(placeKey(place), {
+            utcOffset: forecast.utc_offset_seconds,
+            alerts: findAlerts(
+              {
+                time: hourly.time,
+                temperature: hourly.temperature_2m,
+                weatherCode: hourly.weather_code,
+                precipitationProbability: hourly.precipitation_probability,
+                precipitation: hourly.precipitation,
+                gusts: hourly.wind_gusts_10m
+              },
+              now / 1000
+            )
+          });
+        }
+      } catch (error) {
+        isComplete = false;
+        console.error('Loading forecasts for the weather warnings failed', error);
+      }
+    })
+  );
+  return { weather, isComplete };
+}
+
+function wantedAlerts(check: Check, place: Coordinates, weather: Map<string, PlaceWeather>) {
+  const alerts = weather.get(placeKey(place))?.alerts ?? [];
+  return chooseAlerts(alerts, check.kinds);
+}
+
+function timeToLive(check: Check, first: WeatherAlert, now: number): number {
+  const untilStart = first.startsAt === null ? 0 : first.startsAt - now / 1000;
+  return Math.floor(
+    Math.min(
+      MAX_TIME_TO_LIVE,
+      untilStart + USEFUL_AFTER_START,
+      check.seconds_until_quiet ?? MAX_TIME_TO_LIVE
+    )
+  );
+}
+
+function toMessages(
+  checks: Check[],
+  weather: Map<string, PlaceWeather>,
+  claims: Claim[],
+  now: number
+): Message[] {
+  const claimKey = (user: string, place: number, kind: AlertKind) => `${user} ${place} ${kind}`;
+  const claimed = new Set(claims.map(claim => claimKey(claim.user_id, claim.place_id, claim.kind)));
+
+  return checks.flatMap(check =>
+    check.places.flatMap(place => {
+      const [first, ...others] = wantedAlerts(check, place, weather).filter(alert =>
+        claimed.has(claimKey(check.user_id, place.id, alert.kind))
+      );
+      if (!first) return [];
+      const notification = composeNotification(
+        {
+          id: place.id,
+          name: place.name,
+          utcOffset: weather.get(placeKey(place))?.utcOffset ?? 0
+        },
+        [first, ...others],
+        {
+          language: check.language,
+          temperatureUnit: check.temperature_unit,
+          windUnit: check.wind_unit
+        }
+      );
+      return {
+        notification,
+        timeToLive: timeToLive(check, first, now),
+        devices: check.devices,
+        claims: [first, ...others].map(({ kind }) => ({
+          user_id: check.user_id,
+          place_id: place.id,
+          kind
+        }))
+      };
+    })
+  );
+}
+
+interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+async function deliver(
+  { endpoint, p256dh, auth }: Device,
+  { notification, timeToLive }: Message,
+  keys: VapidKeys
+): Promise<Delivery> {
+  try {
+    await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notification), {
+      vapidDetails: { subject: CONTACT, ...keys },
+      TTL: timeToLive,
+      urgency: 'high',
+      timeout: PUSH_TIMEOUT_MS
+    });
+    return 'sent';
+  } catch (error) {
+    if (error instanceof WebPushError) {
+      if (error.statusCode === 404 || error.statusCode === 410) return 'gone';
+      // Not the error itself: it holds the address of the browser.
+      console.error('A push service refused a warning, status', error.statusCode);
+    } else {
+      console.error('Sending a warning failed', error instanceof Error ? error.message : '');
+    }
+    return 'failed';
+  }
+}
+
+async function sendAll(messages: Message[], keys: VapidKeys) {
+  const jobs = messages.flatMap(message => message.devices.map(device => ({ message, device })));
+  const reached = new Set<Message>();
+  const gone = new Set<string>();
+  const counts: Record<Delivery, number> = { sent: 0, gone: 0, failed: 0 };
+  for (const part of chunks(jobs, SENT_AT_ONCE)) {
+    await Promise.all(
+      part.map(async ({ message, device }) => {
+        const result = await deliver(device, message, keys);
+        counts[result] += 1;
+        if (result === 'sent') reached.add(message);
+        if (result === 'gone') gone.add(device.id);
+      })
+    );
+  }
+  const delivered = [...reached].flatMap(({ claims }) => claims);
+  return { counts, delivered, gone: [...gone] };
+}
+
+/** Calls one of the functions that only the secret key may use. */
+async function callDatabase(
+  url: string,
+  secretKey: string,
+  name: 'list_alert_checks' | 'claim_alerts' | 'finish_alerts',
+  parameters: object = {}
+): Promise<unknown> {
+  const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: secretKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(parameters),
+    signal: AbortSignal.timeout(DATABASE_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`${name} failed with status ${response.status}`);
+  return response.status === 204 ? null : response.json();
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const {
+    VITE_SUPABASE_URL: url,
+    SUPABASE_SECRET_KEY: secretKey,
+    VITE_VAPID_PUBLIC_KEY: publicKey,
+    VAPID_PRIVATE_KEY: privateKey,
+    PUSH_CHECK_SECRET: checkSecret
+  } = process.env;
+  if (!url || !secretKey || !publicKey || !privateKey || !checkSecret) {
+    console.error(
+      'Weather warnings are off: set the Supabase, VAPID and PUSH_CHECK_SECRET variables'
+    );
+    return Response.json({ error: 'not_configured' }, { status: 503, headers: NO_STORE });
+  }
+  if (!isAuthorized(request, checkSecret)) {
+    return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
+  }
+
+  try {
+    const now = Date.now();
+    const checks = parseChecks(await callDatabase(url, secretKey, 'list_alert_checks'));
+    const places = placesToCheck(checks, now);
+    const { weather, isComplete } = await loadWeather(places, now);
+
+    const found: Claim[] = checks.flatMap(check =>
+      check.places.flatMap(place =>
+        wantedAlerts(check, place, weather).map(({ kind }) => ({
+          user_id: check.user_id,
+          place_id: place.id,
+          kind
+        }))
+      )
+    );
+    const claims =
+      found.length === 0
+        ? []
+        : claimsSchema.parse(await callDatabase(url, secretKey, 'claim_alerts', { alerts: found }));
+    const { counts, delivered, gone } = await sendAll(toMessages(checks, weather, claims, now), {
+      publicKey,
+      privateKey
+    });
+    if (delivered.length > 0 || gone.length > 0) {
+      const finish = () =>
+        callDatabase(url, secretKey, 'finish_alerts', { delivered, gone_devices: gone });
+      // Without it the same warnings would go out again in an hour.
+      await finish().catch(finish);
+    }
+    return Response.json(
+      { places: places.length, ...counts },
+      { status: isComplete ? 200 : 502, headers: NO_STORE }
+    );
+  } catch (error) {
+    console.error('Checking the weather for warnings failed', error);
+    return Response.json({ error: 'check_failed' }, { status: 502, headers: NO_STORE });
+  }
+}

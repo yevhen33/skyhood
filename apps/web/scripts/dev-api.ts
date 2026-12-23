@@ -17,7 +17,7 @@ async function toRequest(req: Connect.IncomingMessage): Promise<Request> {
   });
 }
 
-const FUNCTIONS = ['account', 'contact', 'news', 'space-weather'];
+const FUNCTIONS = ['account', 'contact', 'news', 'push-check', 'space-weather'];
 
 /** Runs the functions the app calls under `npm run dev`, where there's no Vercel to serve them. */
 export function devApiPlugin(): Plugin {
@@ -29,6 +29,9 @@ export function devApiPlugin(): Plugin {
         'RESEND_',
         'CONTACT_',
         'SUPABASE_SECRET_KEY',
+        'PUSH_CHECK_SECRET',
+        'VAPID_',
+        'VITE_VAPID_',
         'VITE_SUPABASE_'
       ]);
       for (const [key, value] of Object.entries(env)) process.env[key] ??= value;
