@@ -37,6 +37,8 @@ export async function getStaffMember(): Promise<StaffMember | null> {
       .eq('id', claims.sub)
       .maybeSingle()
   ]);
+  // The database refused the token: the proxy sends such a visitor to sign in.
+  if (access.status === 401) return null;
   if (access.error) throw new Error(`Checking the role failed: ${access.error.code}`);
   const role = access.data?.role;
   if (!access.data || !isActiveStaff(access.data) || (role !== 'moderator' && role !== 'admin')) {
