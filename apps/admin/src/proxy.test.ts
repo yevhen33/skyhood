@@ -50,4 +50,31 @@ describe('proxy', () => {
     expect(response.headers.get('Content-Security-Policy')).toContain('nonce-');
     expect(console.error).toHaveBeenCalledOnce();
   });
+
+  it('lets an action through, which answers in its form', async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { code: '', message: 'x' }, status: 500 });
+    const response = await proxy(
+      new NextRequest('https://admin.example/reports', {
+        method: 'POST',
+        headers: { 'next-action': 'id' }
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('asks to sign in again when the database refuses the token', async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { code: 'PGRST301' }, status: 401 });
+    expect((await visit()).headers.get('location')).toBe('https://admin.example/sign-in');
+    expect((await visit('/sign-in')).status).toBe(200);
+  });
+
+  it('does not wait for a silent database', async () => {
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    getClaims.mockReturnValue(new Promise(() => {}));
+    const response = visit();
+    deadline.abort();
+    expect((await response).status).toBe(503);
+  });
 });

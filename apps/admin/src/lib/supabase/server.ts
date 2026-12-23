@@ -3,12 +3,16 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { requireSupabaseEnv } from '../env';
 
+const REQUEST_TIMEOUT_MS = 8000;
+
 /** For server components, server actions and route handlers, with the staff member's own session. */
 export async function createClient() {
   // Cookies first: it marks the page as per-request, so the build doesn't try to render it ahead.
   const cookieStore = await cookies();
   const { url, publishableKey } = requireSupabaseEnv();
   return createServerClient(url, publishableKey, {
+    // A database that is silent must not hold a page or a form until the platform gives up.
+    db: { retry: false, timeout: REQUEST_TIMEOUT_MS },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: cookiesToSet => {
