@@ -25,6 +25,15 @@ $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text, text) to authenticated;
 
 -- Reports about u from v and w.
+-- A search as the app does it: counted first.
+create function pg_temp.search(query text) returns table (username text) language plpgsql as $$
+begin
+  perform public.count_search(query);
+  return query select p.username from public.search_people(query) as p;
+end;
+$$;
+grant execute on function pg_temp.search(text) to authenticated;
+
 set local role authenticated;
 select pg_temp.sign_in('v', 'aal1');
 select public.report_person(pg_temp.id('u'), 'harassment', 'rude messages');
@@ -112,7 +121,7 @@ select throws_ok($$ select public.lift_restriction(pg_temp.id('u'), 'again') $$,
 select lives_ok($$ select public.ban_person(pg_temp.id('u'), 'spam bot') $$, 'm bans u');
 
 select pg_temp.sign_in('u', 'aal1');
-select throws_ok($$ select public.search_people('rud') $$, 'PT403', 'account_not_active',
+select throws_ok($$ select pg_temp.search('rud') $$, 'PT403', 'account_not_active',
   'a ban works at once, also for an open session');
 
 select pg_temp.sign_in('a');
@@ -209,7 +218,7 @@ set local role authenticated;
 select pg_temp.sign_in('b', 'aal1');
 select throws_ok($$ select public.accept_friend_request(pg_temp.id('w')) $$, 'PT404', 'request_not_found',
   'a request from a banned person cannot be accepted');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('w')) $$, 'PT404', 'person_not_found',
+select is(public.send_friend_request(pg_temp.id('w')) #>> '{}', 'person_not_found',
   'and asking them back does not make friends');
 set local role postgres;
 select results_eq($$ select count(*)::int from public.friendships $$, array[0], 'no friendship was made');
