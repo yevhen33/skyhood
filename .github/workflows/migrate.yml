@@ -1,0 +1,56 @@
+name: Migrate the test database
+
+# After CI has passed on develop, not next to it: a newer push cancels CI, and must never stop a
+# migration halfway. This event always uses the file from the default branch.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+
+concurrency:
+  group: migrate-test
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply new migrations
+    # Only pushes to this repository: a pull request can come from a branch called develop in a fork.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the secret, and gives it to develop only.
+    environment: test
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit that CI has tested.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Does nothing when the database is up to date.
+      - name: Apply new migrations
+        env:
+          # The address of this one database, not an access token: that would open every project.
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is missing in the environment 'test' (README, Accounts)"
+            exit 1
+          fi
+          npx supabase db push --remote="$DB_URL" --yes
