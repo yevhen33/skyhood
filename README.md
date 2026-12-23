@@ -128,7 +128,7 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 
 ### Admin panel
 
-`apps/admin` is a separate Next.js app for moderators and admins (#75), with its own Vercel project: **Root Directory** `apps/admin`, framework Next.js, the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and its address in the Supabase project's redirect URLs (`https://<admin address>/auth/callback`).
+`apps/admin` is a separate Next.js app for moderators and admins (#75), with its own Vercel project: **Root Directory** `apps/admin` (`vercel.json` there installs from the root: on its own Vercel leaves out the root's tools, and `husky` fails), the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and its address in the Supabase project's redirect URLs (`https://<admin address>/auth/callback`).
 
 - **Sign-in:** Google, then a code from an authenticator app (TOTP). The first time, staff scan a QR code to add it. Without the second factor the database refuses staff everything, so the panel can't be opened with a stolen password alone
 - **Who gets in:** `src/proxy.ts` checks every request: guests go to `/sign-in`, signed-in people who aren't active moderators or admins to `/no-access`, staff without the second factor to `/mfa`. The database checks the role and the factor again on every call (#168)
