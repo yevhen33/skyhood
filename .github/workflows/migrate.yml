@@ -25,7 +25,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Holds the secret, and gives it to develop only.
+    # Holds the secret. Its branch rule, set by hand, is what keeps the secret to develop (README).
     environment: test
 
     steps:
@@ -53,4 +53,5 @@ jobs:
             echo "::error::SUPABASE_DB_URL is missing in the environment 'test' (README, Accounts)"
             exit 1
           fi
-          npx supabase db push --remote="$DB_URL" --yes
+          # --include-all: pull requests can be merged in another order than their migrations' dates.
+          npx supabase db push --remote="$DB_URL" --include-all --yes
