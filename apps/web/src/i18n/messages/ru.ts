@@ -1,5 +1,5 @@
 import type { TemperatureUnit } from '../../store/unitsStore';
-import { plural } from '../languages';
+import { plural } from '../languages.ts';
 import type { Messages } from './en';
 
 const LOCALE = 'ru-RU';

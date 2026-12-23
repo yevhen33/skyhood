@@ -8,6 +8,16 @@
   "rewrites": [
     { "source": "/uk", "destination": "/home.uk.html" },
     { "source": "/ru", "destination": "/home.ru.html" },
+    { "source": "/uk/search", "destination": "/search.uk.html" },
+    { "source": "/uk/news", "destination": "/news.uk.html" },
+    { "source": "/uk/about", "destination": "/about.uk.html" },
+    { "source": "/uk/privacy", "destination": "/privacy.uk.html" },
+    { "source": "/uk/terms", "destination": "/terms.uk.html" },
+    { "source": "/ru/search", "destination": "/search.ru.html" },
+    { "source": "/ru/news", "destination": "/news.ru.html" },
+    { "source": "/ru/about", "destination": "/about.ru.html" },
+    { "source": "/ru/privacy", "destination": "/privacy.ru.html" },
+    { "source": "/ru/terms", "destination": "/terms.ru.html" },
     { "source": "/search", "destination": "/search.html" },
     { "source": "/news", "destination": "/news.html" },
     { "source": "/about", "destination": "/about.html" },
@@ -23,6 +33,17 @@
         }
       ],
       "destination": "/api/city-preview?id=:id"
+    },
+    {
+      "source": "/:lang(uk|ru)/search/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
+        }
+      ],
+      "destination": "/api/city-preview?id=:id&lang=:lang"
     },
     { "source": "/((?!assets/|sky/|api/).*)", "destination": "/index.html" }
   ],

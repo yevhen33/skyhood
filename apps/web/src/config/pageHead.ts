@@ -1,16 +1,20 @@
 // Per-page <head> metadata for HTML that bots read without running JS.
 // Dependency-free: shared by the build (vite.config.ts) and the Vercel function in api/.
 
+import type { Language } from '../i18n/languages.js';
+import type { Alternate } from './languagePaths.js';
+
 export const APP_NAME = 'Skyhood';
 
 export interface PageHead {
+  language: Language;
   /** Full document title, e.g. "About · Skyhood". */
   title: string;
   description: string;
   /** Absolute canonical URL; omitted when the site's origin is unknown. */
   url?: string;
-  /** What messengers take as the page's address, when it differs: it keeps the link's language. */
-  sharedUrl?: string;
+  /** The page in every language; omitted like `url`. */
+  alternates?: readonly Alternate[];
   /** Absolute URL of the picture under shared links; the default one is in index.html. */
   picture?: { url: string; alt: string };
 }
@@ -86,7 +90,9 @@ export function applyNoScript(html: string, content: string): string {
 export function applyPageHead(html: string, head: PageHead): string {
   if (!/<title>[^<]*<\/title>/.test(html)) throw new Error('index.html has no <title>');
   const title = escapeHtml(head.title);
-  let result = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
+  if (!html.includes('<html lang="en">')) throw new Error('index.html has no <html lang="en">');
+  let result = html.replace('<html lang="en">', `<html lang="${head.language}">`);
+  result = result.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
   result = replaceMeta(result, 'name', 'description', head.description);
   result = replaceMeta(result, 'property', 'og:title', head.title);
   result = replaceMeta(result, 'property', 'og:description', head.description);
@@ -96,9 +102,16 @@ export function applyPageHead(html: string, head: PageHead): string {
     const url = escapeHtml(head.url);
     // og:url is only in builds that know the site's origin (SITE_URL).
     if (result.includes('property="og:url"')) {
-      result = replaceMeta(result, 'property', 'og:url', head.sharedUrl ?? head.url);
+      result = replaceMeta(result, 'property', 'og:url', head.url);
     }
-    result = result.replace('</head>', () => `  <link rel="canonical" href="${url}" />\n  </head>`);
+    const links = [
+      `<link rel="canonical" href="${url}" />`,
+      ...(head.alternates ?? []).map(
+        ({ hreflang, href }) =>
+          `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}" />`
+      )
+    ];
+    result = result.replace('</head>', () => `  ${links.join('\n    ')}\n  </head>`);
   }
   // Like og:url, only in builds that know the site's origin.
   if (head.picture && result.includes('property="og:image"')) {

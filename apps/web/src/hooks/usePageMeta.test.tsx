@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { useLanguageStore } from '../store/languageStore';
 import { usePageMeta } from './usePageMeta';
 
 interface PageProps {
@@ -21,7 +22,9 @@ const canonical = () => document.head.querySelector<HTMLLinkElement>('link[rel="
 describe('usePageMeta', () => {
   afterEach(() => {
     document.head
-      .querySelectorAll('meta[name="description"], meta[name="robots"], link[rel="canonical"]')
+      .querySelectorAll(
+        'meta[name="description"], meta[name="robots"], link[rel="canonical"], link[hreflang]'
+      )
       .forEach(el => el.remove());
   });
 
@@ -48,6 +51,24 @@ describe('usePageMeta', () => {
     expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
   });
 
+  it('names the address of the page in its language, and its translations', () => {
+    useLanguageStore.setState({ language: 'uk' });
+    const router = createMemoryRouter(
+      [{ path: '/news', element: <Page title="Новини" description="Новини світу." /> }],
+      { initialEntries: ['/news'] }
+    );
+    render(<RouterProvider router={router} />);
+    const { origin } = window.location;
+    expect(canonical()).toBe(`${origin}/uk/news`);
+    const links = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="alternate"]')];
+    expect(links.map(link => [link.hreflang, link.href])).toEqual([
+      ['en', `${origin}/news`],
+      ['uk', `${origin}/uk/news`],
+      ['ru', `${origin}/ru/news`],
+      ['x-default', `${origin}/news`]
+    ]);
+  });
+
   it('keeps a page out of search engines, and only that page', async () => {
     const router = createMemoryRouter(
       [
@@ -62,6 +83,7 @@ describe('usePageMeta', () => {
     await act(() => router.navigate('/nope'));
     expect(robots()).toBe('noindex');
     expect(canonical()).toBeUndefined();
+    expect(document.head.querySelector('link[hreflang]')).toBeNull();
 
     await act(() => router.navigate('/news'));
     expect(robots()).toBeUndefined();

@@ -1,8 +1,9 @@
 // Vercel Function: link-preview bots don't run JS, so for them vercel.json rewrites
-// /search/:id here and this returns index.html with the city's title and description.
+// /search/:id, /uk/search/:id and /ru/search/:id here, and this returns index.html with the city's title and description.
 // People never reach it: their /search/:id is the static SPA.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { applyNoScript, applyPageHead, escapeHtml, fullTitle } from '../src/config/pageHead.js';
+import { alternates, localizedPath } from '../src/config/languagePaths.js';
 import {
   cityPicturePath,
   LINK_TEXTS,
@@ -29,10 +30,11 @@ export function cityHead(place: GeocodedPlace, id: string, origin: string, langu
   const label = placeLabel(place);
   const texts = LINK_TEXTS[language];
   return {
+    language,
     title: fullTitle(texts.cityTitle(label)),
     description: texts.cityDescription(label),
-    url: `${origin}/search/${id}`,
-    sharedUrl: `${origin}${sharedCityPath(id, language)}`,
+    url: `${origin}${sharedCityPath(id, language)}`,
+    alternates: alternates(`/search/${id}`, origin),
     picture: {
       url: `${origin}${cityPicturePath(id, language)}`,
       alt: fullTitle(texts.cityTitle(place.name))
@@ -40,22 +42,23 @@ export function cityHead(place: GeocodedPlace, id: string, origin: string, langu
   };
 }
 
-/** The text of the page for bots that don't run JS. Only in English, as the canonical page is. */
-export function cityText(place: GeocodedPlace): string {
+/** The text of the page for bots that don't run JS. */
+export function cityText(place: GeocodedPlace, language: Language): string {
+  const texts = LINK_TEXTS[language];
   const { region, timezone, population } = place;
   const facts = [
-    region && region !== place.name && `Region: ${region}`,
-    population && `Population: ${population.toLocaleString('en')}`,
-    timezone && `Time zone: ${timezone}`
+    region && region !== place.name && `${texts.region}: ${region}`,
+    population && `${texts.population}: ${population.toLocaleString(language)}`,
+    timezone && `${texts.timeZone}: ${timezone}`
   ].filter(fact => typeof fact === 'string');
   const label = placeLabel(place);
   return [
-    `<h1>${escapeHtml(LINK_TEXTS.en.cityTitle(label))}</h1>`,
-    `<p>${escapeHtml(LINK_TEXTS.en.cityDescription(label))}</p>`,
+    `<h1>${escapeHtml(texts.cityTitle(label))}</h1>`,
+    `<p>${escapeHtml(texts.cityDescription(label))}</p>`,
     facts.length > 0
       ? `<ul>${facts.map(fact => `<li>${escapeHtml(fact)}</li>`).join('')}</ul>`
       : '',
-    '<p><a href="/search">Weather in other cities</a></p>'
+    `<p><a href="${localizedPath('/search', language)}">${texts.otherCities}</a></p>`
   ].join('');
 }
 
@@ -94,7 +97,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const language = linkLanguage(requestUrl.searchParams);
     const place = await lookUpPlace(id, language);
-    const page = language === 'en' ? applyNoScript(indexHtml, cityText(place)) : indexHtml;
+    const page = applyNoScript(indexHtml, cityText(place, language));
     return html(applyPageHead(page, cityHead(place, id, requestUrl.origin, language)), 7 * 86400);
   } catch (error) {
     // The app shows its own "not found" state; search engines need the status.

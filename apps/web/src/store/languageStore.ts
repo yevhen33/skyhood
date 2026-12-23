@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { addressLanguage } from '../config/languagePaths';
 import { detectLanguage, isLanguage, type Language } from '../i18n/languages';
 
 export const LANGUAGE_STORAGE_KEY = 'skyhood:language';
@@ -13,11 +14,19 @@ function browserLocale(): string | undefined {
   return typeof navigator === 'undefined' ? undefined : navigator.language;
 }
 
+/**
+ * An address that names a language wins over the stored choice, but doesn't change it: a link from a
+ * friend is for this visit. Read once: later the address follows the language (LanguageRouter).
+ */
+const linkedLanguage = typeof window === 'undefined' ? undefined : addressLanguage(window.location);
+
+let hasStoredChoice = false;
+
 export const useLanguageStore = create<LanguageState>()(
   persist(
     set => ({
       // First visit: follow the browser. After that the stored choice wins.
-      language: detectLanguage(browserLocale()),
+      language: linkedLanguage ?? detectLanguage(browserLocale()),
       setLanguage: language => set({ language })
     }),
     {
@@ -29,8 +38,14 @@ export const useLanguageStore = create<LanguageState>()(
           typeof persisted === 'object' && persisted !== null && 'language' in persisted
             ? persisted.language
             : undefined;
-        return isLanguage(stored) ? { ...current, language: stored } : current;
+        hasStoredChoice = isLanguage(stored);
+        return isLanguage(stored) && !linkedLanguage ? { ...current, language: stored } : current;
       }
     }
   )
 );
+
+// Without a choice of their own, people keep the language they came with. Otherwise the installed app
+// or the return from Google would switch them to the browser's, and the settings would show their
+// language as chosen already.
+if (linkedLanguage && !hasStoredChoice) useLanguageStore.getState().setLanguage(linkedLanguage);

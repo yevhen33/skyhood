@@ -52,7 +52,7 @@ describe('ShareButton', () => {
     for (const button of screen.getAllByRole('button')) await userEvent.click(button);
     expect(share).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ url: `${CITY_URL}?lang=uk` })
+      expect.objectContaining({ url: `${window.location.origin}/uk/search/703448` })
     );
     expect(share).toHaveBeenNthCalledWith(2, {
       title: 'Skyhood',
