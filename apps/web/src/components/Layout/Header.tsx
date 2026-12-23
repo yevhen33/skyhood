@@ -39,12 +39,13 @@ export function Header(): ReactElement {
         'max-md:group-has-data-sky/layout:border-transparent max-md:group-has-data-sky/layout:on-sky',
         isSearchPage && 'max-md:hidden'
       )}>
-      <div className="mx-auto flex h-14 max-w-308 items-center justify-between gap-4 px-4 text-sm md:h-16">
+      <div className="mx-auto flex h-14 max-w-308 items-center justify-between gap-2 px-4 text-sm md:h-16">
         <div className="flex items-center gap-4 md:gap-6 lg:gap-12">
           <Link to="/" className={classNames('rounded-sm', FOCUS_RING)}>
             <Wordmark label={APP_NAME} />
           </Link>
-          <nav aria-label={t.layout.mainNav}>
+          {/* The narrowest phones have no room for it: there it is in the footer. */}
+          <nav aria-label={t.layout.mainNav} className="max-[22.4rem]:hidden">
             <ul className="flex gap-4 lg:gap-8">
               {NAV_ITEMS.map(item => (
                 <li key={item.to} className={item.phone ? undefined : 'max-md:hidden'}>
@@ -60,7 +61,7 @@ export function Header(): ReactElement {
             </ul>
           </nav>
         </div>
-        <div className="flex items-center gap-2 max-md:-mr-2">
+        <div className="flex items-center max-md:-mr-2 md:gap-x-2">
           {isDesktop
             ? !isSearchPage && <SearchBox variant="popover" />
             : !isSearchPage && (
@@ -69,8 +70,7 @@ export function Header(): ReactElement {
                 </Link>
               )}
           <SettingsMenu />
-          {/* Phones have it in the settings: at 320 px a third button doesn't fit. */}
-          {isDesktop && isAccountsEnabled() && <AccountButton />}
+          {isAccountsEnabled() && <AccountButton />}
         </div>
       </div>
     </header>

@@ -60,10 +60,7 @@ export const ru: Messages = {
   accountEntry: {
     title: 'Аккаунт',
     signIn: 'Войти в аккаунт',
-    open: (name: string) => `Аккаунт: ${name}`,
-    signedOutHint: 'Друзья и статус «в\u00A0сети»',
-    signedOutHintWithAlerts: 'Предупреждения о погоде и друзья',
-    signedInHint: 'Профиль и друзья'
+    open: (name: string) => `Аккаунт: ${name}`
   },
 
   settings: {

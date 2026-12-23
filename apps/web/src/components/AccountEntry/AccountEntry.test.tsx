@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import { SESSION_STORAGE_KEY } from '../../lib/accounts';
@@ -79,16 +79,13 @@ describe('the way to the account', () => {
     expect(screen.getByRole('link', { name: 'Account' })).toBeInTheDocument();
   });
 
-  it('is the first row of the settings on phones, and closes them', async () => {
+  it('is in the header on phones too, and not in the settings', async () => {
     stubPhone();
     renderWithProviders(<Header />);
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-
-    const row = await screen.findByRole('link', { name: /Sign in.*Friends and online status/ });
-    expect(row).toHaveAttribute('href', '/account');
-    await userEvent.click(row);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const settings = await screen.findByRole('dialog');
+    expect(within(settings).queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it('does not exist in builds without accounts', async () => {

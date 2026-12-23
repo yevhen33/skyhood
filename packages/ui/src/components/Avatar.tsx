@@ -20,6 +20,8 @@ const BACKGROUNDS: Record<AvatarColor, string> = {
 };
 
 const SIZES = {
+  /** The header on phones, 32 px. */
+  sm: 'size-8 text-xs',
   /** Lists, 40 px. */
   md: 'size-10 text-sm',
   /** The profile, 96 px. */

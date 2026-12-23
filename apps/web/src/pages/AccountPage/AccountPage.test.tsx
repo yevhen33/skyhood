@@ -48,6 +48,12 @@ function stubWide() {
   }));
 }
 
+const SHOW = 'Show friends that I’m online';
+const ONLY_CHOSEN = 'Only to chosen friends';
+/** The online status has a button with the same name. */
+const profileSave = () =>
+  within(screen.getByRole('region', { name: 'Profile' })).getByRole('button', { name: 'Save' });
+
 const account: api.SignedIn = {
   signedIn: true,
   id: 'user-1',
@@ -64,7 +70,10 @@ function open(data: api.Account = account) {
     chosen: [],
     topic: 'presence:user-1:0'
   });
-  vi.mocked(presenceApi.savePresence).mockResolvedValue();
+  // What is saved is what loads next.
+  vi.mocked(presenceApi.savePresence).mockImplementation(async choice => {
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({ ...choice, topic: 'presence:1' });
+  });
   return renderWithProviders(<AppRoutes />, { route: '/account' });
 }
 
@@ -109,14 +118,19 @@ describe('account page', () => {
       visibility: 'friends'
     });
     open();
-    const save = await screen.findByRole('button', { name: 'Save' });
+    await screen.findByDisplayValue('Ann');
+    const save = profileSave();
     const username = screen.getByRole('textbox', { name: /username/i });
+    // Nothing to save yet.
+    expect(save).toBeDisabled();
+    await userEvent.type(username, 'a');
     await userEvent.click(save);
     expect(username).toHaveAccessibleDescription(/use 3 to 20 latin letters/i);
     expect(api.updateProfile).not.toHaveBeenCalled();
 
+    await userEvent.clear(username);
     await userEvent.type(username, ' Sky_Fan ');
-    await userEvent.click(screen.getByRole('radio', { name: 'Friends' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Everyone signed in' }));
     await userEvent.click(save);
     expect(await screen.findByText('Saved')).toBeVisible();
     expect(api.updateProfile).toHaveBeenCalledWith('user-1', {
@@ -125,12 +139,33 @@ describe('account page', () => {
       visibility: 'friends'
     });
     expect(username).toHaveValue('sky_fan');
+    expect(save).toBeDisabled();
+    // Another change is not saved yet.
+    await userEvent.click(screen.getByRole('switch', { name: 'Friends' }));
+    expect(save).toBeEnabled();
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('shows the profile to nobody, to friends or to everyone', async () => {
+    open();
+    const friends = await screen.findByRole('switch', { name: 'Friends' });
+    const everyone = screen.getByRole('switch', { name: 'Everyone signed in' });
+    expect(everyone).toBeChecked();
+    await userEvent.click(friends);
+    expect(friends).not.toBeChecked();
+    expect(everyone).not.toBeChecked();
+    await userEvent.click(everyone);
+    expect(friends).toBeChecked();
+    expect(everyone).toBeChecked();
+    // Back to what is saved.
+    expect(profileSave()).toBeDisabled();
   });
 
   it('says when the username is taken', async () => {
     vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(409, 'usernameTaken', ''));
     open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: /username/i }), '2');
+    await userEvent.click(profileSave());
     const username = screen.getByRole('textbox', { name: /username/i });
     await vi.waitFor(() => expect(username).toHaveAccessibleDescription(/is taken/i));
     expect(username).toHaveFocus();
@@ -143,7 +178,8 @@ describe('account page', () => {
   ] as const)('says at the field when saving fails with %s', async (code, label) => {
     vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(400, code, ''));
     open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: /username/i }), '2');
+    await userEvent.click(profileSave());
     const field = screen.getByRole('textbox', { name: label });
     await vi.waitFor(() =>
       expect(field).toHaveAccessibleDescription(/looks like the skyhood team/i)
@@ -156,7 +192,8 @@ describe('account page', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(api.updateProfile).mockRejectedValue(new api.AccountError(500, 'failed', ''));
     open({ ...account, profile: { ...account.profile, username: 'sky_fan' } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: /username/i }), '2');
+    await userEvent.click(profileSave());
     expect(await screen.findByText(/didn't work/i)).toBeVisible();
   });
 
@@ -164,23 +201,24 @@ describe('account page', () => {
     const user = userEvent.setup();
     open();
     const card = await screen.findByRole('region', { name: 'Online status' });
-    expect(within(card).getByRole('radio', { name: 'All friends' })).toBeChecked();
-    expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(card).getByRole('switch', { name: SHOW })).toBeChecked();
+    expect(within(card).getAllByRole('switch')).toHaveLength(2);
+    expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    await user.click(within(card).getByRole('radio', { name: 'Chosen friends' }));
+    await user.click(within(card).getByRole('switch', { name: ONLY_CHOSEN }));
     // Only friends, not people with a request.
-    expect(within(card).getAllByRole('checkbox')).toHaveLength(1);
-    await user.click(within(card).getByRole('checkbox', { name: 'Dan' }));
+    expect(within(card).getAllByRole('switch')).toHaveLength(3);
+    await user.click(within(card).getByRole('switch', { name: 'Dan' }));
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(presenceApi.savePresence).toHaveBeenCalledWith({ setting: 'chosen', chosen: ['dan'] });
     expect(await within(card).findByText('Saved')).toBeVisible();
 
     // It was about the previous choice.
-    await user.click(within(card).getByRole('checkbox', { name: 'Dan' }));
+    await user.click(within(card).getByRole('switch', { name: 'Dan' }));
     expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(await within(card).findByText('Saved')).toBeVisible();
-    await user.click(within(card).getByRole('radio', { name: 'All friends' }));
+    await user.click(within(card).getByRole('switch', { name: ONLY_CHOSEN }));
     expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
   });
 
@@ -193,11 +231,46 @@ describe('account page', () => {
       new Promise((_resolve, reject) => (fail = reject))
     );
     const card = await screen.findByRole('region', { name: 'Online status' });
+    await user.click(within(card).getByRole('switch', { name: ONLY_CHOSEN }));
     await user.click(within(card).getByRole('button', { name: 'Save' }));
-    await user.click(within(card).getByRole('radio', { name: 'Nobody' }));
+    await user.click(within(card).getByRole('switch', { name: SHOW }));
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled());
     fail(new Error('offline'));
     expect(await within(card).findByText(/didn't work/i)).toBeVisible();
+  });
+
+  it('shows the online status again to the same friends, and follows another device', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = open();
+    const stored = { setting: 'chosen', chosen: ['dan'], topic: 'presence:1' } as const;
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({ ...stored, chosen: ['dan'] });
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    const show = within(card).getByRole('switch', { name: SHOW });
+    await user.click(show);
+    await user.click(show);
+    expect(within(card).getByRole('switch', { name: ONLY_CHOSEN })).toBeChecked();
+    expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+      setting: 'nobody',
+      chosen: [],
+      topic: 'presence:2'
+    });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(show).not.toBeChecked());
+  });
+
+  it('follows a profile changed on another device, but keeps what is being typed', async () => {
+    const { queryClient } = open();
+    await screen.findByDisplayValue('Ann');
+    await userEvent.type(screen.getByRole('textbox', { name: /username/i }), 'sky');
+    vi.mocked(api.loadAccount).mockResolvedValue({
+      ...account,
+      profile: { ...account.profile, visibility: 'nobody' }
+    });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Friends' })).not.toBeChecked());
+    expect(screen.getByRole('textbox', { name: /username/i })).toHaveValue('sky');
   });
 
   it('has no online status setting for a restricted account', async () => {
