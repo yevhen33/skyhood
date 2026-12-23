@@ -1,4 +1,5 @@
 import 'server-only';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { isActiveStaff } from './access';
 import { createClient } from './supabase/server';
 
@@ -12,11 +13,15 @@ export interface StaffMember {
 
 /**
  * The signed-in staff member, checked in full (role, status, second factor) and not only in the
- * proxy: pages and actions that read data must not rely on the proxy alone.
+ * proxy: pages and actions that read data must not rely on the proxy alone. Throws when the role
+ * can't be checked, which is not the same as having none.
  */
 export async function getStaffMember(): Promise<StaffMember | null> {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (isAuthRetryableFetchError(error)) {
+    throw new Error(`Checking the session failed: ${error.message}`);
+  }
   const claims = data?.claims;
   if (!claims || claims.aal !== 'aal2') return null;
 
@@ -32,6 +37,7 @@ export async function getStaffMember(): Promise<StaffMember | null> {
       .eq('id', claims.sub)
       .maybeSingle()
   ]);
+  if (access.error) throw new Error(`Checking the role failed: ${access.error.code}`);
   const role = access.data?.role;
   if (!access.data || !isActiveStaff(access.data) || (role !== 'moderator' && role !== 'admin')) {
     return null;
@@ -43,4 +49,17 @@ export async function getStaffMember(): Promise<StaffMember | null> {
     avatar: profile.data?.avatar ?? null,
     role
   };
+}
+
+/** For actions: a failure is an answer in the form, so that what was typed there stays. */
+export async function checkStaff(): Promise<
+  { staff: StaffMember } | { error: 'not_staff' | 'failed' }
+> {
+  try {
+    const staff = await getStaffMember();
+    return staff ? { staff } : { error: 'not_staff' };
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return { error: 'failed' };
+  }
 }

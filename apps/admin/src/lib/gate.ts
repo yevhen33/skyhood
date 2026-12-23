@@ -12,6 +12,8 @@ export interface Visitor {
 export const SIGN_IN_PATH = '/sign-in';
 export const MFA_PATH = '/mfa';
 export const NO_ACCESS_PATH = '/no-access';
+/** Shown in place of a page while the role can't be checked. */
+export const UNAVAILABLE_PATH = '/unavailable';
 export const CALLBACK_PATH = '/auth/callback';
 const HOME_PATH = '/';
 
