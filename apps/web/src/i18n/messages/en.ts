@@ -45,6 +45,14 @@ export const en = {
     short: { en: 'EN', uk: 'UA', ru: 'RU' }
   },
 
+  accountEntry: {
+    title: 'Account',
+    signIn: 'Sign in',
+    open: (name: string) => `Account: ${name}`,
+    signedOutHint: 'Friends and online status',
+    signedInHint: 'Profile and friends'
+  },
+
   settings: {
     title: 'Settings',
     open: (summary: string) => `Settings: ${summary}`

@@ -14,7 +14,7 @@ vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof accountApi>()),
   loadAccount: vi.fn(),
   signOut: vi.fn(),
-  onSignedOut: vi.fn(() => () => {})
+  onUserChange: vi.fn(() => () => {})
 }));
 vi.mock('../../api/presence', async importOriginal => ({
   ...(await importOriginal<typeof presenceApi>()),

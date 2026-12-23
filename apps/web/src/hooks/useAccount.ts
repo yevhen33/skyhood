@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import {
   deleteAccount,
   loadAccount,
-  onSignedOut,
+  onUserChange,
   signInWithGoogle,
   signOut,
   updateAvatar,
@@ -25,7 +25,21 @@ function forgetAccount(queryClient: QueryClient): void {
 export function useAccount() {
   const queryClient = useQueryClient();
 
-  useEffect(() => onSignedOut(() => forgetAccount(queryClient)), [queryClient]);
+  useEffect(
+    () =>
+      onUserChange(id => {
+        if (id === null) {
+          forgetAccount(queryClient);
+          return;
+        }
+        // Someone signed in in another tab, maybe someone else.
+        const known = queryClient.getQueryData<Account>(ACCOUNT_QUERY_KEY);
+        if (!known || (known.signedIn && known.id === id)) return;
+        forgetAccount(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
+      }),
+    [queryClient]
+  );
 
   return useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
 }

@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -18,16 +21,19 @@ create function pg_temp.sign_in(letter text) returns void language sql as $$
 $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
 
+-- Event triggers can't be called: a hosted project has one of Supabase's that turns on RLS.
 select set_eq(
   $$ select p.oid::regprocedure::text from pg_proc p
      where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+       and p.prorettype <> 'event_trigger'::regtype
        and has_function_privilege('anon', p.oid, 'execute') $$,
   array['public_news_decisions()', 'private.public_news_decisions()'],
   'guests can call only what the news page needs (#173)'
 );
 select is_empty(
   $$ select p.oid::regprocedure from pg_proc p
-     where p.pronamespace = 'public'::regnamespace and p.prosecdef $$,
+     where p.pronamespace = 'public'::regnamespace and p.prosecdef
+       and p.prorettype <> 'event_trigger'::regtype $$,
   'functions of the API run with the rights of the caller'
 );
 
@@ -145,17 +151,17 @@ select throws_ok($$ select public.send_friend_request(pg_temp.id('a')) $$, 'PT40
   'a request needs a username, so that the other side sees who asks');
 
 -- Limits
-reset role;
+set local role postgres;
 update private.rate_limits set hits = 30, window_start = now() where user_id = pg_temp.id('a');
 set local role authenticated;
 select pg_temp.sign_in('a');
 select throws_ok('select * from public.search_people(''sky'')', 'PT429', 'too_many_requests', 'search is limited');
 select throws_ok($$ select public.send_friend_request(pg_temp.id('b')) $$, 'PT429', 'too_many_requests', 'requests are limited');
-reset role;
+set local role postgres;
 update private.rate_limits set window_start = now() - interval '2 days' where user_id = pg_temp.id('a');
 set local role authenticated;
 select lives_ok('select * from public.search_people(''sky'')', 'the limit ends with its period');
-reset role;
+set local role postgres;
 
 -- Deleting
 delete from auth.users where id in (pg_temp.id('a'), pg_temp.id('b'), pg_temp.id('c'), pg_temp.id('d'));

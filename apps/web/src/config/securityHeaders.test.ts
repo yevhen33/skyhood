@@ -43,6 +43,15 @@ describe('production security headers (vercel.json)', () => {
     }
   });
 
+  it('allows each Supabase project over https and wss (online status), and no other', () => {
+    const supabase = cspDirective('connect-src').filter(source => source.includes('supabase'));
+    const hosts = [
+      // skyhood-test, for the test site.
+      'ezixlxmyyfpfaotkmxwu.supabase.co'
+    ];
+    expect(supabase).toEqual(hosts.flatMap(host => [`https://${host}`, `wss://${host}`]));
+  });
+
   it('keeps scripts same-origin with no inline or eval escape hatches', () => {
     expect(cspDirective('script-src')).toEqual(["'self'"]);
     expect(cspDirective('object-src')).toEqual(["'none'"]);

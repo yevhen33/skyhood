@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactElement } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { reportError } from '../../lib/monitoring';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
@@ -8,52 +8,14 @@ import { Spinner } from '../Spinner/Spinner';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
+import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { hasStoredSession, SESSION_STORAGE_KEY, SIGNED_IN_EVENT } from '../../lib/accounts';
 
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
 const PresenceTracker = lazy(() => import('../PresenceTracker/PresenceTracker'));
-
-/** Fallback for browsers without requestIdleCallback (Safari). */
-const IDLE_FALLBACK_MS = 2000;
-
-/**
- * True once someone may be signed in and the browser is idle after loading. A sign-in that
- * finishes later, here or in another tab, counts too.
- */
-function useSignedInWhenIdle(): boolean {
-  const [hasSession, setHasSession] = useState(hasStoredSession);
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    if (hasSession) return;
-    const onSignedIn = () => setHasSession(hasStoredSession());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_STORAGE_KEY) onSignedIn();
-    };
-    window.addEventListener(SIGNED_IN_EVENT, onSignedIn);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(SIGNED_IN_EVENT, onSignedIn);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, [hasSession]);
-
-  useEffect(() => {
-    if (!hasSession) return;
-    if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(() => setIsReady(true));
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = setTimeout(() => setIsReady(true), IDLE_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [hasSession]);
-
-  return isReady;
-}
 
 export function Layout(): ReactElement {
   const t = useT();
@@ -77,7 +39,16 @@ export function Layout(): ReactElement {
     if (!location.hash) window.scrollTo(0, 0);
     // The search page focuses its own field.
     if (isSearchPage) return;
-    mainRef.current?.focus({ preventScroll: true });
+    const focusMain = () => mainRef.current?.focus({ preventScroll: true });
+    // A link in a modal (the settings on phones): the page takes no focus until the modal has slid
+    // away and given the focus back to its button.
+    const modal = document.querySelector('dialog[open]');
+    if (!modal) {
+      focusMain();
+      return;
+    }
+    modal.addEventListener('close', focusMain, { once: true });
+    return () => modal.removeEventListener('close', focusMain);
   }, [location.pathname, location.hash, isSearchPage]);
 
   return (

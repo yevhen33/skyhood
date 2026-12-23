@@ -189,15 +189,20 @@ export async function deleteAccount(): Promise<void> {
   await supabase.auth.signOut({ scope: 'local' });
 }
 
-/** Calls back when the session ends by itself or in another tab. Returns the unsubscriber. */
-export function onSignedOut(callback: () => void): () => void {
+/**
+ * Calls back with null when the session ends by itself or in another tab, and with the user's id
+ * after a sign-in, also one in another tab. Returns the unsubscriber.
+ */
+export function onUserChange(callback: (id: string | null) => void): () => void {
   let isStopped = false;
   let unsubscribe: (() => void) | undefined;
   getSupabase()
     .then(supabase => {
       if (isStopped) return;
-      const { data } = supabase.auth.onAuthStateChange(event => {
-        if (event === 'SIGNED_OUT') callback();
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') callback(null);
+        // Also sent whenever the tab is looked at again, for the same user.
+        if (event === 'SIGNED_IN' && session) callback(session.user.id);
       });
       unsubscribe = () => data.subscription.unsubscribe();
     })

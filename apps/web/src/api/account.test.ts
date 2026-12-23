@@ -1,7 +1,7 @@
 import {
   deleteAccount,
   loadAccount,
-  onSignedOut,
+  onUserChange,
   signInWithGoogle,
   signOut,
   updateAvatar,
@@ -231,20 +231,26 @@ describe('changing the account', () => {
   });
 });
 
-describe('the end of a session', () => {
+describe('a change of the user', () => {
   it('is announced until unsubscribed', async () => {
     const { auth } = mockClient();
     const unsubscribe = vi.fn();
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe } } });
     const callback = vi.fn();
-    const stop = onSignedOut(callback);
+    const stop = onUserChange(callback);
     await vi.waitFor(() => expect(auth.onAuthStateChange).toHaveBeenCalled());
 
-    const emit = auth.onAuthStateChange.mock.calls[0]?.[0] as (event: string) => void;
+    const emit = auth.onAuthStateChange.mock.calls[0]?.[0] as (
+      event: string,
+      session?: unknown
+    ) => void;
     emit('TOKEN_REFRESHED');
     expect(callback).not.toHaveBeenCalled();
     emit('SIGNED_OUT');
-    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenLastCalledWith(null);
+    emit('SIGNED_IN', { user: { id: 'user-2' } });
+    expect(callback).toHaveBeenLastCalledWith('user-2');
+    expect(callback).toHaveBeenCalledTimes(2);
     stop();
     expect(unsubscribe).toHaveBeenCalled();
   });

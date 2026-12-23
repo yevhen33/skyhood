@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -59,7 +62,7 @@ select throws_ok($$ select public.delete_person(pg_temp.id('u'), '  ') $$, 'PT40
   'a reason is required');
 select lives_ok($$ select public.delete_person(pg_temp.id('u'), 'spam account') $$, 'an admin deletes a user');
 
-reset role;
+set local role postgres;
 select is_empty($$ select 1 from auth.users where id = pg_temp.id('u') $$, 'the account is gone');
 select is_empty($$ select 1 from public.friendships $$, 'with its friendships');
 select results_eq(

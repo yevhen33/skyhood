@@ -207,6 +207,8 @@ export default defineConfig(({ mode }) => ({
     // e2e/*.spec.ts are Playwright tests (npm run e2e).
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
     css: false,
+    // As in CI, whatever is in .env.local. Tests of accounts set their own.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
     // Longer than asyncUtilTimeout in setup.ts, so that a failed wait says what it waited for.
     testTimeout: 20_000,
     restoreMocks: true,
