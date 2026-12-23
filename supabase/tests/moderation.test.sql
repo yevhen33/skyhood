@@ -239,6 +239,10 @@ select public.lift_restriction(pg_temp.id('x'), 'appeal accepted');
 select public.suspend_person(pg_temp.id('x'), 1, 'spam');
 select results_eq($$ select suspended_until = now() + interval '1 day' from public.user_access where user_id = pg_temp.id('x') $$,
   array[true], 'after a lift it counts from now');
+select results_eq(
+  $$ select details from public.moderation_actions where action = 'suspend' and target_id = pg_temp.id('x') order by id $$,
+  $$ values ('{"days": 7}'::jsonb), ('{"days": 1, "longer_stays": true}'), ('{"days": 30}'), ('{"days": 1}') $$,
+  'the log says when the longer suspension stayed');
 select public.lift_restriction(pg_temp.id('x'), 'test over');
 
 select throws_ok('select reporter_id from public.reports', '42501', null, 'staff do not learn who reported');

@@ -1,28 +1,30 @@
 -- Two rules of moderation: a suspension never gets shorter, and Skyhood is reserved in Cyrillic too.
 
 -- A new decision about someone already suspended must not let them back earlier. To shorten a
--- suspension, staff lift it first, which the log then shows.
+-- suspension, staff lift it first. The log says when the longer one stayed.
 create or replace function private.apply_suspension(person uuid, days integer)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  asked timestamptz := now() + make_interval(days => days);
+  ends timestamptz;
 begin
   if days is null or days not in (1, 7, 30) then
     raise exception using errcode = 'PT400', message = 'invalid_days';
   end if;
   update public.user_access
   set status = 'suspended',
-    suspended_until = greatest(
-      now() + make_interval(days => days),
-      case when status = 'suspended' then suspended_until end
-    )
-  where user_id = person and status <> 'banned';
+    suspended_until = greatest(asked, case when status = 'suspended' then suspended_until end)
+  where user_id = person and status <> 'banned'
+  returning suspended_until into ends;
   if not found then
     raise exception using errcode = 'PT409', message = 'already_banned';
   end if;
-  return jsonb_build_object('days', days);
+  return jsonb_build_object('days', days)
+    || case when ends > asked then '{"longer_stays": true}'::jsonb else '{}'::jsonb end;
 end;
 $$;
 
@@ -43,7 +45,9 @@ as $$
       'офіційний', 'офіційна', 'безпека', 'безпеки', 'система', 'власник',
       'админ', 'админы', 'администратор', 'администраторы', 'администрация', 'модераторы',
       'модерация', 'поддержка', 'поддержки', 'техподдержка', 'команды', 'официальный', 'официальная',
-      'безопасность', 'безопасности', 'владелец'
+      'безопасность', 'безопасности', 'владелец',
+      -- The app as it sounds. A word, not a part of one like the Latin name: "Скай Худяков" is a person.
+      'скайхуд'
     ]) as word
   ),
   plain as (select normalize(value, NFKD) as name)
@@ -53,10 +57,7 @@ as $$
     private.name_skeleton(form) ~ pattern or private.name_skeleton(translate(form, '|@$!', 'lasi')) ~ pattern
   )
   from plain,
-    (
-      select '(?<!hy)skyhood|' || private.name_skeleton('скайхуд') || '|^((' || words.pattern || ')s?)+$' as pattern
-      from words
-    ) as rule,
+    (select '(?<!hy)skyhood|^((' || words.pattern || ')s?)+$' as pattern from words) as rule,
     unnest(array[
       name,
       regexp_replace(name, '^[^[:alpha:]]+', ''),

@@ -146,6 +146,7 @@ export const ru: Messages = {
     accountCreated: 'Аккаунт создан',
     system: 'Система',
     deletedStaff: 'Удалённый аккаунт',
+    longerStays: (label: string) => `${label} (осталась более долгая приостановка)`,
     logActions: {
       take_reports: (count: number) =>
         plural('ru', count, {
