@@ -8,6 +8,7 @@ import { useConnections } from '../../hooks/usePeople';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { isPushEnabled } from '../../lib/push';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { Icon } from '../Icon/Icon';
 import { Notice } from '../Notice/Notice';
@@ -22,6 +23,7 @@ function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
   const isLeaving = signIn.isPending || signIn.isSuccess;
   return (
     <section className={classNames(CARD, 'grid justify-items-start gap-4 p-5 md:p-8')}>
+      {isPushEnabled() && <p>{text.alerts.benefit}</p>}
       <p className="text-text-secondary">
         {text.signInText}{' '}
         <Link to="/privacy" className={TEXT_LINK}>

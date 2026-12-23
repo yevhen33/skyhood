@@ -50,6 +50,7 @@ export const en = {
     signIn: 'Sign in',
     open: (name: string) => `Account: ${name}`,
     signedOutHint: 'Friends and online status',
+    signedOutHintWithAlerts: 'Weather warnings and friends',
     signedInHint: 'Profile and friends'
   },
 

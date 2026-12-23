@@ -6,6 +6,7 @@ import { prefetchRoute } from '../../app/routeModules';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
 import { useT } from '../../i18n';
 import { hasStoredSession } from '../../lib/accounts';
+import { isPushEnabled } from '../../lib/push';
 import { Icon } from '../Icon/Icon';
 
 const SignedInProfile = lazy(() => import('./SignedInProfile'));
@@ -87,6 +88,7 @@ interface AccountRowProps {
 export function AccountRow({ onNavigate }: AccountRowProps): ReactElement {
   const t = useT().accountEntry;
   const { profile, loader } = useEntry();
+  const guestHint = isPushEnabled() ? t.signedOutHintWithAlerts : t.signedOutHint;
   return (
     <>
       <Link
@@ -104,7 +106,7 @@ export function AccountRow({ onNavigate }: AccountRowProps): ReactElement {
             {profile ? profile.name : profile === null ? t.signIn : t.title}
           </span>
           <span className="block text-sm text-text-secondary">
-            {profile === null ? t.signedOutHint : t.signedInHint}
+            {profile === null ? guestHint : t.signedInHint}
           </span>
         </span>
         <Icon name="chevron" size={16} className="shrink-0 text-text-muted" />

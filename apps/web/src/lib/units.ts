@@ -19,6 +19,14 @@ export function toMetresPerSecond(value: number, unit: Units['windSpeed']): numb
   return value * METRES_PER_SECOND[unit];
 }
 
+export function fromMetresPerSecond(value: number, unit: Units['windSpeed']): number {
+  return value / METRES_PER_SECOND[unit];
+}
+
+export function fromCelsius(value: number, unit: TemperatureUnit): number {
+  return unit === 'fahrenheit' ? (value * 9) / 5 + 32 : value;
+}
+
 export function toCelsius(value: number, unit: TemperatureUnit): number {
   return unit === 'fahrenheit' ? ((value - 32) * 5) / 9 : value;
 }

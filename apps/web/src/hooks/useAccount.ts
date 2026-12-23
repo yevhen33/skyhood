@@ -10,6 +10,8 @@ import {
   updateProfile,
   type Account
 } from '../api/account';
+import { removePushDevice } from '../api/alerts';
+import { currentPushEndpoint, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues } from '../lib/profileSchema';
 import { PEOPLE_QUERY_KEY } from './usePeople';
 
@@ -48,10 +50,22 @@ export function useSignIn() {
   return useMutation({ mutationFn: (path: string) => signInWithGoogle(path) });
 }
 
+/**
+ * The weather warnings of the account stop coming to this browser. A failure is no reason to stay
+ * signed in: either of the two steps is enough.
+ */
+async function disconnectPush(): Promise<void> {
+  const endpoint = await currentPushEndpoint().catch(() => null);
+  if (endpoint) await Promise.allSettled([removePushDevice(endpoint), unsubscribeFromPush()]);
+}
+
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: signOut,
+    mutationFn: async () => {
+      await disconnectPush();
+      await signOut();
+    },
     onSuccess: () => forgetAccount(queryClient)
   });
 }
@@ -59,7 +73,11 @@ export function useSignOut() {
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: deleteAccount,
+    mutationFn: async () => {
+      await deleteAccount();
+      // The database has already deleted its address.
+      await unsubscribeFromPush().catch(() => {});
+    },
     onSuccess: () => forgetAccount(queryClient)
   });
 }

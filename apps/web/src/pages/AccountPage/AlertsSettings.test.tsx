@@ -1,0 +1,227 @@
+import axe from 'axe-core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as api from '../../api/alerts';
+import { LANGUAGES } from '../../i18n/languages';
+import * as push from '../../lib/push';
+import { useLanguageStore } from '../../store/languageStore';
+import { usePlacesStore } from '../../store/placesStore';
+import { useUnitsStore } from '../../store/unitsStore';
+import { renderWithProviders } from '../../test/utils';
+import { AlertsSettings } from './AlertsSettings';
+
+vi.mock('../../api/alerts', async importOriginal => ({
+  ...(await importOriginal<typeof api>()),
+  loadAlerts: vi.fn(),
+  saveAlerts: vi.fn(),
+  turnOffAlerts: vi.fn(),
+  addPushDevice: vi.fn()
+}));
+vi.mock('../../lib/push', async importOriginal => ({
+  ...(await importOriginal<typeof push>()),
+  isPushEnabled: vi.fn(() => true),
+  getPushSupport: vi.fn(),
+  currentPushEndpoint: vi.fn(),
+  subscribeToPush: vi.fn(),
+  unsubscribeFromPush: vi.fn()
+}));
+
+const device = { endpoint: 'https://push.example/1', p256dh: 'key', auth: 'secret' };
+const city = (id: number) => ({ id, name: `City ${id}`, latitude: 50, longitude: 30 });
+
+const settings = (changes: Partial<api.AlertSettings> = {}): api.AlertSettings => ({
+  kinds: ['storm', 'wind'],
+  quietFrom: '22:00',
+  quietTo: '07:00',
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  language: 'en',
+  temperatureUnit: 'celsius',
+  windUnit: 'ms',
+  places: [city(1)],
+  ...changes
+});
+
+function open(stored: api.AlertSettings | null, { canEdit = true, isHere = true } = {}) {
+  const answer = (saved: api.AlertSettings | null) =>
+    vi.mocked(api.loadAlerts).mockResolvedValue({
+      settings: saved,
+      endpoints: saved ? [device.endpoint] : []
+    });
+  answer(stored);
+  // What is saved is what loads next, unless a test says otherwise.
+  if (!vi.mocked(api.saveAlerts).getMockImplementation()) {
+    vi.mocked(api.saveAlerts).mockImplementation(async saved => void answer(saved));
+  }
+  vi.mocked(push.currentPushEndpoint).mockResolvedValue(isHere ? device.endpoint : null);
+  return renderWithProviders(<AlertsSettings me="user-1" canEdit={canEdit} />);
+}
+
+const mainSwitch = () => screen.findByRole('switch', { name: 'Weather warnings' });
+const openRow = async (name: RegExp) => {
+  await userEvent.click(await screen.findByRole('button', { name }));
+  return screen.findByRole('dialog');
+};
+const lastSaved = () => vi.mocked(api.saveAlerts).mock.lastCall?.[0];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useUnitsStore.setState({ temperature: 'celsius', windSpeed: 'ms' });
+  usePlacesStore.setState({ favorites: [], recents: [] });
+  vi.mocked(push.isPushEnabled).mockReturnValue(true);
+  vi.mocked(push.getPushSupport).mockReturnValue('ready');
+  vi.mocked(push.subscribeToPush).mockResolvedValue(device);
+  vi.mocked(push.unsubscribeFromPush).mockResolvedValue();
+  vi.mocked(api.saveAlerts).mockReset();
+  vi.mocked(api.addPushDevice).mockResolvedValue();
+  vi.mocked(api.turnOffAlerts).mockResolvedValue();
+});
+
+it.each(LANGUAGES)('has no accessibility violations (%s)', async language => {
+  useLanguageStore.setState({ language });
+  const { container } = open(settings({ language }), { isHere: false });
+  await screen.findAllByRole('button');
+  const { violations } = await axe.run(container, {
+    rules: { 'color-contrast': { enabled: false } }
+  });
+  expect(violations.map(violation => violation.id)).toEqual([]);
+});
+
+it('turns on with the favorite cities, without rain', async () => {
+  usePlacesStore.setState({ favorites: [1, 2, 3, 4, 5, 6].map(city) });
+  open(null);
+  await userEvent.click(await mainSwitch());
+  await waitFor(() => expect(api.addPushDevice).toHaveBeenCalledWith(device));
+  expect(lastSaved()).toEqual(
+    settings({
+      kinds: ['storm', 'wind', 'heat', 'frost'],
+      places: [1, 2, 3, 4, 5].map(city)
+    })
+  );
+});
+
+it('says where to allow blocked notifications, and saves nothing', async () => {
+  vi.mocked(push.subscribeToPush).mockRejectedValue(new push.PushRefusedError(true));
+  open(null);
+  await userEvent.click(await mainSwitch());
+  expect(await screen.findByText(/Notifications for this site are blocked/)).toBeVisible();
+  expect(api.saveAlerts).not.toHaveBeenCalled();
+  expect(await mainSwitch()).not.toBeChecked();
+});
+
+it('says nothing when the question was only closed', async () => {
+  vi.mocked(push.subscribeToPush).mockRejectedValue(new push.PushRefusedError(false));
+  open(null);
+  await userEvent.click(await mainSwitch());
+  await waitFor(() => expect(screen.getByRole('switch')).not.toBeChecked());
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+});
+
+it('turns off', async () => {
+  open(settings());
+  await userEvent.click(await mainSwitch());
+  await waitFor(() => expect(push.unsubscribeFromPush).toHaveBeenCalled());
+  expect(api.turnOffAlerts).toHaveBeenCalledWith('user-1');
+});
+
+it('saves each choice at once', async () => {
+  open(settings());
+  const dialog = await openRow(/What about/);
+  await userEvent.click(within(dialog).getByRole('switch', { name: /Rain/ }));
+  await userEvent.click(within(dialog).getByRole('switch', { name: /Storm/ }));
+  await waitFor(() => expect(lastSaved()?.kinds).toEqual(['wind', 'rain']));
+  expect(screen.getByRole('button', { name: /What about/, hidden: true })).toHaveTextContent(
+    'Strong wind, rain'
+  );
+});
+
+it('takes back a choice that was not saved', async () => {
+  vi.mocked(api.saveAlerts).mockRejectedValue(new api.AlertsError(500, 'down'));
+  open(settings());
+  const dialog = await openRow(/What about/);
+  const rain = within(dialog).getByRole('switch', { name: /Rain/ });
+  await userEvent.click(rain);
+  await waitFor(() => expect(rain).not.toBeChecked());
+  // In the window itself: the card is behind it.
+  expect(await within(dialog).findByText(/That didn't work/)).toBeInTheDocument();
+});
+
+it('keeps a later choice when an earlier one was not saved', async () => {
+  let fail: (error: Error) => void = () => {};
+  vi.mocked(api.saveAlerts).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  open(settings());
+  const dialog = await openRow(/What about/);
+  await userEvent.click(within(dialog).getByRole('switch', { name: /Rain/ }));
+  await userEvent.click(within(dialog).getByRole('switch', { name: /Storm/ }));
+  await waitFor(() => expect(api.saveAlerts).toHaveBeenCalledTimes(1));
+  fail(new api.AlertsError(500, 'down'));
+  await waitFor(() => expect(api.saveAlerts).toHaveBeenCalledTimes(2));
+  expect(lastSaved()?.kinds).toEqual(['wind']);
+});
+
+it('changes only what was chosen here, not what another device has saved', async () => {
+  open(settings());
+  const dialog = await openRow(/What about/);
+  vi.mocked(api.loadAlerts).mockResolvedValue({
+    settings: settings({ places: [city(2)], kinds: ['heat'] }),
+    endpoints: [device.endpoint]
+  });
+  await userEvent.click(within(dialog).getByRole('switch', { name: /Rain/ }));
+  await waitFor(() => expect(lastSaved()).toMatchObject({ kinds: ['heat', 'rain'] }));
+  expect(lastSaved()?.places).toEqual([city(2)]);
+});
+
+it('puts a time that was not saved back', async () => {
+  vi.mocked(api.saveAlerts).mockRejectedValue(new api.AlertsError(500, 'down'));
+  open(settings());
+  const dialog = await openRow(/Do not disturb/);
+  fireEvent.change(within(dialog).getByLabelText('From'), { target: { value: '20:00' } });
+  await within(dialog).findByText(/That didn't work/);
+  expect(within(dialog).getByLabelText('From')).toHaveValue('22:00');
+});
+
+it('allows five cities and keeps one turned off in the list', async () => {
+  usePlacesStore.setState({ favorites: [city(6)] });
+  open(settings({ places: [1, 2, 3, 4, 5].map(city) }));
+  const dialog = await openRow(/Cities/);
+  expect(within(dialog).getByRole('switch', { name: 'City 6' })).toBeDisabled();
+  expect(within(dialog).queryByRole('searchbox')).toBeNull();
+  await userEvent.click(within(dialog).getByRole('switch', { name: 'City 1' }));
+  expect(within(dialog).getByRole('switch', { name: 'City 1' })).not.toBeChecked();
+  expect(within(dialog).getByRole('switch', { name: 'City 6' })).toBeEnabled();
+  await waitFor(() => expect(lastSaved()?.places).toHaveLength(4));
+});
+
+it('connects another browser without changing the settings', async () => {
+  open(settings(), { isHere: false });
+  await userEvent.click(await screen.findByRole('button', { name: 'Turn on here' }));
+  await waitFor(() => expect(api.addPushDevice).toHaveBeenCalledWith(device));
+  expect(api.saveAlerts).not.toHaveBeenCalled();
+});
+
+it('follows a change of the units', async () => {
+  useUnitsStore.setState({ temperature: 'fahrenheit', windSpeed: 'mph' });
+  open(settings());
+  await waitFor(() =>
+    expect(lastSaved()).toMatchObject({ temperatureUnit: 'fahrenheit', windUnit: 'mph' })
+  );
+  expect(api.saveAlerts).toHaveBeenCalledTimes(1);
+});
+
+it('explains the way on an iPhone', async () => {
+  vi.mocked(push.getPushSupport).mockReturnValue('install');
+  open(null);
+  expect(await screen.findByText(/only to the app on the Home Screen/)).toBeVisible();
+  expect(screen.queryByRole('switch')).toBeNull();
+});
+
+it('lets a suspended person only turn them off', async () => {
+  open(settings(), { canEdit: false });
+  expect(await mainSwitch()).toBeChecked();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('is not there in a build without warnings', () => {
+  vi.mocked(push.isPushEnabled).mockReturnValue(false);
+  const { container } = open(null);
+  expect(container).toBeEmptyDOMElement();
+});

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAccount } from '../../hooks/useAccount';
+import { useKeepPushAddress } from '../../hooks/useAlerts';
 import type { EntryProfile } from './AccountEntry';
 
 interface SignedInProfileProps {
@@ -10,6 +11,7 @@ interface SignedInProfileProps {
 /** Shows nothing itself. Loaded lazily, only when a session is stored: it brings supabase-js. */
 export default function SignedInProfile({ onChange }: SignedInProfileProps): null {
   const { data } = useAccount();
+  useKeepPushAddress(data?.signedIn === true);
   useEffect(() => {
     if (!data) return;
     if (!data.signedIn) {

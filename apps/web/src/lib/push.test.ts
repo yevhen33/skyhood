@@ -1,0 +1,100 @@
+import {
+  currentPushEndpoint,
+  getPushSupport,
+  hasPushMoved,
+  PushRefusedError,
+  rememberPush,
+  subscribeToPush,
+  unsubscribeFromPush
+} from './push';
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const device = { endpoint: 'https://push.example/1', p256dh: 'key', auth: 'secret' };
+
+function subscription() {
+  return {
+    endpoint: device.endpoint,
+    toJSON: () => ({ endpoint: device.endpoint, keys: { p256dh: 'key', auth: 'secret' } }),
+    unsubscribe: vi.fn().mockResolvedValue(true)
+  };
+}
+
+function stubPush(permission: NotificationPermission = 'granted') {
+  const pushManager = { subscribe: vi.fn(), getSubscription: vi.fn().mockResolvedValue(null) };
+  const registration = { pushManager };
+  vi.stubGlobal('PushManager', vi.fn());
+  vi.stubGlobal('Notification', { permission, requestPermission: async () => permission });
+  vi.stubGlobal('navigator', {
+    userAgent: 'Chrome',
+    maxTouchPoints: 0,
+    serviceWorker: {
+      getRegistration: async () => registration,
+      ready: Promise.resolve(registration)
+    }
+  });
+  return pushManager;
+}
+
+beforeEach(() => vi.stubEnv('VITE_VAPID_PUBLIC_KEY', 'public-key'));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it('tells what the browser can do', () => {
+  stubPush();
+  expect(getPushSupport(false)).toBe('ready');
+  stubPush('denied');
+  expect(getPushSupport(false)).toBe('blocked');
+  vi.unstubAllGlobals();
+  expect(getPushSupport(false)).toBe('unsupported');
+  vi.stubGlobal('navigator', { userAgent: IPHONE, maxTouchPoints: 5 });
+  expect(getPushSupport(false)).toBe('install');
+  expect(getPushSupport(true)).toBe('unsupported');
+});
+
+it('subscribes with our key', async () => {
+  const pushManager = stubPush();
+  pushManager.subscribe.mockResolvedValue(subscription());
+  expect(await subscribeToPush()).toEqual(device);
+  expect(pushManager.subscribe).toHaveBeenCalledWith({
+    userVisibleOnly: true,
+    applicationServerKey: 'public-key'
+  });
+});
+
+it('says when notifications are refused', async () => {
+  const pushManager = stubPush('denied');
+  await expect(subscribeToPush()).rejects.toEqual(new PushRefusedError(true));
+  expect(pushManager.subscribe).not.toHaveBeenCalled();
+});
+
+it('replaces a subscription made with another key', async () => {
+  const pushManager = stubPush();
+  const old = subscription();
+  pushManager.getSubscription.mockResolvedValue(old);
+  pushManager.subscribe
+    .mockRejectedValueOnce(new Error('InvalidStateError'))
+    .mockResolvedValue(subscription());
+  expect(await subscribeToPush()).toEqual(device);
+  expect(old.unsubscribe).toHaveBeenCalled();
+});
+
+it('notices a new address of the browser', async () => {
+  const pushManager = stubPush();
+  pushManager.getSubscription.mockResolvedValue(subscription());
+  expect(await hasPushMoved()).toBe(false);
+  rememberPush(device.endpoint);
+  expect(await hasPushMoved()).toBe(false);
+  rememberPush('https://push.example/old');
+  expect(await hasPushMoved()).toBe(true);
+  await unsubscribeFromPush();
+  expect(await hasPushMoved()).toBe(false);
+});
+
+it('has nothing to disconnect without a service worker', async () => {
+  vi.stubGlobal('navigator', {});
+  expect(await currentPushEndpoint()).toBeNull();
+  await expect(unsubscribeFromPush()).resolves.toBeUndefined();
+});
