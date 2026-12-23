@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type PointerEvent,
   type ReactElement,
@@ -42,6 +43,8 @@ interface Drag {
   lastTime: number;
   velocity: number;
 }
+
+const neverChanges = () => () => {};
 
 function rubberBand(offset: number, height: number): number {
   return (offset * height * RUBBER_BAND) / (height + RUBBER_BAND * Math.abs(offset));
@@ -91,6 +94,13 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
   const pressedBackdropRef = useRef(false);
   const cancelCloseRef = useRef<() => void>(() => {});
   const titleId = useId();
+  // False on the server (the admin app), which has no body to portal into, and in the browser's first
+  // render of that page, which has to match. In an app without server rendering it's true at once.
+  const canPortal = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false
+  );
   // The content stays while the sheet slides away, after `open` has turned false.
   const [wasShown, setWasShown] = useState(open);
   if (open && !wasShown) setWasShown(true);
@@ -123,7 +133,7 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
       delete dialog.dataset.offscreen;
       setWasShown(false);
     });
-  }, [open]);
+  }, [open, canPortal]);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // A cancelled file picker inside the dialog bubbles the same event.
@@ -195,9 +205,7 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     else dialog.style.translate = '';
   };
 
-  // Server rendering (the admin app): there is no body to portal into until the browser takes over,
-  // and a closed dialog shows nothing anyway.
-  if (typeof document === 'undefined') return <></>;
+  if (!canPortal) return <></>;
 
   // Next to the app, so it doesn't inherit the colors of the place it was opened from.
   return createPortal(
