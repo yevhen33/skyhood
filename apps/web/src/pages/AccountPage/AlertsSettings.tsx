@@ -253,7 +253,11 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
       {settings && canEdit && !alerts.isHere && support === 'ready' && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-sm">{text.notHere}</p>
-          <Button variant="secondary" disabled={isBusy} onClick={() => connect.mutate(undefined)}>
+          <Button
+            variant="secondary"
+            // Changes wait for each other, and Safari asks for the permission only right after a click.
+            disabled={isBusy || save.isPending}
+            onClick={() => connect.mutate(undefined)}>
             {text.connect}
           </Button>
         </div>

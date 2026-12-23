@@ -4,6 +4,7 @@ import {
   dropLeftoverPush,
   getPushSupport,
   hasPushMoved,
+  isPushOfAnother,
   PUSH_STORAGE_KEY,
   PushRefusedError,
   rememberPush,
@@ -88,12 +89,25 @@ it('notices a new address of the browser', async () => {
   const pushManager = stubPush();
   pushManager.getSubscription.mockResolvedValue(subscription());
   expect(await hasPushMoved()).toBe(false);
-  rememberPush(device.endpoint);
+  rememberPush('ann', device.endpoint);
   expect(await hasPushMoved()).toBe(false);
-  rememberPush('https://push.example/old');
+  rememberPush('ann', 'https://push.example/old');
   expect(await hasPushMoved()).toBe(true);
   await unsubscribeFromPush();
   expect(await hasPushMoved()).toBe(false);
+});
+
+it('knows whose warnings this browser gets', async () => {
+  expect(isPushOfAnother('ann')).toBe(false);
+  rememberPush('ann', device.endpoint);
+  expect(isPushOfAnother('ann')).toBe(false);
+  expect(isPushOfAnother('bob')).toBe(true);
+  // Stored by an older version: nobody loses their warnings over it.
+  localStorage.setItem(PUSH_STORAGE_KEY, device.endpoint);
+  expect(isPushOfAnother('bob')).toBe(false);
+  stubPush().getSubscription.mockResolvedValue(subscription());
+  expect(await hasPushMoved()).toBe(false);
+  localStorage.clear();
 });
 
 it('has nothing to disconnect without a service worker', async () => {
@@ -106,7 +120,7 @@ describe('warnings left by a session that ended by itself', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
-    rememberPush(device.endpoint);
+    rememberPush('ann', device.endpoint);
   });
   afterEach(() => localStorage.clear());
 
@@ -115,7 +129,7 @@ describe('warnings left by a session that ended by itself', () => {
     old.unsubscribe.mockRejectedValueOnce(new Error('push service'));
     stubPush().getSubscription.mockResolvedValue(old);
     await expect(dropLeftoverPush()).rejects.toThrow('push service');
-    expect(localStorage.getItem(PUSH_STORAGE_KEY)).toBe(device.endpoint);
+    expect(localStorage.getItem(PUSH_STORAGE_KEY)).toContain(device.endpoint);
     await dropLeftoverPush();
     expect(old.unsubscribe).toHaveBeenCalledTimes(2);
     expect(localStorage.getItem(PUSH_STORAGE_KEY)).toBeNull();

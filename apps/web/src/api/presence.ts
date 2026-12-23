@@ -9,6 +9,8 @@ export type PresenceSetting = (typeof PRESENCE_SETTINGS)[number];
 
 export interface PresenceChoice {
   setting: PresenceSetting;
+  /** Only chosen friends may see the status, also when it is hidden now and shown again later. */
+  onlyChosen: boolean;
   /** Friends who see the status when the setting is 'chosen'. */
   chosen: string[];
 }
@@ -27,6 +29,8 @@ export interface PresenceFriend {
 const ownPresenceSchema = z.array(
   z.object({ presence: z.enum(PRESENCE_SETTINGS), topic: z.string() })
 );
+// Optional: the site may be deployed a few minutes earlier than the database.
+const onlyChosenSchema = z.array(z.object({ presence_only_chosen: z.optional(z.boolean()) }));
 const chosenSchema = z.array(z.object({ friend_id: z.string() }));
 const presenceFriendsSchema = z.array(z.object({ id: z.string(), topic: z.string() }));
 
@@ -50,16 +54,22 @@ function unwrap({ data, error, status }: Result): unknown {
 
 export async function loadOwnPresence(me: string): Promise<OwnPresence> {
   const supabase = await getSupabase();
-  const [own, chosen] = await Promise.all([
+  const [own, chosen, profile] = await Promise.all([
     supabase.rpc('own_presence'),
-    supabase.from('presence_chosen').select('friend_id').eq('owner_id', me)
+    supabase.from('presence_chosen').select('friend_id').eq('owner_id', me),
+    // All columns: naming one that isn't there yet would fail.
+    supabase.from('profiles').select('*').eq('id', me)
   ]);
   const [row] = ownPresenceSchema.parse(unwrap(own));
   if (!row) throw new PresenceError(404, 'The profile is gone');
+  const friends = chosenSchema.parse(unwrap(chosen)).map(choice => choice.friend_id);
+  const [remembered] = onlyChosenSchema.parse(unwrap(profile));
   return {
     setting: row.presence,
     topic: row.topic,
-    chosen: chosenSchema.parse(unwrap(chosen)).map(choice => choice.friend_id)
+    chosen: friends,
+    onlyChosen:
+      remembered?.presence_only_chosen ?? (row.presence === 'chosen' || friends.length > 0)
   };
 }
 
@@ -70,7 +80,8 @@ export async function savePresence(presence: PresenceChoice): Promise<void> {
     await supabase.rpc('set_presence', {
       visibility: presence.setting,
       // Kept while the status is hidden, for when it is shown again.
-      chosen: presence.setting === 'friends' ? [] : presence.chosen
+      chosen: presence.setting === 'friends' ? [] : presence.chosen,
+      only_chosen: presence.onlyChosen
     })
   );
 }

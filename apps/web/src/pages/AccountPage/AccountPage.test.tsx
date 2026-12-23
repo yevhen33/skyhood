@@ -68,12 +68,16 @@ function open(data: api.Account = account) {
   vi.mocked(peopleApi.loadConnections).mockResolvedValue(CONNECTIONS);
   vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
     setting: 'friends',
+    onlyChosen: false,
     chosen: [],
     topic: 'presence:user-1:0'
   });
   // What is saved is what loads next.
   vi.mocked(presenceApi.savePresence).mockImplementation(async choice => {
-    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({ ...choice, topic: 'presence:1' });
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+      ...choice,
+      topic: 'presence:1'
+    });
   });
   return renderWithProviders(<AppRoutes />, { route: '/account' });
 }
@@ -211,7 +215,11 @@ describe('account page', () => {
     expect(within(card).getAllByRole('switch')).toHaveLength(3);
     await user.click(within(card).getByRole('switch', { name: 'Dan' }));
     await user.click(within(card).getByRole('button', { name: 'Save' }));
-    expect(presenceApi.savePresence).toHaveBeenCalledWith({ setting: 'chosen', chosen: ['dan'] });
+    expect(presenceApi.savePresence).toHaveBeenCalledWith({
+      setting: 'chosen',
+      onlyChosen: true,
+      chosen: ['dan']
+    });
     expect(await within(card).findByText('Saved')).toBeVisible();
 
     // It was about the previous choice.
@@ -243,7 +251,12 @@ describe('account page', () => {
   it('shows the online status again to the same friends, and follows another device', async () => {
     const user = userEvent.setup();
     const { queryClient } = open();
-    const stored = { setting: 'chosen', chosen: ['dan'], topic: 'presence:1' } as const;
+    const stored = {
+      setting: 'chosen',
+      onlyChosen: true,
+      chosen: ['dan'],
+      topic: 'presence:1'
+    } as const;
     vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({ ...stored, chosen: ['dan'] });
     const card = await screen.findByRole('region', { name: 'Online status' });
     const show = within(card).getByRole('switch', { name: SHOW });
@@ -254,11 +267,33 @@ describe('account page', () => {
 
     vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
       setting: 'nobody',
+      onlyChosen: true,
       chosen: [],
       topic: 'presence:2'
     });
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(show).not.toBeChecked());
+    // Nobody is chosen any more: still not all friends.
+    await user.click(show);
+    expect(within(card).getByRole('switch', { name: ONLY_CHOSEN })).toBeChecked();
+  });
+
+  it('hides the status and limits it to chosen friends in one save, with nobody chosen', async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    const show = within(card).getByRole('switch', { name: SHOW });
+    await user.click(within(card).getByRole('switch', { name: ONLY_CHOSEN }));
+    await user.click(show);
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(presenceApi.savePresence).toHaveBeenLastCalledWith({
+      setting: 'nobody',
+      onlyChosen: true,
+      chosen: []
+    });
+    expect(await within(card).findByText('Saved')).toBeVisible();
+    await user.click(show);
+    expect(within(card).getByRole('switch', { name: ONLY_CHOSEN })).toBeChecked();
   });
 
   it('remembers the chosen friends while the status is hidden', async () => {
@@ -266,6 +301,7 @@ describe('account page', () => {
     const { queryClient } = open();
     vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
       setting: 'chosen',
+      onlyChosen: true,
       chosen: ['dan'],
       topic: 'presence:1'
     });
@@ -276,6 +312,7 @@ describe('account page', () => {
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(presenceApi.savePresence).toHaveBeenLastCalledWith({
       setting: 'nobody',
+      onlyChosen: true,
       chosen: ['dan']
     });
     expect(await within(card).findByText('Saved')).toBeVisible();

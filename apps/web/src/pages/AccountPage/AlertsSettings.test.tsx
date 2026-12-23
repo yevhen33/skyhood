@@ -238,6 +238,18 @@ it('connects another browser without changing the settings', async () => {
   expect(api.saveAlerts).not.toHaveBeenCalled();
 });
 
+it('lets this browser connect only once the settings are saved', async () => {
+  let finish = () => {};
+  vi.mocked(api.saveAlerts).mockReturnValueOnce(new Promise<void>(resolve => (finish = resolve)));
+  useUnitsStore.setState({ temperature: 'fahrenheit', windSpeed: 'mph' });
+  open(settings(), { isHere: false });
+  await waitFor(() => expect(api.saveAlerts).toHaveBeenCalled());
+  const connect = screen.getByRole('button', { name: 'Turn on here' });
+  expect(connect).toBeDisabled();
+  finish();
+  await waitFor(() => expect(connect).toBeEnabled());
+});
+
 it('follows a change of the units', async () => {
   useUnitsStore.setState({ temperature: 'fahrenheit', windSpeed: 'mph' });
   open(settings());

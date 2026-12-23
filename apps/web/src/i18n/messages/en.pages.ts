@@ -548,7 +548,7 @@ export const enPages = {
       locationAllowed:
         'whether you have allowed access to your location before (not the location itself)',
       places: 'your favorite and recently viewed cities',
-      push: 'the address for weather warnings, while they are on in this browser',
+      push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
       queryCache:
         'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'
     },

@@ -16,6 +16,7 @@ import { reportError } from '../lib/monitoring';
 import {
   currentPushEndpoint,
   hasPushMoved,
+  isPushOfAnother,
   PushRefusedError,
   rememberPush,
   subscribeToPush,
@@ -145,10 +146,10 @@ export function useSaveAlerts(me: string) {
   });
 }
 
-async function connectThisBrowser(): Promise<void> {
+async function connectThisBrowser(me: string): Promise<void> {
   const device = await subscribeToPush();
   await addPushDevice(device);
-  rememberPush(device.endpoint);
+  rememberPush(me, device.endpoint);
 }
 
 /** Turns the warnings on with these settings. */
@@ -158,14 +159,14 @@ export function useTurnOnAlerts(me: string) {
       const device = await subscribeToPush();
       await saveAlerts(settings);
       await addPushDevice(device);
-      rememberPush(device.endpoint);
+      rememberPush(me, device.endpoint);
     }
   });
 }
 
 /** Adds this browser to the ones that get the warnings. */
 export function useConnectAlerts(me: string) {
-  return useAlertsMutation<undefined>(me, { run: connectThisBrowser });
+  return useAlertsMutation<undefined>(me, { run: () => connectThisBrowser(me) });
 }
 
 export function useTurnOffAlerts(me: string) {
@@ -180,15 +181,19 @@ export function useTurnOffAlerts(me: string) {
 
 /**
  * Browsers give a subscription a new address now and then, and warnings to the old one are lost. So
- * the app tells the new one when it opens.
+ * the app tells the new one when it opens. Warnings left by someone else who used this browser stop.
  */
-export function useKeepPushAddress(isSignedIn: boolean): void {
+export function useKeepPushAddress(me: string | null): void {
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (me === null) return;
     const update = async () => {
+      if (isPushOfAnother(me)) {
+        await unsubscribeFromPush();
+        return;
+      }
       if (!(await hasPushMoved())) return;
       try {
-        await connectThisBrowser();
+        await connectThisBrowser(me);
       } catch (error) {
         // Turned off on another device: nothing to keep.
         if (error instanceof AlertsError && error.status === 409) await unsubscribeFromPush();
@@ -196,5 +201,5 @@ export function useKeepPushAddress(isSignedIn: boolean): void {
       }
     };
     update().catch((error: unknown) => reportError('Failed to renew the push address', error));
-  }, [isSignedIn]);
+  }, [me]);
 }
