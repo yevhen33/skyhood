@@ -41,8 +41,6 @@ export function IdeaForm({ labelledBy }: IdeaFormProps): ReactElement {
       onSubmit={handleSubmit(onSubmit)}
       noValidate>
       <EmailNote />
-      <HoneypotField inputRef={honeypotRef} />
-
       <TextField
         id="idea-name"
         label={t.forms.fullName}
@@ -71,6 +69,8 @@ export function IdeaForm({ labelledBy }: IdeaFormProps): ReactElement {
 
         <FormStatus status={status} sentText={text.sent} />
       </div>
+
+      <HoneypotField inputRef={honeypotRef} />
     </form>
   );
 }
