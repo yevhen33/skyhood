@@ -45,16 +45,20 @@ select is_empty(
   'functions of the API run with the rights of the caller'
 );
 
--- The answer as rows, to compare.
-create function pg_temp.search(query text) returns table (username text) language sql as
-  $$ select p.username from json_to_recordset(public.search_people(query)) as p (username text) $$;
+-- A search as the app does it: counted first.
+create function pg_temp.search(query text) returns table (username text) language plpgsql as $$
+begin
+  perform public.count_search(query);
+  return query select p.username from public.search_people(query) as p;
+end;
+$$;
 grant execute on function pg_temp.search(text) to authenticated;
 
 select is_empty(
   $$ select p.oid::regprocedure from pg_proc p
-     where p.oid in ('public.search_people'::regproc, 'public.send_friend_request'::regproc, 'public.report_person'::regproc)
+     where p.oid in ('public.send_friend_request'::regproc, 'public.report_person'::regproc)
        and (p.proretset or p.prorettype <> 'json'::regtype) $$,
-  'a counted function returns one json value, or a failing cast would undo its count');
+  'requests and reports answer in json, or a failing cast would undo their count');
 
 set local role authenticated;
 
@@ -69,6 +73,23 @@ select is_empty('select * from pg_temp.search(''%%%'')', 'search has no wildcard
 select is_empty('select * from pg_temp.search(null)', 'search without a query');
 select throws_ok('select private.can_see_profile(null, null)', '42501', null, 'helpers cannot be called');
 select throws_ok('select * from private.rate_limits', '42501', null, 'limits cannot be read');
+
+-- Every search is counted first, in a call of its own, which a failing search can't undo.
+select throws_ok('select * from public.search_people(''sky'')', 'PT409', 'search_not_counted', 'no search without a count');
+select public.count_search('sky');
+select throws_ok('select * from public.search_people(''sky_b'')', 'PT409', 'search_not_counted', 'or for something else');
+select isnt_empty('select * from public.search_people('' @SKY '')', 'the counted one, typed another way');
+select throws_ok('select * from public.search_people(''sky'')', 'PT409', 'search_not_counted', 'once');
+select public.count_search('sky');
+set local role postgres;
+update private.counted_searches set counted_at = now() - interval '1 minute';
+set local role authenticated;
+select throws_ok('select * from public.search_people(''sky'')', 'PT409', 'search_not_counted', 'and within a minute');
+select public.count_search('sky_c');
+set local role postgres;
+select results_eq('select prefix from private.counted_searches', array['sky_c'], 'old searches are not kept');
+set local role authenticated;
+select throws_ok('select * from private.counted_searches', '42501', null, 'searches cannot be read');
 
 -- Requests
 select throws_ok(

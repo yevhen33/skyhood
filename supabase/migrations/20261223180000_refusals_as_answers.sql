@@ -76,9 +76,8 @@ $$;
 
 grant execute on function private.report_person(uuid, text, text) to authenticated;
 
--- What the app calls returns one json value, not text, jsonb or rows. Those the API can be asked to
--- cast, filter or count, which fails after the function has run and undoes the count. For json the
--- database refuses that before it runs anything. The app gets the same JSON as before.
+-- json, not text: the API can be asked to cast a text, which fails after the function has run and
+-- undoes the count. The app gets the same JSON as before.
 create function public.report_person(person uuid, reason text, details text default null)
 returns json
 language sql
@@ -93,19 +92,90 @@ language sql
 set search_path = ''
 as $$ select to_json(private.send_friend_request(person)); $$;
 
-drop function public.search_people(text);
+grant execute on function public.report_person(uuid, text, text), public.send_friend_request(uuid)
+to authenticated;
 
-create function public.search_people(query text)
-returns json
+-- A search takes two calls. Its answer has rows, and a caller can always make a call that returns rows
+-- fail at the end, which undoes everything it wrote. So the count is a call of its own, and the search
+-- answers only what has been counted.
+create table private.counted_searches (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  prefix text not null,
+  counted_at timestamptz not null default now(),
+  primary key (user_id, prefix)
+);
+alter table private.counted_searches enable row level security;
+
+create function private.search_prefix(query text)
+returns text
 language sql
+immutable
 set search_path = ''
 as $$
-  select coalesce(json_agg(found order by found.username collate "C"), '[]')
-  from private.search_people(query) as found;
+  select prefix from (select ltrim(lower(btrim(query)), '@') as prefix) as typed
+  where prefix ~ '^[a-z0-9_]{3,20}$';
 $$;
 
-grant execute on function
-  public.report_person(uuid, text, text),
-  public.send_friend_request(uuid),
-  public.search_people(text)
-to authenticated;
+create function private.count_search(query text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := private.require_active_user();
+  wanted text := private.search_prefix(query);
+begin
+  -- The daily limit is what makes copying the user list slow.
+  perform private.check_rate_limit(me, 'search_minute', 30, interval '1 minute');
+  perform private.check_rate_limit(me, 'search_day', 500, interval '1 day');
+
+  delete from private.counted_searches c
+  where c.user_id = me and c.counted_at <= now() - interval '1 minute';
+  if wanted is not null then
+    insert into private.counted_searches (user_id, prefix) values (me, wanted)
+    on conflict on constraint counted_searches_pkey do update set counted_at = now();
+  end if;
+end;
+$$;
+
+create or replace function private.search_people(query text)
+returns table (id uuid, username text, display_name text, avatar text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := private.require_active_user();
+  wanted text := private.search_prefix(query);
+begin
+  if wanted is null then
+    return;
+  end if;
+
+  -- Used up, so what someone searched for isn't kept.
+  delete from private.counted_searches c
+  where c.user_id = me and c.prefix = wanted and c.counted_at > now() - interval '1 minute';
+  if not found then
+    raise exception using errcode = 'PT409', message = 'search_not_counted';
+  end if;
+
+  return query
+    select p.id, p.username, p.display_name, p.avatar
+    from public.profiles p
+    -- "~" sorts after every character a username can have.
+    where p.username collate "C" >= wanted
+      and p.username collate "C" < wanted || '~'
+      and private.can_see_profile(me, p.id)
+    order by p.username collate "C"
+    limit 10;
+end;
+$$;
+
+create function public.count_search(query text)
+returns void
+language sql
+set search_path = ''
+as $$ select private.count_search(query); $$;
+
+grant execute on function private.count_search(text), public.count_search(text) to authenticated;

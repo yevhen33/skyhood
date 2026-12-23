@@ -45,7 +45,16 @@ describe('people', () => {
     expect(await searchPeople('ann')).toEqual([person]);
     mockClient({ data: [{ ...person, relation: 'friend' }], error: null, status: 200 });
     expect(await loadConnections()).toEqual([{ ...person, relation: 'friend' }]);
-    expect(calls).toEqual([['search_people', { query: 'ann' }]]);
+    expect(calls).toEqual([
+      ['count_search', { query: 'ann' }],
+      ['search_people', { query: 'ann' }]
+    ]);
+  });
+
+  it('does not search past the limit', async () => {
+    const calls = mockClient({ data: null, error: { message: 'too_many_requests' }, status: 429 });
+    await expect(searchPeople('ann')).rejects.toMatchObject({ code: 'tooMany' });
+    expect(calls).toHaveLength(1);
   });
 
   it.each<[PeopleAction, unknown[]]>([

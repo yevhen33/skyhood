@@ -25,9 +25,13 @@ $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text, text) to authenticated;
 
 -- Reports about u from v and w.
--- The answer as rows, to compare.
-create function pg_temp.search(query text) returns table (username text) language sql as
-  $$ select p.username from json_to_recordset(public.search_people(query)) as p (username text) $$;
+-- A search as the app does it: counted first.
+create function pg_temp.search(query text) returns table (username text) language plpgsql as $$
+begin
+  perform public.count_search(query);
+  return query select p.username from public.search_people(query) as p;
+end;
+$$;
 grant execute on function pg_temp.search(text) to authenticated;
 
 set local role authenticated;

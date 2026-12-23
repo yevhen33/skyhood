@@ -74,6 +74,8 @@ export function inviteLink(username: string): string {
 
 export async function searchPeople(query: string): Promise<Person[]> {
   const supabase = await getSupabase();
+  // The database answers only a search that it has counted.
+  unwrap(await supabase.rpc('count_search', { query }));
   return foundPeopleSchema.parse(unwrap(await supabase.rpc('search_people', { query })));
 }
 
