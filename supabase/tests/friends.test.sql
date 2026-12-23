@@ -22,7 +22,7 @@ $$;
 -- Asks a stranger; false once the limit is reached.
 create function pg_temp.asks() returns boolean language plpgsql as $$
 begin
-  return public.send_friend_request(gen_random_uuid()) = 'person_not_found';
+  return public.send_friend_request(gen_random_uuid()) #>> '{}' = 'person_not_found';
 exception when sqlstate 'PT429' then
   return false;
 end;
@@ -45,17 +45,28 @@ select is_empty(
   'functions of the API run with the rights of the caller'
 );
 
+-- The answer as rows, to compare.
+create function pg_temp.search(query text) returns table (username text) language sql as
+  $$ select p.username from json_to_recordset(public.search_people(query)) as p (username text) $$;
+grant execute on function pg_temp.search(text) to authenticated;
+
+select is_empty(
+  $$ select p.oid::regprocedure from pg_proc p
+     where p.oid in ('public.search_people'::regproc, 'public.send_friend_request'::regproc, 'public.report_person'::regproc)
+       and (p.proretset or p.prorettype <> 'json'::regtype) $$,
+  'a counted function returns one json value, or a failing cast would undo its count');
+
 set local role authenticated;
 
 -- Search
 select pg_temp.sign_in('a');
-select results_eq('select username from public.search_people(''sky'')', $$ values ('sky_b'), ('sky_c') $$,
+select results_eq('select username from pg_temp.search(''sky'')', $$ values ('sky_b'), ('sky_c') $$,
   'search leaves out yourself, banned people and people without a username');
-select results_eq('select username from public.search_people('' @SKY_B '')', $$ values ('sky_b') $$,
+select results_eq('select username from pg_temp.search('' @SKY_B '')', $$ values ('sky_b') $$,
   'search accepts capitals, spaces and @');
-select is_empty('select * from public.search_people(''sk'')', 'search needs 3 characters');
-select is_empty('select * from public.search_people(''%%%'')', 'search has no wildcards');
-select is_empty('select * from public.search_people(null)', 'search without a query');
+select is_empty('select * from pg_temp.search(''sk'')', 'search needs 3 characters');
+select is_empty('select * from pg_temp.search(''%%%'')', 'search has no wildcards');
+select is_empty('select * from pg_temp.search(null)', 'search without a query');
 select throws_ok('select private.can_see_profile(null, null)', '42501', null, 'helpers cannot be called');
 select throws_ok('select * from private.rate_limits', '42501', null, 'limits cannot be read');
 
@@ -66,12 +77,12 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.friendships (user_a, user_b) values (pg_temp.id('a'), pg_temp.id('b')) $$,
   '42501', null, 'nobody can make themselves a friend');
-select is(public.send_friend_request(pg_temp.id('b')), 'requested', 'a asks b');
-select is(public.send_friend_request(pg_temp.id('b')), 'requested', 'asking again changes nothing');
-select is(public.send_friend_request(pg_temp.id('a')), 'person_not_found', 'not yourself');
-select is(public.send_friend_request(pg_temp.id('d')), 'person_not_found', 'not a banned person');
-select is(public.send_friend_request(gen_random_uuid()), 'person_not_found', 'not an unknown person');
-select is(public.send_friend_request(null), 'person_not_found', 'not nobody');
+select is(public.send_friend_request(pg_temp.id('b')) #>> '{}', 'requested', 'a asks b');
+select is(public.send_friend_request(pg_temp.id('b')) #>> '{}', 'requested', 'asking again changes nothing');
+select is(public.send_friend_request(pg_temp.id('a')) #>> '{}', 'person_not_found', 'not yourself');
+select is(public.send_friend_request(pg_temp.id('d')) #>> '{}', 'person_not_found', 'not a banned person');
+select is(public.send_friend_request(gen_random_uuid()) #>> '{}', 'person_not_found', 'not an unknown person');
+select is(public.send_friend_request(null) #>> '{}', 'person_not_found', 'not nobody');
 select throws_ok($$ select public.accept_friend_request(pg_temp.id('b')) $$, 'PT404', 'request_not_found',
   'a cannot accept their own request');
 
@@ -88,9 +99,9 @@ select is_empty('select * from public.my_people()', 'b declines');
 select pg_temp.sign_in('a');
 select public.send_friend_request(pg_temp.id('b'));
 select pg_temp.sign_in('b');
-select is(public.send_friend_request(pg_temp.id('a')), 'friends', 'asking back accepts');
+select is(public.send_friend_request(pg_temp.id('a')) #>> '{}', 'friends', 'asking back accepts');
 select results_eq('select relation, username from public.my_people()', $$ values ('friend', 'sky_a') $$, 'b has a friend');
-select is(public.send_friend_request(pg_temp.id('a')), 'friends', 'asking a friend changes nothing');
+select is(public.send_friend_request(pg_temp.id('a')) #>> '{}', 'friends', 'asking a friend changes nothing');
 select pg_temp.sign_in('c');
 select is_empty('select * from public.friendships', 'an outsider does not see the friendship');
 delete from public.friendships;
@@ -100,10 +111,10 @@ select pg_temp.sign_in('b');
 select isnt_empty('select * from public.friendships', 'the outsider did not end the friendship');
 update public.profiles set visibility = 'friends';
 select pg_temp.sign_in('a');
-select results_eq('select username from public.search_people(''sky_b'')', $$ values ('sky_b') $$, 'friends: found by a friend');
+select results_eq('select username from pg_temp.search(''sky_b'')', $$ values ('sky_b') $$, 'friends: found by a friend');
 select pg_temp.sign_in('c');
-select is_empty('select * from public.search_people(''sky_b'')', 'friends: not found by others');
-select is(public.send_friend_request(pg_temp.id('b')), 'person_not_found',
+select is_empty('select * from pg_temp.search(''sky_b'')', 'friends: not found by others');
+select is(public.send_friend_request(pg_temp.id('b')) #>> '{}', 'person_not_found',
   'friends: others cannot send a request');
 
 select pg_temp.sign_in('b');
@@ -112,7 +123,7 @@ select throws_ok(
   $$ insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('c'), pg_temp.id('a')) $$,
   '42501', null, 'nobody can hide the profile of someone else');
 select pg_temp.sign_in('a');
-select is_empty('select * from public.search_people(''sky_b'')', 'hidden from one friend');
+select is_empty('select * from pg_temp.search(''sky_b'')', 'hidden from one friend');
 select is_empty('select * from public.profile_hidden_from', 'the friend is not told');
 select results_eq('select relation, username from public.my_people()', $$ values ('friend', 'sky_b') $$,
   'the friend keeps the name in the list');
@@ -120,12 +131,12 @@ select pg_temp.sign_in('b');
 delete from public.profile_hidden_from;
 update public.profiles set visibility = 'nobody';
 select pg_temp.sign_in('a');
-select is_empty('select * from public.search_people(''sky_b'')', 'nobody: not found even by a friend');
+select is_empty('select * from pg_temp.search(''sky_b'')', 'nobody: not found even by a friend');
 select isnt_empty('select * from public.my_people()', 'nobody: the friend keeps the name in the list');
 
 -- Someone hidden can still ask, and gets an answer
 select pg_temp.sign_in('b');
-select is(public.send_friend_request(pg_temp.id('c')), 'requested', 'a hidden person asks');
+select is(public.send_friend_request(pg_temp.id('c')) #>> '{}', 'requested', 'a hidden person asks');
 select pg_temp.sign_in('c');
 select lives_ok($$ select public.accept_friend_request(pg_temp.id('b')) $$, 'and is accepted');
 
@@ -139,23 +150,23 @@ select public.block_person(pg_temp.id('a'));
 select public.block_person(pg_temp.id('b'));
 select results_eq('select relation, username from public.my_people()',
   $$ values ('blocked', 'sky_a'), ('blocked', 'sky_b') $$, 'blocking ends the friendship and the request');
-select is_empty('select * from public.search_people(''sky'')', 'the blocker does not find them');
+select is_empty('select * from pg_temp.search(''sky'')', 'the blocker does not find them');
 select pg_temp.sign_in('a');
-select is_empty('select * from public.search_people(''sky_c'')', 'they do not find the blocker');
-select is(public.send_friend_request(pg_temp.id('c')), 'person_not_found',
+select is_empty('select * from pg_temp.search(''sky_c'')', 'they do not find the blocker');
+select is(public.send_friend_request(pg_temp.id('c')) #>> '{}', 'person_not_found',
   'they cannot ask, and get the same answer as for an unknown person');
 select is_empty('select * from public.blocks', 'they are not told');
 select pg_temp.sign_in('c');
 delete from public.blocks where blocked_id = pg_temp.id('a');
-select isnt_empty('select * from public.search_people(''sky_a'')', 'unblocking');
+select isnt_empty('select * from pg_temp.search(''sky_a'')', 'unblocking');
 
 -- Accounts that cannot act
 select pg_temp.sign_in('d');
-select throws_ok('select * from public.search_people(''sky'')', 'PT403', 'account_not_active', 'a banned user cannot search');
+select throws_ok('select * from pg_temp.search(''sky'')', 'PT403', 'account_not_active', 'a banned user cannot search');
 select throws_ok($$ select public.send_friend_request(pg_temp.id('a')) $$, 'PT403', 'account_not_active', 'or ask');
 select lives_ok($$ select public.block_person(pg_temp.id('a')) $$, 'but can block');
 select pg_temp.sign_in('e');
-select is(public.send_friend_request(pg_temp.id('a')), 'username_required',
+select is(public.send_friend_request(pg_temp.id('a')) #>> '{}', 'username_required',
   'a request needs a username, so that the other side sees who asks');
 
 -- Limits
@@ -170,12 +181,12 @@ set local role postgres;
 update private.rate_limits set hits = 30, window_start = now() where user_id = pg_temp.id('a');
 set local role authenticated;
 select pg_temp.sign_in('a');
-select throws_ok('select * from public.search_people(''sky'')', 'PT429', 'too_many_requests', 'search is limited');
+select throws_ok('select * from pg_temp.search(''sky'')', 'PT429', 'too_many_requests', 'search is limited');
 select throws_ok($$ select public.send_friend_request(pg_temp.id('b')) $$, 'PT429', 'too_many_requests', 'requests are limited');
 set local role postgres;
 update private.rate_limits set window_start = now() - interval '2 days' where user_id = pg_temp.id('a');
 set local role authenticated;
-select lives_ok('select * from public.search_people(''sky'')', 'the limit ends with its period');
+select lives_ok('select * from pg_temp.search(''sky'')', 'the limit ends with its period');
 set local role postgres;
 
 -- Deleting

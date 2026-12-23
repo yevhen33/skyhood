@@ -76,10 +76,36 @@ $$;
 
 grant execute on function private.report_person(uuid, text, text) to authenticated;
 
+-- What the app calls returns one json value, not text, jsonb or rows. Those the API can be asked to
+-- cast, filter or count, which fails after the function has run and undoes the count. For json the
+-- database refuses that before it runs anything. The app gets the same JSON as before.
 create function public.report_person(person uuid, reason text, details text default null)
-returns text
+returns json
 language sql
 set search_path = ''
-as $$ select private.report_person(person, reason, details); $$;
+as $$ select to_json(private.report_person(person, reason, details)); $$;
 
-grant execute on function public.report_person(uuid, text, text) to authenticated;
+drop function public.send_friend_request(uuid);
+
+create function public.send_friend_request(person uuid)
+returns json
+language sql
+set search_path = ''
+as $$ select to_json(private.send_friend_request(person)); $$;
+
+drop function public.search_people(text);
+
+create function public.search_people(query text)
+returns json
+language sql
+set search_path = ''
+as $$
+  select coalesce(json_agg(found order by found.username collate "C"), '[]')
+  from private.search_people(query) as found;
+$$;
+
+grant execute on function
+  public.report_person(uuid, text, text),
+  public.send_friend_request(uuid),
+  public.search_people(text)
+to authenticated;
