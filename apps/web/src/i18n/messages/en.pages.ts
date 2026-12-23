@@ -252,11 +252,12 @@ export const enPages = {
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
     visibility: 'Who can see your profile',
-    visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    visibilities: { everyone: 'Everyone signed in', friends: 'Friends' },
     alerts: {
       title: 'Weather warnings',
       text: 'They come to your phone or computer even when Skyhood is closed.',
       kindsTitle: 'What about',
+      kindsWindow: 'What to warn about',
       kinds: { storm: 'Storm', wind: 'Strong wind', heat: 'Heat', frost: 'Frost', rain: 'Rain' },
       kindHints: {
         storm: 'when it is likely in the next 12 hours',
@@ -292,8 +293,8 @@ export const enPages = {
     },
     presence: {
       title: 'Online status',
-      label: 'Who sees that I’m online',
-      options: { friends: 'All friends', chosen: 'Chosen friends', nobody: 'Nobody' },
+      show: 'Show friends that I’m online',
+      onlyChosen: 'Only to chosen friends',
       hint: 'People who aren’t your friends never see it. If you hide your status from someone, you don’t see theirs either. When you were last online is not kept anywhere.',
       chosenLabel: 'Friends who see it',
       noFriends: 'You have no friends yet. Add them on the Friends page.'

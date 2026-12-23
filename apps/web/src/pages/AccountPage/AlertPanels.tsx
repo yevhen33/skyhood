@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { classNames, FOCUS_RING, Switch, TextField } from '@skyhood/ui';
+import { classNames, FOCUS_RING, TextField } from '@skyhood/ui';
 import { MAX_ALERT_PLACES, type AlertCity, type AlertSettings } from '../../api/alerts';
 import { MIN_SEARCH_LENGTH } from '../../api/openMeteo';
 import type { Place } from '../../api/types';
@@ -15,6 +15,7 @@ import { ALERT_KINDS, HEAT, type AlertKind } from '../../lib/weatherAlerts';
 import { STRONG_GUSTS } from '../../lib/weatherLimits';
 import { useSavedPlaces } from '../../store/placesStore';
 import { useUnitsStore } from '../../store/unitsStore';
+import { SwitchRow } from './SwitchRow';
 
 interface PanelProps {
   settings: AlertSettings;
@@ -29,41 +30,6 @@ const KIND_ICONS: Record<AlertKind, IconName> = {
   rain: 'umbrella'
 };
 
-interface SwitchRowProps {
-  icon: IconName;
-  title: string;
-  hint?: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (isOn: boolean) => void;
-}
-
-function SwitchRow({
-  icon,
-  title,
-  hint,
-  checked,
-  disabled,
-  onChange
-}: SwitchRowProps): ReactElement {
-  return (
-    <li>
-      <label className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
-        <Icon name={icon} className="shrink-0 text-text-secondary" />
-        <span className="grid min-w-0 flex-1">
-          <span className="font-medium wrap-anywhere">{title}</span>
-          {hint && <span className="text-sm text-text-secondary">{hint}</span>}
-        </span>
-        <Switch
-          checked={checked}
-          disabled={disabled}
-          onChange={event => onChange(event.target.checked)}
-        />
-      </label>
-    </li>
-  );
-}
-
 export function AlertKindsPanel({ settings, onChange }: PanelProps): ReactElement {
   const t = useT();
   const text = usePageT().account.alerts;
@@ -75,7 +41,7 @@ export function AlertKindsPanel({ settings, onChange }: PanelProps): ReactElemen
     heat: text.kindHints.heat(formatTemperature(fromCelsius(HEAT, units.temperature)))
   };
   return (
-    <ul className="grid">
+    <ul className="divide-y divide-border">
       {ALERT_KINDS.map(kind => (
         <SwitchRow
           key={kind}
@@ -101,15 +67,19 @@ const uniqueCities = (cities: City[]): City[] =>
   [...new Map(cities.toReversed().map(city => [city.id, city])).values()].toReversed();
 
 interface CitySearchProps {
+  /** No more cities: only the list is left, in the same place, so a switch in it keeps the focus. */
+  isFull: boolean;
+  /** What is shown while nothing is typed. */
+  children: ReactNode;
   onPick: (city: City) => void;
 }
 
-function CitySearch({ onPick }: CitySearchProps): ReactElement {
+function CitySearch({ isFull, children, onPick }: CitySearchProps): ReactElement {
   const text = usePageT().account.alerts;
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 300);
-  const isSearching = query.trim().length >= MIN_SEARCH_LENGTH;
+  const isSearching = !isFull && query.trim().length >= MIN_SEARCH_LENGTH;
   const { data = [], isFetching, isError, fetchStatus } = usePlaceSearch(debouncedQuery);
   const results = isSearching ? data : [];
 
@@ -123,17 +93,20 @@ function CitySearch({ onPick }: CitySearchProps): ReactElement {
 
   return (
     <div className="grid gap-2">
-      <TextField
-        ref={inputRef}
-        label={text.search}
-        type="search"
-        autoComplete="off"
-        value={query}
-        onChange={event => setQuery(event.target.value)}
-      />
+      {!isFull && (
+        <TextField
+          ref={inputRef}
+          label={text.search}
+          type="search"
+          autoComplete="off"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+        />
+      )}
       <p role="status" className="text-sm text-text-secondary empty:sr-only">
         {message}
       </p>
+      {!isSearching && children}
       <ul className="-mx-2 grid">
         {results.map(({ id, name, region, country, latitude, longitude }) => (
           <li key={id ?? `${latitude},${longitude}`}>
@@ -186,32 +159,34 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     });
   };
 
+  const list = cities.length > 0 && (
+    <ul className="divide-y divide-border">
+      {cities.map(city => (
+        <SwitchRow
+          key={city.id}
+          icon="location"
+          title={city.name}
+          hint={formatPlaceSubtitle(city)}
+          checked={chosen.has(city.id)}
+          disabled={isFull && !chosen.has(city.id)}
+          onChange={isOn => choose(city, isOn)}
+        />
+      ))}
+    </ul>
+  );
+
   return (
     <div className="grid gap-4">
       <p className="text-sm text-text-secondary">{text.placesHint(MAX_ALERT_PLACES)}</p>
-      {cities.length > 0 && (
-        <ul className="grid">
-          {cities.map(city => (
-            <SwitchRow
-              key={city.id}
-              icon="location"
-              title={city.name}
-              hint={formatPlaceSubtitle(city)}
-              checked={chosen.has(city.id)}
-              disabled={isFull && !chosen.has(city.id)}
-              onChange={isOn => choose(city, isOn)}
-            />
-          ))}
-        </ul>
-      )}
-      {!isFull && (
-        <CitySearch
-          onPick={city => {
-            setCities(current => uniqueCities([...current, city]));
-            choose(city, true);
-          }}
-        />
-      )}
+      {/* The field stays above the list, so neither the results nor the keyboard move it. */}
+      <CitySearch
+        isFull={isFull}
+        onPick={city => {
+          setCities(current => uniqueCities([...current, city]));
+          choose(city, true);
+        }}>
+        {list}
+      </CitySearch>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { useInstallStore } from '../../pwa/install';
 import { InstallSteps } from '../../pwa/InstallSteps';
 import { useSavedPlaces, type SavedPlace } from '../../store/placesStore';
 import { AlertKindsPanel, AlertPlacesPanel, AlertQuietPanel } from './AlertPanels';
+import { RowIcon } from './SwitchRow';
 
 const DEFAULTS = {
   kinds: ['storm', 'wind', 'heat', 'frost'],
@@ -59,10 +60,10 @@ function Row({ icon, title, value, isMissing, onClick }: RowProps): ReactElement
         aria-haspopup="dialog"
         onClick={onClick}
         className={classNames(
-          'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-sunken',
+          'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-sunken',
           FOCUS_RING
         )}>
-        <Icon name={icon} className="shrink-0 text-text-secondary" />
+        <RowIcon name={icon} />
         <span className="grid min-w-0 flex-1">
           <span className="font-medium">{title}</span>
           <span
@@ -98,7 +99,7 @@ function AlertRows({ settings, failures, hasFailed, onChange }: AlertRowsProps):
     setPanel(next);
     setLastPanel(next);
   };
-  const titles = { kinds: text.kindsTitle, places: text.placesTitle, quiet: text.quietTitle };
+  const titles = { kinds: text.kindsWindow, places: text.placesTitle, quiet: text.quietTitle };
   // "Storm, strong wind": a list, so only its first word has a capital letter.
   const kinds = settings.kinds
     .map((kind, index) => (index === 0 ? text.kinds[kind] : text.kinds[kind].toLowerCase()))
@@ -108,7 +109,7 @@ function AlertRows({ settings, failures, hasFailed, onChange }: AlertRowsProps):
 
   return (
     <>
-      <ul className="-mx-2 grid">
+      <ul className="divide-y divide-border">
         <Row
           icon="bell"
           title={text.kindsTitle}
@@ -134,7 +135,8 @@ function AlertRows({ settings, failures, hasFailed, onChange }: AlertRowsProps):
         open={panel !== null}
         onClose={() => setPanel(null)}
         title={titles[lastPanel]}
-        closeLabel={t.common.done}>
+        closeLabel={t.common.done}
+        hasSearch={lastPanel === 'places'}>
         {lastPanel === 'kinds' && <AlertKindsPanel settings={settings} onChange={onChange} />}
         {lastPanel === 'places' && <AlertPlacesPanel settings={settings} onChange={onChange} />}
         {lastPanel === 'quiet' && (

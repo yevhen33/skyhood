@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -21,6 +22,11 @@ interface DialogProps {
   title: string;
   /** Text of the button that closes the dialog. */
   closeLabel: string;
+  /**
+   * For a field with results under it: on phones the sheet keeps one height, down to the keyboard,
+   * whatever it holds. Otherwise its size would change with every letter.
+   */
+  hasSearch?: boolean;
   children: ReactNode;
 }
 
@@ -32,6 +38,11 @@ const FLICK_MAX_PAUSE_MS = 80;
 const CLOSE_DISTANCE = 0.3;
 /** Pulling the sheet up meets this resistance: it follows the finger less and less. */
 const RUBBER_BAND = 0.55;
+
+/** What a sheet with a search leaves free above it, px. */
+const SEARCH_GAP = 16;
+/** The one height of a window with a search. */
+const SEARCH_WINDOW_HEIGHT = '30rem';
 
 /** Tailwind's `sm`: from here up the dialog is a window, not a sheet. */
 const WINDOW_QUERY = '(min-width: 40rem)';
@@ -80,12 +91,63 @@ function afterTransition(dialog: HTMLDialogElement, done: () => void): () => voi
   return stop;
 }
 
+/** The backdrop belongs to the dialog, and so does the empty space under short content. */
+function isOnBackdrop({ target, currentTarget, clientX, clientY }: MouseEvent): boolean {
+  if (target !== currentTarget) return false;
+  const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+  return !(clientX > left && clientX < right && clientY > top && clientY < bottom);
+}
+
+/**
+ * Keeps the sheet inside the part of the screen above the keyboard. CSS can't: the keyboard covers
+ * the page without making it smaller. Returns a function that stops it.
+ */
+function fitAboveKeyboard(dialog: HTMLDialogElement): () => void {
+  const screen = window.visualViewport;
+  if (!screen) return () => {};
+  const isWindow = window.matchMedia(WINDOW_QUERY);
+  const fit = () => {
+    // Zoomed in by the person: then the page is moved around, and the sheet with it.
+    if (screen.scale > 1.01) return;
+    const { style } = dialog;
+    const isSheet = !isWindow.matches;
+    style.top = isSheet ? `${screen.offsetTop + SEARCH_GAP}px` : '';
+    style.bottom = isSheet ? 'auto' : '';
+    style.height = isSheet ? `${screen.height - SEARCH_GAP}px` : SEARCH_WINDOW_HEIGHT;
+    style.maxHeight = isSheet ? 'none' : '';
+  };
+  // With the keyboard open, iOS moves the page behind when the finger has nothing else to scroll.
+  const holdPage = (event: TouchEvent) => {
+    const canScroll = event.target !== dialog && dialog.scrollHeight > dialog.clientHeight;
+    const isZoomed = screen.scale > 1.01;
+    if (!canScroll && !isZoomed && event.cancelable && event.touches.length === 1)
+      event.preventDefault();
+  };
+  fit();
+  dialog.addEventListener('touchmove', holdPage, { passive: false });
+  screen.addEventListener('resize', fit);
+  screen.addEventListener('scroll', fit);
+  return () => {
+    dialog.removeEventListener('touchmove', holdPage);
+    screen.removeEventListener('resize', fit);
+    screen.removeEventListener('scroll', fit);
+    for (const name of ['top', 'bottom', 'height', 'max-height']) dialog.style.removeProperty(name);
+  };
+}
+
 /**
  * A modal: a sheet at the bottom of a phone, which can be pulled down to close it, and a centered
  * window from `sm` up. The native <dialog> traps and returns focus and handles Escape, so there's
  * no library that would add <style> tags, which our CSP blocks.
  */
-export function Dialog({ open, onClose, title, closeLabel, children }: DialogProps): ReactElement {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  closeLabel,
+  hasSearch = false,
+  children
+}: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -135,6 +197,12 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     });
   }, [open, canPortal]);
 
+  // Before it is shown, and until it has slid away.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return dialog && hasSearch && isShown ? fitAboveKeyboard(dialog) : undefined;
+  }, [hasSearch, isShown, canPortal]);
+
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // A cancelled file picker inside the dialog bubbles the same event.
     if (event.target !== event.currentTarget) return;
@@ -148,15 +216,13 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     if (open) onClose();
   };
 
-  // The content fills the dialog, padding included, so a click that hits the dialog itself is on
-  // the backdrop.
   const handleBackdropPress = (event: PointerEvent<HTMLDialogElement>) => {
-    pressedBackdropRef.current = event.target === event.currentTarget;
+    pressedBackdropRef.current = isOnBackdrop(event);
   };
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     const pressedBackdrop = pressedBackdropRef.current;
     pressedBackdropRef.current = false;
-    if (event.target === event.currentTarget && pressedBackdrop) onClose();
+    if (pressedBackdrop && isOnBackdrop(event)) onClose();
   };
 
   // Dragging the top of the sheet: it follows the finger 1:1, without the CSS transition.

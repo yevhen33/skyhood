@@ -1,15 +1,33 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
-import { Button, CARD, Checkbox, classNames, RadioPills } from '@skyhood/ui';
+import { Button, CARD, classNames } from '@skyhood/ui';
 import type { SignedIn } from '../../api/account';
-import { PRESENCE_SETTINGS, type PresenceChoice, type PresenceSetting } from '../../api/presence';
+import type { PresenceChoice } from '../../api/presence';
 import { useConnections } from '../../hooks/usePeople';
 import { useOwnPresence, useSavePresence } from '../../hooks/usePresence';
 import { usePageT } from '../../i18n/pages';
 import { reportError } from '../../lib/monitoring';
 import { personName } from '../../lib/peopleSchema';
+import { SwitchRow } from './SwitchRow';
 
-const isSetting = (value: string): value is PresenceSetting =>
-  (PRESENCE_SETTINGS as readonly string[]).includes(value);
+/** The list of friends counts only when it is used. */
+const isSameChoice = (one: PresenceChoice, two: PresenceChoice): boolean =>
+  one.setting === two.setting &&
+  (one.setting !== 'chosen' ||
+    (one.chosen.length === two.chosen.length &&
+      one.chosen.every(friend => two.chosen.includes(friend))));
+
+interface PresenceDraft {
+  isShown: boolean;
+  /** Kept while the status is hidden: showing it again must not show it to more people. */
+  onlyChosen: boolean;
+  chosen: string[];
+}
+
+const toDraft = ({ setting, chosen }: PresenceChoice): PresenceDraft => ({
+  isShown: setting !== 'nobody',
+  onlyChosen: setting === 'chosen',
+  chosen
+});
 
 interface PresenceFormProps {
   me: string;
@@ -19,31 +37,26 @@ interface PresenceFormProps {
 function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
   const text = usePageT().account;
   const titleId = useId();
-  const [setting, setSetting] = useState(saved.setting);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(saved.chosen));
+  // Only what is being changed here: otherwise the form follows a change made on another device.
+  const [draft, setDraft] = useState<PresenceDraft | null>(null);
+  const { isShown, onlyChosen, chosen } = draft ?? toDraft(saved);
+  const choice: PresenceChoice = {
+    setting: !isShown ? 'nobody' : onlyChosen ? 'chosen' : 'friends',
+    chosen
+  };
+  const isChanged = !isSameChoice(choice, saved);
+  if (draft && !isChanged) setDraft(null);
+  const change = (changes: Partial<PresenceDraft>) =>
+    setDraft({ isShown, onlyChosen, chosen, ...changes });
+
   const connections = useConnections(me);
   const friends = (connections.data ?? []).filter(person => person.relation === 'friend');
   const save = useSavePresence();
-  // Another choice since then isn't saved yet.
-  const isSaved =
-    save.isSuccess &&
-    save.variables.setting === setting &&
-    save.variables.chosen.length === chosen.size &&
-    save.variables.chosen.every(friend => chosen.has(friend));
-
-  const toggle = (friend: string, isChosen: boolean) => {
-    const next = new Set(chosen);
-    if (isChosen) next.add(friend);
-    else next.delete(friend);
-    setChosen(next);
-  };
-
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate(
-      { setting, chosen: [...chosen] },
-      { onError: error => reportError('Failed to save the online status setting', error) }
-    );
+    save.mutate(choice, {
+      onError: error => reportError('Failed to save the online status setting', error)
+    });
   };
 
   return (
@@ -53,50 +66,55 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
       </h2>
       <form aria-labelledby={titleId} className="grid gap-6" onSubmit={onSubmit} noValidate>
         <div className="grid gap-3">
-          <RadioPills
-            label={text.presence.label}
-            defaultValue={saved.setting}
-            options={PRESENCE_SETTINGS.map(value => ({
-              value,
-              label: text.presence.options[value]
-            }))}
-            inputProps={{
-              name: 'presence',
-              onChange: event => {
-                if (isSetting(event.target.value)) setSetting(event.target.value);
-              }
-            }}
-          />
+          <ul className="divide-y divide-border">
+            <SwitchRow
+              title={text.presence.show}
+              checked={isShown}
+              onChange={isOn => change({ isShown: isOn })}
+            />
+            {isShown && (
+              <SwitchRow
+                title={text.presence.onlyChosen}
+                checked={onlyChosen}
+                onChange={isOn => change({ onlyChosen: isOn })}
+              />
+            )}
+          </ul>
           <p className="text-sm text-text-secondary">{text.presence.hint}</p>
         </div>
-        {setting === 'chosen' && (
-          <fieldset className="grid gap-3">
-            <legend className="mb-3 text-sm font-medium">{text.presence.chosenLabel}</legend>
+        {choice.setting === 'chosen' && (
+          <fieldset>
+            <legend className="text-sm font-medium">{text.presence.chosenLabel}</legend>
             {friends.length === 0 ? (
               <p className="text-sm text-text-secondary">{text.presence.noFriends}</p>
             ) : (
-              friends.map(friend => (
-                <Checkbox
-                  key={friend.id}
-                  label={personName(friend)}
-                  checked={chosen.has(friend.id)}
-                  onChange={event => toggle(friend.id, event.target.checked)}
-                />
-              ))
+              <ul className="divide-y divide-border">
+                {friends.map(friend => (
+                  <SwitchRow
+                    key={friend.id}
+                    title={personName(friend)}
+                    checked={chosen.includes(friend.id)}
+                    onChange={isOn => {
+                      const others = chosen.filter(id => id !== friend.id);
+                      change({ chosen: isOn ? [...others, friend.id] : others });
+                    }}
+                  />
+                ))}
+              </ul>
             )}
           </fieldset>
         )}
         <div className="grid">
           <Button
             type="submit"
-            disabled={save.isPending}
+            disabled={!isChanged || save.isPending}
             className="justify-self-stretch sm:justify-self-start">
             {text.save}
           </Button>
           {/* Always mounted, so that the change is announced. */}
           <p role="status" className="text-sm not-empty:mt-4">
             {save.isPending && text.saving}
-            {isSaved && text.saved}
+            {save.isSuccess && !isChanged && isSameChoice(save.variables, saved) && text.saved}
             {save.isError && <span className="text-danger">{text.failed}</span>}
           </p>
         </div>

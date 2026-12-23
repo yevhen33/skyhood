@@ -189,6 +189,11 @@ it('allows five cities and keeps one turned off in the list', async () => {
   expect(within(dialog).getByRole('switch', { name: 'City 1' })).not.toBeChecked();
   expect(within(dialog).getByRole('switch', { name: 'City 6' })).toBeEnabled();
   await waitFor(() => expect(lastSaved()?.places).toHaveLength(4));
+  // Crossing the limit keeps the focus where it is.
+  const sixth = within(dialog).getByRole('switch', { name: 'City 6' });
+  await userEvent.click(sixth);
+  await waitFor(() => expect(within(dialog).queryByRole('searchbox')).toBeNull());
+  expect(sixth).toHaveFocus();
 });
 
 it('connects another browser without changing the settings', async () => {

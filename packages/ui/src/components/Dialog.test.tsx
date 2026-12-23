@@ -140,4 +140,32 @@ describe('Dialog', () => {
       expect(screen.getByText('Units')).toBeInTheDocument();
     });
   });
+
+  it('keeps a search above the keyboard, at one height, on phones', () => {
+    const onClose = vi.fn();
+    const screenPart = Object.assign(new EventTarget(), { offsetTop: 0, height: 700, scale: 1 });
+    vi.stubGlobal('visualViewport', screenPart);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const dialog = (open: boolean) => (
+      <Dialog open={open} onClose={onClose} title="Cities" closeLabel="Done" hasSearch>
+        <input type="search" aria-label="Find" />
+      </Dialog>
+    );
+    const { unmount } = render(dialog(true));
+    const { style } = screen.getByRole('dialog');
+    expect([style.top, style.height]).toEqual(['16px', '684px']);
+    Object.assign(screenPart, { offsetTop: 40, height: 400 }).dispatchEvent(new Event('resize'));
+    expect([style.top, style.height]).toEqual(['56px', '384px']);
+    // The empty space under short content is not the backdrop.
+    const sheet = screen.getByRole('dialog');
+    sheet.getBoundingClientRect = () => new DOMRect(0, 56, 390, 384);
+    fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 });
+    fireEvent.click(sheet, { clientX: 100, clientY: 300 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(sheet, { clientX: 100, clientY: 20 });
+    fireEvent.click(sheet, { clientX: 100, clientY: 20 });
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+    vi.unstubAllGlobals();
+  });
 });
