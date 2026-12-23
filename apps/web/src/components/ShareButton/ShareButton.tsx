@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { buttonClassName } from '@skyhood/ui';
 import type { Place } from '../../api/types';
 import { APP_NAME } from '../../config/pageHead';
-import { sharedCityPath, sharedHomePath } from '../../config/sharedLinks';
+import { localizedPath } from '../../config/languagePaths';
+import { sharedCityPath } from '../../config/sharedLinks';
 import { useLanguage, useT } from '../../i18n';
 import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
@@ -29,7 +30,7 @@ export function ShareButton({ place }: ShareButtonProps): ReactElement {
 
   // A place without an id is where the person is right now: neither the link nor the text names it.
   const path =
-    place.id === undefined ? sharedHomePath(language) : sharedCityPath(place.id, language);
+    place.id === undefined ? localizedPath('/', language) : sharedCityPath(place.id, language);
   const url = new URL(path, window.location.origin).href;
   const title = place.id !== undefined ? t.city.weatherIn(place.name) : APP_NAME;
 

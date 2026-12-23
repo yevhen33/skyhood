@@ -1,14 +1,20 @@
 import { expect, test } from './mocks';
 
-test('a shared link to the home page opens it in the language of the reader', async ({ page }) => {
+test('a shared link opens in the language of the sender, only this time', async ({ page }) => {
   await page.goto('/uk');
+  await expect(page).toHaveURL('/uk');
+  await expect(page.getByRole('link', { name: 'Новини' }).first()).toBeVisible();
+
+  await page.goto('/');
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('link', { name: 'News' }).first()).toBeVisible();
 });
 
-test('a shared link to a city opens the city', async ({ page }) => {
+test('a link to a city from before the languages had addresses still works', async ({ page }) => {
   await page.goto('/search/703448?lang=uk');
-  await expect(page.getByRole('heading', { name: 'Kyiv', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL('/uk/search/703448');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+  await expect(page.getByRole('heading', { name: 'Погода: Kyiv', level: 1 })).toBeAttached();
 });
 
 for (const width of [320, 1280]) {

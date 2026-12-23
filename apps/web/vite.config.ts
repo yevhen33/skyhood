@@ -13,14 +13,11 @@ import {
   absoluteHeadTags,
   resolveSiteUrl,
   robotsTxt,
-  sharedHomeFile,
-  sharedHomePages,
   sitemapXml,
-  PRERENDERED_PATHS,
+  PRERENDERED_PAGES,
   staticPageFile,
   staticPages
 } from './src/config/seo.ts';
-import { SHARED_HOME_LANGUAGES } from './src/config/sharedLinks.ts';
 
 // `vite preview` serves the production headers from vercel.json so the CSP can be checked locally.
 const productionHeaders = Object.fromEntries(
@@ -72,10 +69,7 @@ function seoPlugin(): Plugin {
       if (index?.type !== 'asset' || typeof index.source !== 'string') {
         this.error('index.html is missing from the bundle');
       }
-      for (const page of [
-        ...staticPages(index.source, siteUrl),
-        ...sharedHomePages(index.source, siteUrl)
-      ]) {
+      for (const page of staticPages(index.source, siteUrl)) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
       if (siteUrl) {
@@ -172,10 +166,7 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // The app shell is index.html; the per-route copies exist only for bots.
-        globIgnores: [
-          ...PRERENDERED_PATHS.map(staticPageFile),
-          ...SHARED_HOME_LANGUAGES.map(sharedHomeFile)
-        ],
+        globIgnores: PRERENDERED_PAGES.map(staticPageFile),
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching

@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { useRouteAnnouncerStore } from '../store/routeAnnouncerStore';
-
+import { alternates, localizedPath } from '../config/languagePaths';
 import { fullTitle } from '../config/pageHead';
+import { useLanguage } from '../i18n';
 
 export { APP_NAME } from '../config/pageHead';
 
@@ -37,7 +38,8 @@ interface PageMetaOptions {
  * Per-page head metadata:
  * - a unique document title (WCAG 2.4.2), announced to screen readers after client-side
  *   navigation (not on the initial load: the page is read anyway);
- * - the meta description and canonical URL, for search engines that render JS.
+ * - the meta description, the canonical URL and the page's other languages, for search engines
+ *   that render JS.
  *   Bots that don't run JS get the same tags from prerendered HTML (STATIC_PAGES, api/city-preview).
  *
  * `noIndex` keeps the page out of search engines. Every address answers 200 with the app, so a page
@@ -49,7 +51,9 @@ export function usePageMeta(
   { noIndex = false }: PageMetaOptions = {}
 ): void {
   const announce = useRouteAnnouncerStore(state => state.announce);
+  // Without the language: that's the base of the router.
   const { pathname } = useLocation();
+  const language = useLanguage();
 
   useEffect(() => {
     const title = fullTitle(pageTitle);
@@ -75,6 +79,9 @@ export function usePageMeta(
   useEffect(() => {
     const canonical = 'link[rel="canonical"]';
     const robots = 'meta[name="robots"]';
+    document.head
+      .querySelectorAll('link[rel="alternate"][hreflang]')
+      .forEach(link => link.remove());
     if (noIndex) {
       document.head.querySelector(canonical)?.remove();
       upsertHeadElement(
@@ -92,7 +99,14 @@ export function usePageMeta(
       'link',
       canonical,
       link => (link.rel = 'canonical'),
-      link => (link.href = `${window.location.origin}${path}`)
+      link => (link.href = window.location.origin + localizedPath(path, language))
     );
-  }, [pathname, noIndex]);
+    for (const { hreflang, href } of alternates(path, window.location.origin)) {
+      const link = document.createElement('link');
+      link.rel = 'alternate';
+      link.hreflang = hreflang;
+      link.href = href;
+      document.head.append(link);
+    }
+  }, [pathname, language, noIndex]);
 }

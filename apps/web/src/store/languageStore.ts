@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { addressLanguage } from '../config/languagePaths';
 import { detectLanguage, isLanguage, type Language } from '../i18n/languages';
 
 export const LANGUAGE_STORAGE_KEY = 'skyhood:language';
@@ -13,11 +14,17 @@ function browserLocale(): string | undefined {
   return typeof navigator === 'undefined' ? undefined : navigator.language;
 }
 
+/**
+ * An address that names a language wins, for this visit only: a link from a friend must not change
+ * the choice someone saved. Read once: later the address follows the language (LanguageRouter).
+ */
+const linkedLanguage = typeof window === 'undefined' ? undefined : addressLanguage(window.location);
+
 export const useLanguageStore = create<LanguageState>()(
   persist(
     set => ({
       // First visit: follow the browser. After that the stored choice wins.
-      language: detectLanguage(browserLocale()),
+      language: linkedLanguage ?? detectLanguage(browserLocale()),
       setLanguage: language => set({ language })
     }),
     {
@@ -29,7 +36,7 @@ export const useLanguageStore = create<LanguageState>()(
           typeof persisted === 'object' && persisted !== null && 'language' in persisted
             ? persisted.language
             : undefined;
-        return isLanguage(stored) ? { ...current, language: stored } : current;
+        return isLanguage(stored) && !linkedLanguage ? { ...current, language: stored } : current;
       }
     }
   )

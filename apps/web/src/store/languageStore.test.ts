@@ -1,3 +1,4 @@
+import type * as LanguageStore from './languageStore';
 import { LANGUAGE_STORAGE_KEY, useLanguageStore } from './languageStore';
 
 describe('useLanguageStore', () => {
@@ -15,6 +16,20 @@ describe('useLanguageStore', () => {
     await useLanguageStore.persist.rehydrate();
     expect(useLanguageStore.getState().language).toBe('ru');
   });
+
+  it.each(['/uk/search/702550', '/uk', '/search/702550?lang=uk'])(
+    'follows the language of %s without changing the stored choice',
+    async address => {
+      const stored = JSON.stringify({ state: { language: 'ru' }, version: 0 });
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, stored);
+      window.history.replaceState(null, '', address);
+      vi.resetModules();
+      const fresh = await vi.importActual<typeof LanguageStore>('./languageStore');
+      window.history.replaceState(null, '', '/');
+      expect(fresh.useLanguageStore.getState().language).toBe('uk');
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(stored);
+    }
+  );
 
   it('ignores an unsupported stored language', async () => {
     localStorage.setItem(
