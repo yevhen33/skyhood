@@ -16,6 +16,7 @@ create function pg_temp.sign_in(letter text) returns void language sql as $$
   select set_config('request.jwt.claims',
     json_build_object('sub', pg_temp.id(letter), 'role', 'authenticated')::text, true);
 $$;
+grant execute on function pg_temp.id(text) to service_role;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text) to authenticated;
 
 set local role authenticated;
@@ -68,6 +69,22 @@ select results_eq(
   $$ values (null::uuid, pg_temp.id('b')), (null::uuid, pg_temp.id('b')) $$,
   'deleting the reporter keeps their reports about others, and removes the ones about them'
 );
+
+-- For api/account.ts, which keeps an account with an open report. b has one closed and one open.
+select ok(not has_table_privilege('service_role', 'public.reports', 'select'), 'the secret key reads no reports');
+set local role service_role;
+select ok(public.deletion_waits(pg_temp.id('b')), 'an open report keeps the account');
+select ok(not public.deletion_waits(pg_temp.id('c')), 'no report, no waiting');
+set local role authenticated;
+select throws_ok($$ select public.deletion_waits(pg_temp.id('b')) $$, '42501', null, 'people can''t ask about others');
+set local role postgres;
+create temp table reopened as select max(id) as id from public.reports where status <> 'closed';
+update public.reports set status = 'closed', decision = 'no_violation', closed_at = now() where status <> 'closed';
+select ok(not public.deletion_waits(pg_temp.id('b')), 'nobody waits once the reports are closed');
+update public.reports set status = 'open', decision = null, closed_at = null where id = (select id from reopened);
+select ok(public.deletion_waits(pg_temp.id('b')), 'open again');
+update public.user_access set role = 'admin' where user_id = pg_temp.id('b');
+select ok(not public.deletion_waits(pg_temp.id('b')), 'an admin doesn''t wait: nobody could close the report');
 
 select * from finish();
 rollback;
