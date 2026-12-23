@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { classNames, FOCUS_RING, TextField } from '@skyhood/ui';
 import { MAX_ALERT_PLACES, type AlertCity, type AlertSettings } from '../../api/alerts';
 import { MIN_SEARCH_LENGTH } from '../../api/openMeteo';
@@ -77,11 +77,24 @@ interface CitySearchProps {
 function CitySearch({ isFull, children, onPick }: CitySearchProps): ReactElement {
   const text = usePageT().account.alerts;
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // The last city was picked here, and the field has gone together with the focus.
+  useEffect(() => {
+    if (isFull && document.activeElement === document.body) rootRef.current?.focus();
+  }, [isFull]);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 300);
   const isSearching = !isFull && query.trim().length >= MIN_SEARCH_LENGTH;
-  const { data = [], isFetching, isError, fetchStatus } = usePlaceSearch(debouncedQuery);
-  const results = isSearching ? data : [];
+  const {
+    data = [],
+    isFetching,
+    isError,
+    isPlaceholderData,
+    fetchStatus
+  } = usePlaceSearch(debouncedQuery);
+  // Offline, the cities of the last search stay for as long as the new one waits.
+  const isOld = isPlaceholderData && fetchStatus === 'paused';
+  const results = isSearching && !isOld ? data : [];
 
   let message: ReactNode = null;
   if (isSearching && results.length === 0) {
@@ -92,7 +105,7 @@ function CitySearch({ isFull, children, onPick }: CitySearchProps): ReactElement
   }
 
   return (
-    <div className="grid gap-2">
+    <div ref={rootRef} tabIndex={-1} className="grid gap-2 outline-none">
       {!isFull && (
         <TextField
           ref={inputRef}

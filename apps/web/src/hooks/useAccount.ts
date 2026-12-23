@@ -11,7 +11,8 @@ import {
   type Account
 } from '../api/account';
 import { removePushDevice } from '../api/alerts';
-import { currentPushEndpoint, unsubscribeFromPush } from '../lib/push';
+import { reportError } from '../lib/monitoring';
+import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues } from '../lib/profileSchema';
 import { PEOPLE_QUERY_KEY } from './usePeople';
 
@@ -43,7 +44,17 @@ export function useAccount() {
     [queryClient]
   );
 
-  return useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
+  const account = useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
+
+  const isSignedOut = account.data?.signedIn === false;
+  useEffect(() => {
+    if (!isSignedOut) return;
+    dropLeftoverPush().catch((error: unknown) =>
+      reportError('Failed to stop the weather warnings', error)
+    );
+  }, [isSignedOut]);
+
+  return account;
 }
 
 export function useSignIn() {

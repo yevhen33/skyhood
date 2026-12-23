@@ -1,5 +1,6 @@
 import axe from 'axe-core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/alerts';
 import { LANGUAGES } from '../../i18n/languages';
@@ -194,6 +195,38 @@ it('allows five cities and keeps one turned off in the list', async () => {
   await userEvent.click(sixth);
   await waitFor(() => expect(within(dialog).queryByRole('searchbox')).toBeNull());
   expect(sixth).toHaveFocus();
+});
+
+it('keeps the focus in the window after the last city was picked from the search', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ results: [{ id: 9, name: 'Odesa', latitude: 46, longitude: 30 }] })
+  );
+  open(settings({ places: [1, 2, 3, 4].map(city) }));
+  const dialog = await openRow(/Cities/);
+  await userEvent.type(within(dialog).getByRole('searchbox'), 'Odesa');
+  await userEvent.click(await within(dialog).findByRole('button', { name: /Odesa/ }));
+  await waitFor(() => expect(within(dialog).queryByRole('searchbox')).toBeNull());
+  expect(document.activeElement).not.toBe(document.body);
+  expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  vi.unstubAllGlobals();
+});
+
+it('offers no cities of the last search when the new one has no connection', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ results: [{ id: 9, name: 'Odesa', latitude: 46, longitude: 30 }] })
+  );
+  open(settings());
+  const dialog = await openRow(/Cities/);
+  const search = within(dialog).getByRole('searchbox');
+  await userEvent.type(search, 'Odesa');
+  await within(dialog).findByRole('button', { name: /Odesa/ });
+  onlineManager.setOnline(false);
+  await userEvent.clear(search);
+  await userEvent.type(search, 'Lviv');
+  await waitFor(() => expect(within(dialog).queryByRole('button', { name: /Odesa/ })).toBeNull());
+  expect(within(dialog).getByText(/Search is not answering|not responding/i)).toBeInTheDocument();
+  onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
 });
 
 it('connects another browser without changing the settings', async () => {

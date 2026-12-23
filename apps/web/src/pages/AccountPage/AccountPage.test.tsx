@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import * as peopleApi from '../../api/people';
 import * as presenceApi from '../../api/presence';
+import * as push from '../../lib/push';
 import type { Connection } from '../../lib/peopleSchema';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
@@ -320,11 +321,15 @@ describe('account page', () => {
   });
 
   it('follows a sign-out in another tab', async () => {
+    const unsubscribe = vi.spyOn(push, 'dropLeftoverPush').mockResolvedValue();
     open();
     await screen.findByDisplayValue('Ann');
     const announce = vi.mocked(api.onUserChange).mock.lastCall?.[0];
+    unsubscribe.mockClear();
     act(() => announce?.(null));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    // The weather warnings of the account stop too.
+    expect(unsubscribe).toHaveBeenCalled();
   });
 
   it.each([
