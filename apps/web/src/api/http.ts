@@ -1,8 +1,19 @@
 import type * as z from 'zod/mini';
 import type * as Schemas from './schemas';
 
+/** Longer than the service worker waits before it answers from its cache (runtimeCaching.ts). */
+export const REQUEST_TIMEOUT_MS = 12_000;
+
+export function isTimeout(error: unknown): boolean {
+  // By name: a DOMException isn't an Error everywhere.
+  return (
+    typeof error === 'object' && error !== null && 'name' in error && error.name === 'TimeoutError'
+  );
+}
+
 /** fetch() rejects with a TypeError like this when the request never reaches the server. */
 export function isNetworkError(error: unknown): boolean {
+  if (isTimeout(error)) return true;
   return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
 }
 
@@ -29,6 +40,27 @@ export class InvalidResponseError extends Error {
   }
 }
 
+/** Runs `request` with a signal that aborts with the caller's, or when the time is up. */
+async function withTimeout<T>(
+  request: (signal: AbortSignal) => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener('abort', cancel);
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('The request took too long', 'TimeoutError')),
+    REQUEST_TIMEOUT_MS
+  );
+  try {
+    return await request(controller.signal);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 /**
  * Requests `url` and validates the answer. The schemas and zod are a chunk of their own, loaded
  * alongside the request: the first screen doesn't need them, and the data doesn't wait for them.
@@ -38,8 +70,15 @@ export async function fetchJson<T>(
   pickSchema: (schemas: typeof Schemas) => z.ZodMiniType<T>,
   signal?: AbortSignal
 ): Promise<T> {
-  const [response, schemas] = await Promise.all([
-    fetch(url, { signal, headers: { Accept: 'application/json' } }),
+  const [{ response, text }, schemas] = await Promise.all([
+    // The body can hang as well as the answer itself.
+    withTimeout(async limited => {
+      const answer = await fetch(url, {
+        signal: limited,
+        headers: { Accept: 'application/json' }
+      });
+      return { response: answer, text: answer.ok ? await answer.text() : '' };
+    }, signal),
     import('./schemas')
   ]);
 
@@ -49,7 +88,7 @@ export async function fetchJson<T>(
 
   let body: unknown;
   try {
-    body = await response.json();
+    body = JSON.parse(text);
   } catch (error) {
     throw new InvalidResponseError(url, 'Response body is not valid JSON', { cause: error });
   }

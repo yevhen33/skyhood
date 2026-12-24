@@ -6,7 +6,7 @@ import './styles/app.css';
 import { initMonitoring, reportError } from './lib/monitoring';
 import { initVisitCounter } from './lib/visits';
 import { initInstall } from './pwa/install';
-import { loadMessages } from './i18n';
+import { loadMessages, startInEnglish } from './i18n';
 import { useLanguageStore } from './store/languageStore';
 
 initMonitoring();
@@ -28,5 +28,8 @@ function render(): void {
 // A non-English UI waits for its dictionary so the first paint is already translated.
 // If it can't load, the app still starts, in English.
 loadMessages(useLanguageStore.getState().language)
-  .catch((error: unknown) => reportError('Failed to load language', error))
+  .catch((error: unknown) => {
+    reportError('Failed to load language', error);
+    startInEnglish();
+  })
   .finally(render);

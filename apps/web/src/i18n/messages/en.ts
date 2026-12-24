@@ -353,7 +353,8 @@ export const en = {
     serverDown: 'The weather service is temporarily unavailable. Please try again later.',
     badRequest: 'The weather service could not handle this request.',
     network: 'Could not reach the weather service. Check your internet connection and try again.',
-    invalidResponse: 'The weather service returned unexpected data. Please try again later.'
+    invalidResponse: 'The weather service returned unexpected data. Please try again later.',
+    moduleLoad: 'This page could not be loaded. Check your internet connection and try again.'
   },
 
   geolocation: {

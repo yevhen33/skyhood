@@ -9,6 +9,7 @@ import { ErrorState } from '../ErrorState/ErrorState';
 import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
+import { needsReload, resetFailedModules } from '../../lib/lazyModule';
 import { dropLeftoverPush } from '../../lib/push';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
@@ -83,7 +84,10 @@ export function Layout(): ReactElement {
         <QueryErrorResetBoundary>
           {({ reset }) => (
             <ErrorBoundary
-              onReset={reset}
+              onReset={() => {
+                resetFailedModules();
+                reset();
+              }}
               resetKeys={[location.pathname]}
               onError={(error, info) =>
                 reportError('Unhandled error in page', error, {
@@ -92,7 +96,12 @@ export function Layout(): ReactElement {
               }
               fallbackRender={({ error, resetErrorBoundary }) => (
                 <div className="py-4 md:py-6">
-                  <ErrorState message={toUserMessage(error, t)} onRetry={resetErrorBoundary} />
+                  <ErrorState
+                    message={toUserMessage(error, t)}
+                    onRetry={
+                      needsReload(error) ? () => window.location.reload() : resetErrorBoundary
+                    }
+                  />
                 </div>
               )}>
               <Suspense fallback={<Spinner />}>

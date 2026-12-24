@@ -6,7 +6,7 @@ import {
   type PersistQueryClientOptions
 } from '@tanstack/react-query-persist-client';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
-import { HttpError, InvalidResponseError, isNetworkError } from '../api/http';
+import { HttpError, InvalidResponseError, isNetworkError, isTimeout } from '../api/http';
 
 function isPermanentFailure(error: Error): boolean {
   if (error instanceof HttpError) return error.status >= 400 && error.status < 500;
@@ -63,8 +63,9 @@ export function createQueryClient(): QueryClient {
         // Kept as long as the persisted copy, so a restored forecast isn't garbage-collected.
         gcTime: PERSIST_MAX_AGE_MS,
         // Client errors (bad id, bad query) and malformed payloads won't fix themselves;
-        // only retry network/5xx failures.
-        retry: (failureCount, error) => !isPermanentFailure(error) && failureCount < 2
+        // only retry network/5xx failures. A request that hung has already kept people waiting.
+        retry: (failureCount, error) =>
+          !isPermanentFailure(error) && failureCount < (isTimeout(error) ? 1 : 2)
       }
     }
   });
