@@ -83,7 +83,8 @@ export async function drawPicture(
   if (!context) throw new Error('No canvas');
   const letters = Object.values(text).join('');
   const [sky] = await Promise.all([
-    loadImage(skyUrl),
+    // Offline a phone may not have this one: the picture is fine on plain navy.
+    loadImage(skyUrl).catch(() => null),
     // Only the letters on the page are loaded so far; the canvas doesn't ask for the rest.
     document.fonts.load(`500 48px ${FONT}`, letters),
     document.fonts.load(`400 48px ${FONT}`, letters)
@@ -91,7 +92,9 @@ export async function drawPicture(
 
   const styles = getComputedStyle(canvas);
   const color = (token: string) => styles.getPropertyValue(token).trim();
-  drawCover(context, sky);
+  context.fillStyle = color('--sky-navy');
+  context.fillRect(0, 0, PICTURE.width, PICTURE.height);
+  if (sky) drawCover(context, sky);
   context.save();
   const shade = context.createLinearGradient(0, 0, PICTURE.width, 0);
   shade.addColorStop(0, color('--sky-navy'));

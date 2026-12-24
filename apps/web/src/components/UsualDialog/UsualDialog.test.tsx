@@ -1,9 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import type { Place } from '../../api/types';
+import { lazyModules } from '../../app/routeModules';
 import { useUnitsStore } from '../../store/unitsStore';
 import { kyivPlace, makeArchiveResponse, makeForecastResponse } from '../../test/fixtures';
-import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
+import {
+  createTestQueryClient,
+  jsonResponse,
+  mockFetch,
+  renderWithProviders
+} from '../../test/utils';
 import { WeatherView } from '../WeatherView/WeatherView';
 import type * as DrawPicture from './drawPicture';
 import { drawPicture, toFile } from './drawPicture';
@@ -60,7 +68,7 @@ describe('a day that is not usual', () => {
     renderWeather(() => jsonResponse(makeArchiveResponse(-5)));
     const dialog = await openDialog();
     expect(dialog.getByRole('heading', { name: '5° warmer than usual' })).toBeInTheDocument();
-    expect(dialog.getByText('from -5° to -5°')).toBeInTheDocument();
+    expect(await dialog.findByText('from -5° to -5°')).toBeInTheDocument();
     expect(dialog.getByText(/1991–2020/)).toBeInTheDocument();
     expect(drawPicture).toHaveBeenCalledWith(
       expect.any(HTMLCanvasElement),
@@ -97,6 +105,7 @@ describe('a day that is not usual', () => {
       name: 'Small Village'
     });
     const dialog = await openDialog();
+    await dialog.findByText(/1991–2020/);
     expect(drawPicture).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -106,12 +115,46 @@ describe('a day that is not usual', () => {
   });
 });
 
+describe('the window', () => {
+  it('stays closed after a change of the place, also back at the first one', async () => {
+    mockFetch({
+      'v1/forecast': () => jsonResponse(makeForecastResponse(3)),
+      'v1/archive': () => jsonResponse(makeArchiveResponse(-5))
+    });
+    const client = createTestQueryClient();
+    const view = (place: Place) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <WeatherView place={place} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(kyivPlace));
+    await openDialog();
+    rerender(view({ ...kyivPlace, id: 1, name: 'Lviv', latitude: 49.84 }));
+    await screen.findByRole('region', { name: 'Lviv' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    rerender(view(kyivPlace));
+    await screen.findByRole('region', { name: 'Kyiv' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('can load its content again after a failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(lazyModules, 'usualDetails').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderWeather(() => jsonResponse(makeArchiveResponse(-5)));
+    const dialog = await openDialog();
+    await userEvent.click(await dialog.findByRole('button', { name: /try again/i }));
+    expect(await dialog.findByText(/1991–2020/)).toBeInTheDocument();
+  });
+});
+
 describe('the picture', () => {
   it('is shared as a file', async () => {
     const share = stubShare(() => Promise.resolve());
     renderWeather(() => jsonResponse(makeArchiveResponse(-5)));
     const dialog = await openDialog();
-    const button = dialog.getByRole('button', { name: 'Share the picture' });
+    const button = await dialog.findByRole('button', { name: 'Share the picture' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(share).toHaveBeenCalledWith({ files: [picture] });
@@ -133,7 +176,7 @@ describe('the picture', () => {
     const share = stubShare(() => Promise.reject(new DOMException('no', reason)));
     renderWeather(() => jsonResponse(makeArchiveResponse(-5)));
     const dialog = await openDialog();
-    const button = dialog.getByRole('button', { name: 'Share the picture' });
+    const button = await dialog.findByRole('button', { name: 'Share the picture' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(share).toHaveBeenCalledOnce();
@@ -146,6 +189,6 @@ describe('the picture', () => {
     renderWeather(() => jsonResponse(makeArchiveResponse(-5)));
     const dialog = await openDialog();
     expect(await dialog.findByText(/could not make the picture/i)).toBeVisible();
-    expect(dialog.getByRole('button', { name: 'Share the picture' })).toBeDisabled();
+    expect(await dialog.findByRole('button', { name: 'Share the picture' })).toBeDisabled();
   });
 });

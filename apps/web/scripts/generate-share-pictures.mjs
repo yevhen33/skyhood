@@ -42,8 +42,8 @@ const TOPIC_LOOKS = [
   ['#1d7fb8', '#e4f3fb', 'M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0']
 ];
 
-const letters = / d="(M7\.2[^"]+)"/.exec(
-  read('packages/ui/src/components/Wordmark.tsx', ROOT).toString()
+const letters = /'(M7\.2[^']+)'/.exec(
+  read('packages/ui/src/components/wordmarkShapes.ts', ROOT).toString()
 )[1];
 const wordmark = `<svg width="169" height="54" viewBox="0 0 103 33"><path fill="#fff" d="${letters}"/><circle fill="#ffb300" cx="63.7" cy="19.3" r="6.7"/><circle fill="#7fa0ff" cx="78.3" cy="19.3" r="6.7"/><path fill="#fff" d="M82.6 14.2a6.7 6.7 0 1 0 0 10.3 6 6 0 0 1 0-10.3Z"/></svg>`;
 

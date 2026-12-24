@@ -25,6 +25,7 @@ import { compareWithUsual } from '../../lib/usual';
 import { describeWeatherCode } from '../../lib/weatherCode';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
+import { UsualDialog } from '../UsualDialog/UsualDialog';
 import { AirCard } from './AirCard';
 import { DaysCard } from './DaysCard';
 import { DetailsCard } from './DetailsCard';
@@ -35,7 +36,6 @@ import { SunCard } from './SunCard';
 import { WeatherTop } from './WeatherTop';
 
 const NearbyNews = lazy(lazyModules.nearbyNews);
-const UsualDialog = lazy(lazyModules.usualDialog);
 
 interface FreshnessProps {
   measuredAt: string;
@@ -142,8 +142,11 @@ export default function LoadedWeather({
     usual,
     units.temperature
   );
-  // Loaded with the first click, then kept for the slide of the closing window.
-  const [usualDialog, setUsualDialog] = useState<'unused' | 'open' | 'closed'>('unused');
+  // Another place or day closes the window, so that it can't open there by itself.
+  const usualKey = comparison ? `${place.latitude} ${place.longitude} ${today}` : undefined;
+  const [usualOpenFor, setUsualOpenFor] = useState<string>();
+  const isUsualOpen = usualOpenFor !== undefined && usualOpenFor === usualKey;
+  if (usualOpenFor !== undefined && !isUsualOpen) setUsualOpenFor(undefined);
   const time = skyTime(localNow, days[0]?.sunrise ?? '', days[0]?.sunset ?? '', current.isDay);
   const isDryNow = outlook.type === 'dry' || outlook.type === 'dryUntil';
   const hoursAhead = hasRainMissed(current.weatherCode, hours, localNow) ? hours.slice(1) : hours;
@@ -165,7 +168,7 @@ export default function LoadedWeather({
           outlook={describeOutlook(outlook, today, t)}
           advice={getAdvice(current, hours, units)}
           usualDifference={comparison?.difference}
-          onOpenUsual={() => setUsualDialog('open')}
+          onOpenUsual={() => setUsualOpenFor(usualKey)}
         />
       </div>
       <div className="max-md:relative max-md:-mx-4 max-md:grid max-md:grid-cols-1 max-md:gap-4 max-md:rounded-t-lg max-md:bg-bg max-md:px-4 max-md:pt-4 max-md:pb-8 md:contents">
@@ -212,21 +215,15 @@ export default function LoadedWeather({
           onRefresh={onRefresh}
         />
       </div>
-      {comparison && usualDialog !== 'unused' && (
-        <ErrorBoundary
-          fallback={null}
-          onError={error => reportError('Failed to show the usual temperature', error)}>
-          <Suspense fallback={null}>
-            <UsualDialog
-              open={usualDialog === 'open'}
-              onClose={() => setUsualDialog('closed')}
-              comparison={comparison}
-              place={place}
-              date={today}
-              sky={skyUrl(describeWeatherCode(current.weatherCode, t).icon, time, 'wide')}
-            />
-          </Suspense>
-        </ErrorBoundary>
+      {comparison && (
+        <UsualDialog
+          open={isUsualOpen}
+          onClose={() => setUsualOpenFor(undefined)}
+          comparison={comparison}
+          place={place}
+          date={today}
+          sky={skyUrl(describeWeatherCode(current.weatherCode, t).icon, time, 'wide')}
+        />
       )}
     </div>
   );

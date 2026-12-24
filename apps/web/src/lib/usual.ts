@@ -48,7 +48,7 @@ export function usualTemperature(values: readonly (number | null)[]): UsualTempe
   return { mean: known.reduce((sum, value) => sum + value, 0) / known.length, low, high };
 }
 
-/** Null when the day is close to usual. All temperatures are in `unit`. */
+/** Null when the day is close to usual or within the usual range. All temperatures are in `unit`. */
 export function compareWithUsual(
   today: number | null | undefined,
   usual: UsualTemperature | null | undefined,
@@ -56,6 +56,8 @@ export function compareWithUsual(
 ): UsualComparison | null {
   if (today === null || today === undefined || !usual) return null;
   if (Math.abs(today - usual.mean) < NOTICEABLE[unit]) return null;
-  // From the rounded numbers, which stand next to it on the screen.
-  return { ...usual, today, difference: Math.round(today) - Math.round(usual.mean) };
+  // From the rounded numbers, which stand next to each other on the screen.
+  const shown = Math.round(today);
+  if (shown >= Math.round(usual.low) && shown <= Math.round(usual.high)) return null;
+  return { ...usual, today, difference: shown - Math.round(usual.mean) };
 }

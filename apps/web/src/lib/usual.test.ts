@@ -35,10 +35,20 @@ describe('comparison with the usual temperature', () => {
   });
 
   it('stays silent about a small difference, in either unit', () => {
-    expect(difference(2)).toBeUndefined();
-    expect(difference(2.2)).toBe(3);
-    expect(difference(4.4, 'fahrenheit')).toBeUndefined();
-    expect(difference(4.6, 'fahrenheit')).toBe(6);
+    const steady = { mean: 20, low: 19, high: 21 };
+    const steadyDifference = (today: number, unit: 'celsius' | 'fahrenheit') =>
+      compareWithUsual(today, steady, unit)?.difference;
+    expect(steadyDifference(22.9, 'celsius')).toBeUndefined();
+    expect(steadyDifference(23, 'celsius')).toBe(3);
+    expect(steadyDifference(25.3, 'fahrenheit')).toBeUndefined();
+    expect(steadyDifference(25.5, 'fahrenheit')).toBe(6);
+  });
+
+  it('stays silent within the usual range, however far from the average', () => {
+    // 3° is more than 3° above the average, but usually it's from -4° to 3°.
+    expect(difference(3.2)).toBeUndefined();
+    expect(difference(-4.4)).toBeUndefined();
+    expect(difference(-4.6)).toBe(-4);
   });
 
   it('needs both temperatures', () => {
