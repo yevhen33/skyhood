@@ -123,7 +123,7 @@ it('sends a warning to every device of the person', async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ places: 1, sent: 2, gone: 0, failed: 0 });
   expect(called('claim_alerts')[0]?.body).toEqual({
-    alerts: [{ user_id: USER, place_id: 1, kind: 'storm' }]
+    alerts: [{ user_id: USER, place_id: 1, kind: 'storm', starts_at: '2026-07-01T15:00:00.000Z' }]
   });
   const [subscription, payload] = send.mock.calls[0] ?? [];
   expect(subscription?.endpoint).toBe(device(DEVICES[0] ?? '').endpoint);

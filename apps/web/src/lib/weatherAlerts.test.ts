@@ -111,6 +111,33 @@ describe('frost', () => {
     ]);
   });
 
+  /** Frost since `hours` ago, until three hours from now. */
+  const begun = (hours: number) => {
+    const weather = forecast({ temperature: [-2, -2, -2] }, { temperature: 4 });
+    return {
+      ...weather,
+      temperature: weather.temperature.map((value, hour) =>
+        hour >= PAST_HOURS - hours && hour < PAST_HOURS ? -2 : value
+      )
+    };
+  };
+
+  it('warns about the first one after it has begun, for some hours', () => {
+    expect(findAlerts(begun(3), NOW)).toEqual([
+      { kind: 'frost', startsAt: null, value: -2, isFirst: true }
+    ]);
+    // Told before it began, it would be sent again.
+    expect(findAlerts(begun(8), NOW)).toEqual([]);
+  });
+
+  it('does not call the next night of a cold spell the first', () => {
+    const weather = begun(3);
+    const nextNight = weather.temperature.map((value, hour) =>
+      hour >= PAST_HOURS && hour < PAST_HOURS + 8 ? 5 : hour === PAST_HOURS + 9 ? -2 : value
+    );
+    expect(findAlerts({ ...weather, temperature: nextNight }, NOW)).toEqual([]);
+  });
+
   it('says nothing about an ordinary winter night', () => {
     expect(kinds({ temperature: at(6, -8) }, { temperature: -4 })).toEqual([]);
   });

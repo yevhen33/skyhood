@@ -17,6 +17,11 @@ const HARD_FROST = -15;
 const HARD_FROST_BELOW_USUAL = 5;
 /** Frost is news again after this many days without it. */
 const DAYS_WITHOUT_FROST = 7;
+/**
+ * A first frost is still news this many hours after it began: the warning may have waited for the end
+ * of the quiet hours. Fewer than 8: told 12 hours ahead, it can be sent again after 20 hours.
+ */
+const FROST_NEWS_HOURS = 7;
 const GUSTS_TIMES_USUAL = 1.3;
 /** Less in an hour is a few drops, mm. */
 const NOTICEABLE_RAIN = 0.5;
@@ -111,7 +116,16 @@ export function findAlerts(forecast: AlertForecast, now: number): WeatherAlert[]
 
   const coldest = Math.min(...known(temperatures));
   const usualLow = usual(pastTemperatures, Math.min);
-  const lastDays = known(pastTemperatures.slice(-DAYS_WITHOUT_FROST * DAY_HOURS));
+  const isFrost = (value: number | null | undefined) => typeof value === 'number' && value < 0;
+  let begun = 0;
+  if (isFrost(temperatures[0])) {
+    while (begun < FROST_NEWS_HOURS && isFrost(pastTemperatures.at(-1 - begun))) begun += 1;
+  }
+  const lastDays = known(
+    pastTemperatures
+      .slice(0, pastTemperatures.length - begun)
+      .slice(-DAYS_WITHOUT_FROST * DAY_HOURS)
+  );
   const isFirst = coldest < 0 && lastDays.length > 0 && lastDays.every(value => value >= 0);
   const isHard =
     coldest <= HARD_FROST && (usualLow === null || coldest <= usualLow - HARD_FROST_BELOW_USUAL);

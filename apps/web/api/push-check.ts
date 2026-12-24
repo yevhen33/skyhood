@@ -372,12 +372,13 @@ export async function POST(request: Request): Promise<Response> {
     const places = placesToCheck(checks, now);
     const { weather, isComplete } = await loadWeather(places, now);
 
-    const found: Claim[] = checks.flatMap(check =>
+    const found = checks.flatMap(check =>
       check.places.flatMap(place =>
-        wantedAlerts(check, place, weather).map(({ kind }) => ({
+        wantedAlerts(check, place, weather).map(({ kind, startsAt }) => ({
           user_id: check.user_id,
           place_id: place.id,
-          kind
+          kind,
+          starts_at: startsAt === null ? null : new Date(startsAt * 1000).toISOString()
         }))
       )
     );
