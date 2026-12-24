@@ -113,10 +113,11 @@ it('plays hour by hour, but not past an hour that is still loading', async () =>
   const dialog = await openMap();
   const map = maps.at(-1);
   const slider = within(dialog).getByRole('slider');
+  // Set before the player starts: later it could already be past that hour.
+  vi.mocked(map?.show ?? vi.fn()).mockImplementation(index => {
+    if (index < 2) map?.options.onShown(index);
+  });
   await userEvent.click(within(dialog).getByRole('button', { name: 'Play' }));
-  await waitFor(() => expect(slider).toHaveValue('1'));
-
-  vi.mocked(map?.show ?? vi.fn()).mockImplementation(() => {});
   await waitFor(() => expect(slider).toHaveValue('2'));
   expect(within(dialog).getByText('Loading…')).toBeInTheDocument();
   await new Promise(resolve => setTimeout(resolve, 900));

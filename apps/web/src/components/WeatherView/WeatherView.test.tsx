@@ -3,7 +3,15 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { WeatherView } from './WeatherView';
 import { FORECAST_REFRESH_MS } from '../../hooks/queries';
-import { callsTo, jsonResponse, mockFetch, renderWithProviders, stubPhone } from '../../test/utils';
+import { REQUEST_TIMEOUT_MS } from '../../api/http';
+import {
+  callsTo,
+  jsonResponse,
+  mockFetch,
+  renderWithProviders,
+  stubHangingFetch,
+  stubPhone
+} from '../../test/utils';
 import { kyivPlace, makeForecastResponse, makeNewsResponse } from '../../test/fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -274,6 +282,33 @@ describe('WeatherView', () => {
       expect(await screen.findByText(/couldn't update, last checked/i)).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Kyiv' })).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when the service never answers', () => {
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+    const waitForLimit = () => act(() => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1_000));
+
+    it('ends the first load with an error and a way to try again', async () => {
+      stubHangingFetch();
+      renderWithProviders(<WeatherView place={kyivPlace} />);
+      await waitForLimit();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/check your internet connection/i);
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    });
+
+    it('ends a refresh, and the button works again', async () => {
+      mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
+      renderWithProviders(<WeatherView place={kyivPlace} />);
+      await screen.findByRole('heading', { name: 'Kyiv' });
+
+      stubHangingFetch();
+      const refresh = screen.getByRole('button', { name: 'Refresh' });
+      act(() => refresh.click());
+      await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-disabled', 'true'));
+      await waitForLimit();
+      expect(await screen.findByText(/couldn't update/i)).toBeInTheDocument();
+      expect(refresh).not.toHaveAttribute('aria-disabled');
     });
   });
 
