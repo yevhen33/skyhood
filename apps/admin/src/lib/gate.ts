@@ -2,10 +2,8 @@
 
 export type Aal = 'aal1' | 'aal2';
 
-export interface Visitor {
+export interface Session {
   signedIn: boolean;
-  /** An active moderator or admin. */
-  isStaff: boolean;
   aal: Aal;
 }
 
@@ -19,13 +17,18 @@ const HOME_PATH = '/';
 
 const isOn = (path: string, page: string): boolean => path === page || path.startsWith(`${page}/`);
 
-/** Null lets the request through; a path is where to send it instead. */
-export function gate(path: string, visitor: Visitor): string | null {
+/**
+ * Where a request may go, decided from the session alone. Null lets it through; a path is where to
+ * send it instead. The role is not checked here: the panel layout (getStaffMember) and the database
+ * (RLS) enforce it and send non-staff to /no-access, so the middleware need not query the database
+ * on every navigation.
+ */
+export function gateBySession(path: string, session: Session): string | null {
   if (isOn(path, CALLBACK_PATH)) return null;
-  if (!visitor.signedIn) return isOn(path, SIGN_IN_PATH) ? null : SIGN_IN_PATH;
-  if (!visitor.isStaff) return isOn(path, NO_ACCESS_PATH) ? null : NO_ACCESS_PATH;
-  if (visitor.aal !== 'aal2') return isOn(path, MFA_PATH) ? null : MFA_PATH;
-  return [SIGN_IN_PATH, MFA_PATH, NO_ACCESS_PATH].some(page => isOn(path, page)) ? HOME_PATH : null;
+  if (!session.signedIn) return isOn(path, SIGN_IN_PATH) ? null : SIGN_IN_PATH;
+  if (session.aal !== 'aal2') return isOn(path, MFA_PATH) ? null : MFA_PATH;
+  // Signed in with 2FA: just keep people off the sign-in and MFA pages.
+  return [SIGN_IN_PATH, MFA_PATH].some(page => isOn(path, page)) ? HOME_PATH : null;
 }
 
 export function toAal(value: unknown): Aal {
