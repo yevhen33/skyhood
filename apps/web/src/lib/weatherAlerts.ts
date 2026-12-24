@@ -25,6 +25,8 @@ const FROST_NEWS_HOURS = 7;
 const GUSTS_TIMES_USUAL = 1.3;
 /** Less in an hour is a few drops, mm. */
 const NOTICEABLE_RAIN = 0.5;
+/** Rain that starts later than this before a storm belongs to it. */
+const RAIN_BEFORE_STORM_HOURS = 3;
 
 /**
  * As Open-Meteo gives it, starting days before now: hours in a row, times in Unix seconds, metric
@@ -146,9 +148,14 @@ export function findAlerts(forecast: AlertForecast, now: number): WeatherAlert[]
   return alerts;
 }
 
-/** What a person gets out of them. The rain of a storm needs no words of its own. */
+/** What a person gets out of them. The rain of a storm needs no words of its own, an earlier one does. */
 export function chooseAlerts(alerts: WeatherAlert[], kinds: readonly AlertKind[]): WeatherAlert[] {
   const chosen = alerts.filter(alert => kinds.includes(alert.kind));
-  const hasStorm = chosen.some(alert => alert.kind === 'storm');
-  return hasStorm ? chosen.filter(alert => alert.kind !== 'rain') : chosen;
+  const storm = chosen.find(alert => alert.kind === 'storm');
+  if (!storm) return chosen;
+  const isApart = ({ startsAt }: WeatherAlert) =>
+    startsAt !== null &&
+    storm.startsAt !== null &&
+    startsAt <= storm.startsAt - RAIN_BEFORE_STORM_HOURS * HOUR;
+  return chosen.filter(alert => alert.kind !== 'rain' || isApart(alert));
 }

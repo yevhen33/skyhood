@@ -189,3 +189,20 @@ it('puts the most dangerous first', () => {
     })
   ).toEqual(['storm', 'wind', 'heat']);
 });
+
+it('tells about rain hours before a storm, not about the rain of the storm', () => {
+  const rainAndStorm = (rain: number, storm: number) => {
+    const wet = (values: [number, number]) =>
+      Array.from({ length: 12 }, (_, hour) =>
+        hour === rain ? values[0] : hour === storm ? values[1] : null
+      );
+    const weather = forecast({
+      weatherCode: wet([61, 95]),
+      precipitationProbability: wet([80, 80]),
+      precipitation: wet([1, 1])
+    });
+    return chooseAlerts(findAlerts(weather, NOW), ['storm', 'rain']).map(({ kind }) => kind);
+  };
+  expect(rainAndStorm(2, 11)).toEqual(['storm', 'rain']);
+  expect(rainAndStorm(9, 11)).toEqual(['storm']);
+});
