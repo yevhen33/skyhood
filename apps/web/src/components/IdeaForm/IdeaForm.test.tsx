@@ -45,6 +45,17 @@ describe('IdeaForm', () => {
     expect(screen.getByLabelText(/full name/i)).toHaveValue('');
   });
 
+  it('keeps the text and says to come back later when there are too many messages', async () => {
+    mockFetch({ '/api/contact': () => jsonResponse({ error: 'too_many' }, 429) });
+    renderWithProviders(<IdeaForm labelledBy="idea-title" />);
+    await userEvent.type(screen.getByLabelText(/full name/i), 'Ann Lee');
+    await userEvent.type(screen.getByLabelText(/^your idea/i), 'Add hourly forecast');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Too many messages for now')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^your idea/i)).toHaveValue('Add hourly forecast');
+  });
+
   it('says up front who gets the idea and links to the privacy page', () => {
     renderWithProviders(<IdeaForm labelledBy="idea-title" />);
     expect(screen.getByText(/goes straight to the author/i)).toBeInTheDocument();

@@ -203,6 +203,10 @@ export const enPages = {
       title: "Couldn't send your message",
       text: 'Your text is still here. Check your connection and try again in a few minutes.'
     },
+    tooMany: {
+      title: 'Too many messages for now',
+      text: 'Your text is still here. Please try again later.'
+    },
     validation: {
       nameTooShort: 'Please enter at least 2 characters',
       emailRequired: 'Email is required',
@@ -552,6 +556,8 @@ export const enPages = {
     messagesTitle: 'Messages you send',
     messagesContent:
       'The feedback form sends your name, email, rating and message. The idea form sends your name and idea. They are used only to read your message and reply to you.',
+    messagesLimit:
+      'To stop spam, our server keeps your IP address in memory for up to a day while it counts messages. It is not saved.',
     messagesDeliveryBefore:
       'The message passes through our hosting provider and is delivered to the author by email with ',
     messagesDeliveryAfter:
