@@ -78,9 +78,10 @@ export function startInEnglish(): void {
       window.removeEventListener('online', retry);
       return;
     }
-    changeLanguage(unavailable).catch((error: unknown) =>
+    changeLanguage(unavailable).then(
+      () => window.removeEventListener('online', retry),
       // Reported at the start already; the next connection is another chance.
-      console.warn('Loading the language failed again', error)
+      (error: unknown) => console.warn('Loading the language failed again', error)
     );
   };
   window.addEventListener('online', retry);

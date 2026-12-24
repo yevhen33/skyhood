@@ -49,12 +49,20 @@ async function withTimeout<T>(
   const cancel = () => controller.abort(signal?.reason);
   if (signal?.aborted) cancel();
   signal?.addEventListener('abort', cancel);
-  const timer = setTimeout(
-    () => controller.abort(new DOMException('The request took too long', 'TimeoutError')),
-    REQUEST_TIMEOUT_MS
-  );
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException('The request took too long', 'TimeoutError'));
+  }, REQUEST_TIMEOUT_MS);
   try {
     return await request(controller.signal);
+  } catch (error) {
+    // Some browsers drop abort's reason and reject with a generic AbortError; our timeout is still
+    // a timeout.
+    if (timedOut && !isTimeout(error)) {
+      throw new DOMException('The request took too long', 'TimeoutError');
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
