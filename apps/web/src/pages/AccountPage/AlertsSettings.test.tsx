@@ -105,16 +105,25 @@ it('turns on with the favorite cities, without rain', async () => {
 });
 
 it('says where to allow blocked notifications, and saves nothing', async () => {
-  vi.mocked(push.subscribeToPush).mockRejectedValue(new push.PushRefusedError(true));
+  vi.mocked(push.subscribeToPush).mockImplementation(() => {
+    vi.mocked(push.getPushSupport).mockReturnValue('blocked');
+    return Promise.reject(new push.PushRefusedError());
+  });
   open(null);
   await userEvent.click(await mainSwitch());
   expect(await screen.findByText(/Notifications for this site are blocked/)).toBeVisible();
   expect(api.saveAlerts).not.toHaveBeenCalled();
+  expect(screen.queryByRole('switch')).toBeNull();
+
+  // Allowed in the browser settings, and back.
+  vi.mocked(push.getPushSupport).mockReturnValue('ready');
+  fireEvent.focus(window);
   expect(await mainSwitch()).not.toBeChecked();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
 
 it('says nothing when the question was only closed', async () => {
-  vi.mocked(push.subscribeToPush).mockRejectedValue(new push.PushRefusedError(false));
+  vi.mocked(push.subscribeToPush).mockRejectedValue(new push.PushRefusedError());
   open(null);
   await userEvent.click(await mainSwitch());
   await waitFor(() => expect(screen.getByRole('switch')).not.toBeChecked());

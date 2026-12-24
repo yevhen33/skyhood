@@ -211,6 +211,12 @@ function timeToLive(check: Check, alert: WeatherAlert, now: number): number {
   );
 }
 
+/** A phone that was offline may show the text hours later, when "now" would be wrong. */
+function withoutNow(alerts: WeatherAlert[], now: number): WeatherAlert[] {
+  const thisHour = Math.floor(now / HOUR_MS) * (HOUR_MS / 1000);
+  return alerts.map(alert => ({ ...alert, startsAt: alert.startsAt ?? thisHour }));
+}
+
 function toMessages(
   checks: Check[],
   weather: Map<string, PlaceWeather>,
@@ -222,15 +228,16 @@ function toMessages(
 
   return checks.flatMap(check =>
     check.places.flatMap(place => {
-      const [worst, ...others] = wantedAlerts(check, place, weather);
-      if (!worst) return [];
-      // Something new decides whether to send. The text has all the dangers: it replaces the last
-      // notification about the city, which may be about a storm that is still ahead.
-      const alerts = [worst, ...others];
-      const fresh = alerts.filter(alert =>
-        claimed.has(claimKey(check.user_id, place.id, alert.kind))
+      const found = wantedAlerts(check, place, weather);
+      const fresh = found.filter(({ kind }) =>
+        claimed.has(claimKey(check.user_id, place.id, kind))
       );
       if (fresh.length === 0) return [];
+      const lifetime = Math.max(...fresh.map(alert => timeToLive(check, alert, now)));
+      // Something new decides whether to send. The text has all the dangers: it replaces the last
+      // notification about the city, which may be about a storm that is still ahead.
+      const [worst, ...others] = lifetime > USEFUL_AFTER_START ? withoutNow(found, now) : found;
+      if (!worst) return [];
       const notification = composeNotification(
         {
           id: place.id,
@@ -246,8 +253,7 @@ function toMessages(
       );
       return {
         notification,
-        // A phone that was offline must not tell about a storm that is over.
-        timeToLive: Math.min(...alerts.map(alert => timeToLive(check, alert, now))),
+        timeToLive: lifetime,
         devices: check.devices,
         claims: fresh.map(({ kind }) => ({
           user_id: check.user_id,

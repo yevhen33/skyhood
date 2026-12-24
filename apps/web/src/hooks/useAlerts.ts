@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addPushDevice,
@@ -15,9 +15,11 @@ import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import {
   currentPushEndpoint,
+  getPushSupport,
   hasPushMoved,
   isPushOfAnother,
   PushRefusedError,
+  type PushSupport,
   rememberPush,
   subscribeToPush,
   unsubscribeFromPush
@@ -68,6 +70,20 @@ export function useCityNames(ids: number[]): Record<number, string> | undefined 
     }
   });
   return data;
+}
+
+function onReturn(notify: () => void): () => void {
+  window.addEventListener('focus', notify);
+  document.addEventListener('visibilitychange', notify);
+  return () => {
+    window.removeEventListener('focus', notify);
+    document.removeEventListener('visibilitychange', notify);
+  };
+}
+
+/** Looked at again when the person comes back, maybe from allowing notifications in the settings. */
+export function usePushSupport(isInstalled: boolean): PushSupport {
+  return useSyncExternalStore(onReturn, () => getPushSupport(isInstalled));
 }
 
 /** What the server needs to know to write in the person's language, units and time. */
