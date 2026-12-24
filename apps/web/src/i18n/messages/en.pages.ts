@@ -450,7 +450,7 @@ export const enPages = {
     meta: page(STATIC_PAGES['/terms']),
     title: 'Terms of use',
     lead: 'Skyhood is a free weather app made by an independent developer. These are the rules for using it.',
-    updated: 'Last updated on 23 December 2026.',
+    updated: 'Last updated on 24 December 2026.',
     serviceTitle: 'What Skyhood is',
     service: [
       'Skyhood shows weather forecasts, air quality and news about natural events around the world. It is free, has no ads, and its code is open on GitHub.',
@@ -518,7 +518,7 @@ export const enPages = {
         'error reports (what failed, the page path, browser and OS) and page-speed metrics for a sample of visits. No form data, location, search text, cookies or IP address is included'
     },
     newsText:
-      'The News page asks only this site, which collects the events from public US agencies. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
+      'The News page asks only this site, which collects the events from public US agencies and GDACS, a service of the United Nations and the European Commission. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
     visits: {
       title: 'Visit counts',
@@ -573,19 +573,18 @@ export const enPages = {
     messagesDeletionAfter: ' and use the same email or name.',
     storageTitle: 'What is stored in your browser',
     storageIntroBefore: "These items are saved in your browser's ",
-    storageIntroAfter: '. They are never sent anywhere:',
+    storageIntroAfter: '. They stay there, except for what the sections above describe:',
     stored: {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
       units: 'your temperature, wind, precipitation and pressure units',
       install:
         'the day of your first visit, until we have suggested installing the app; after that, only that we did',
-      locationAllowed:
-        'whether you have allowed access to your location before (not the location itself)',
+      locationAllowed: 'whether you have allowed access to your location before',
       places: 'your favorite and recently viewed cities',
       push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
       queryCache:
-        'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'
+        'the last forecasts, air-quality data and news you viewed and, if you allowed it, your approximate location with the name of the place (up to 24 hours), so they open instantly and offline'
     },
     offlineCopies:
       'For use without internet, your browser also keeps the app itself and, for up to 24 hours, copies of the last forecasts, city names and news. The text you type into city search is not kept.',
