@@ -19,7 +19,8 @@ type JsonLdNode = Record<string, unknown>;
 
 /** The nodes of the <script type="application/ld+json"> @graph block. */
 function parseGraph(script: string): JsonLdNode[] {
-  const json = script.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '');
+  // Slice out the wrapper by position, not a tag regex, so nothing depends on tag casing.
+  const json = script.slice(script.indexOf('>') + 1, script.lastIndexOf('</script>'));
   // A "<" must never appear unescaped: it would end the script tag early.
   expect(json).not.toMatch(/<(?!\\)/);
   return (JSON.parse(json) as { '@graph': JsonLdNode[] })['@graph'];
