@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 export { newsResponseSchema } from '../lib/newsSchema';
+export { rainMapResponseSchema } from '../lib/rainMapSchema';
 export { spaceWeatherResponseSchema } from '../lib/spaceWeatherSchema';
 
 /*

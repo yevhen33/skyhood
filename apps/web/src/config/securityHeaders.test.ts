@@ -1,5 +1,6 @@
 import vercelConfig from '../../vercel.json';
 import { ARCHIVE_URL } from '../api/archive';
+import { BASE_MAP_ORIGIN } from '../components/RainMap/mapStyle';
 import {
   FORECAST_URL,
   AIR_QUALITY_URL,
@@ -32,7 +33,8 @@ describe('production security headers (vercel.json)', () => {
       GEOCODING_SEARCH_URL,
       GEOCODING_GET_URL,
       AIR_QUALITY_URL,
-      REVERSE_GEOCODE_URL
+      REVERSE_GEOCODE_URL,
+      BASE_MAP_ORIGIN
     ]) {
       expect(connectSrc).toContain(new URL(url).origin);
     }

@@ -320,6 +320,11 @@ export const ru: Messages = {
       `На ${Math.abs(degrees)}° ${degrees > 0 ? 'теплее' : 'холоднее'} обычного`
   },
 
+  rainMap: {
+    title: 'Карта осадков',
+    unavailable: 'Карта сейчас недоступна.'
+  },
+
   geomagnetic: {
     title: 'Магнитные бури',
     note: 'Индекс Kp, NOAA',

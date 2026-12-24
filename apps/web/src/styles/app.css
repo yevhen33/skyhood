@@ -4,4 +4,4 @@
 @source '../**/*.tsx';
 @source not '../**/*.test.tsx';
 /* Ordinary words in the code, not class names. */
-@source not inline('{container,outline,resize,visible}');
+@source not inline('{container,filter,outline,resize,transition,visible}');

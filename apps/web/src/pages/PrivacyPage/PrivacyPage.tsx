@@ -26,6 +26,7 @@ interface ThirdParty {
 
 const THIRD_PARTIES: ThirdParty[] = [
   { id: 'openMeteo', name: 'Open-Meteo', href: 'https://open-meteo.com/en/terms' },
+  { id: 'openFreeMap', name: 'OpenFreeMap', href: 'https://openfreemap.org/privacy/' },
   {
     id: 'bigDataCloud',
     name: 'BigDataCloud',

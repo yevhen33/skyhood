@@ -313,6 +313,11 @@ export const en = {
       `${Math.abs(degrees)}° ${degrees > 0 ? 'warmer' : 'colder'} than usual`
   },
 
+  rainMap: {
+    title: 'Precipitation map',
+    unavailable: 'The map is not available right now.'
+  },
+
   geomagnetic: {
     title: 'Magnetic storms',
     note: 'Kp index, NOAA',

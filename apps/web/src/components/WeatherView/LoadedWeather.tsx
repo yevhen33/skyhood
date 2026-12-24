@@ -25,6 +25,7 @@ import { compareWithUsual } from '../../lib/usual';
 import { describeWeatherCode } from '../../lib/weatherCode';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
+import { RainMapCard } from '../RainMap/RainMapCard';
 import { UsualDialog } from '../UsualDialog/UsualDialog';
 import { AirCard } from './AirCard';
 import { DaysCard } from './DaysCard';
@@ -178,6 +179,16 @@ export default function LoadedWeather({
           localNow={localNow}
           note={isDryNow ? dryNote : describeOutlook(outlook, today, t)}
           advice={bestTime && describeBestTime(bestTime, t)}
+          className="lg:order-3 lg:col-span-2"
+        />
+        <RainMapCard
+          // Another place starts from its own map.
+          key={`${place.latitude} ${place.longitude}`}
+          place={place}
+          hourly={forecast.hourly}
+          now={now}
+          timeZone={timezone}
+          today={today}
           className="lg:order-3 lg:col-span-2"
         />
         {nearby.length > 0 && (

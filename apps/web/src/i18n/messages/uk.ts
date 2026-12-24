@@ -320,6 +320,11 @@ export const uk: Messages = {
       `На ${Math.abs(degrees)}° ${degrees > 0 ? 'тепліше' : 'холодніше'} за норму`
   },
 
+  rainMap: {
+    title: 'Карта опадів',
+    unavailable: 'Карта зараз недоступна.'
+  },
+
   geomagnetic: {
     title: 'Магнітні бурі',
     note: 'Індекс Kp, NOAA',

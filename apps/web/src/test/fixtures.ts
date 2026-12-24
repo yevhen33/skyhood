@@ -1,4 +1,5 @@
 import type { NewsResponse } from '../lib/newsSchema';
+import type { RainMapResponse } from '../lib/rainMapSchema';
 import type { SpaceWeatherResponse } from '../lib/spaceWeatherSchema';
 import type { AirQualityResponse, ForecastResponse, GeocodingResult, Place } from '../api/types';
 
@@ -217,6 +218,17 @@ export function makeNewsResponse(overrides: Partial<NewsResponse> = {}): NewsRes
 }
 
 /** An answer of /api/space-weather: calm now, a minor storm expected tomorrow (Kyiv time). */
+/** The current hour and the next day. */
+export function makeRainMapResponse(): RainMapResponse {
+  const start = Math.floor(FIXTURE_NOW.getTime() / 3_600_000) * 3_600_000;
+  return {
+    run: `${new Date(start).toISOString().slice(0, 10)}T00`,
+    hours: Array.from({ length: 25 }, (_, index) =>
+      new Date(start + index * 3_600_000).toISOString().slice(0, 13)
+    )
+  };
+}
+
 export function makeSpaceWeatherResponse(): SpaceWeatherResponse {
   const kp = [2, 2.33, 3, 2.67, 3.33, 3, 2.67, 3, 3.67, 4.67, 5.33, 4, 3, 2.67, 2.33, 2];
   const start = Date.parse('2026-12-15T00:00:00Z');
