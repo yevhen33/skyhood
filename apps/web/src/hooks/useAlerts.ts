@@ -23,7 +23,7 @@ import {
   unsubscribeFromPush
 } from '../lib/push';
 import { useUnitsStore } from '../store/unitsStore';
-import { PEOPLE_QUERY_KEY } from './usePeople';
+import { ALERTS_QUERY_KEY, PEOPLE_QUERY_KEY } from './usePeople';
 
 interface AlertsHere extends OwnAlerts {
   /** Whether this browser gets the warnings. */
@@ -31,7 +31,7 @@ interface AlertsHere extends OwnAlerts {
 }
 
 // Under the people key: signing out forgets them.
-const alertsKey = (me: string) => [...PEOPLE_QUERY_KEY, 'alerts', me];
+const alertsKey = (me: string) => [...ALERTS_QUERY_KEY, me];
 
 async function loadAlertsHere(me: string): Promise<AlertsHere> {
   const [alerts, endpoint] = await Promise.all([loadAlerts(me), currentPushEndpoint()]);

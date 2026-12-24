@@ -39,7 +39,7 @@ const check = (changes: object = {}) => ({
 });
 
 /** A storm in three hours. */
-function forecast() {
+function forecast(gusts = 4) {
   const from = NOW / 1000 - 2 * HOUR;
   const hours = (value: number, storm = value) =>
     Array.from({ length: 24 }, (_, hour) => (hour === 6 ? storm : value));
@@ -51,7 +51,7 @@ function forecast() {
       weather_code: hours(1, 95),
       precipitation_probability: hours(0, 90),
       precipitation: hours(0, 3),
-      wind_gusts_10m: hours(4)
+      wind_gusts_10m: hours(4, gusts)
     }
   };
 }
@@ -161,6 +161,18 @@ it('sends only the kinds the person chose, and only what was not sent yet', asyn
   expect(send).not.toHaveBeenCalled();
 });
 
+it('keeps a storm sent before in the text of a new warning, which replaces it', async () => {
+  const wind = { user_id: USER, place_id: 1, kind: 'wind' };
+  stubFetch([check()], { weather: () => Response.json(forecast(25)), claims: [wind] });
+  await post();
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]))).toMatchObject({
+    title: expect.stringContaining('thunderstorm') as string,
+    body: 'Wind gusts up to 25 m/s.'
+  });
+  // Only the new one is confirmed.
+  expect(called('finish_alerts')[0]?.body).toMatchObject({ delivered: [wind] });
+});
+
 it('loads the weather of a city once for everyone', async () => {
   stubFetch([check(), check({ places: [place(1), place(2, 49.84)] })]);
   await post();
@@ -201,10 +213,26 @@ it('forgets devices that are gone', async () => {
 
 it('lets a warning that reached nobody be tried again', async () => {
   stubFetch([check()]);
-  send.mockRejectedValueOnce(refusal(500)).mockRejectedValueOnce(new Error('Socket timeout'));
+  send.mockRejectedValue(refusal(500)).mockRejectedValueOnce(new Error('Socket timeout'));
   expect(await (await post()).json()).toMatchObject({ sent: 0, failed: 2 });
+  expect(send).toHaveBeenCalledTimes(4);
   // Unconfirmed, so the next check takes it again.
   expect(called('finish_alerts')).toHaveLength(0);
+});
+
+it('tries once more only the device whose push service was busy', async () => {
+  stubFetch([check()]);
+  send.mockRejectedValueOnce(refusal(503));
+  expect(await (await post()).json()).toMatchObject({ sent: 2, failed: 0 });
+  const endpoints = send.mock.calls.map(([subscription]) => subscription.endpoint);
+  expect(endpoints).toEqual([...DEVICES, DEVICES[0] ?? ''].map(id => device(id).endpoint));
+});
+
+it('does not repeat a warning that a push service refuses for good', async () => {
+  stubFetch([check()]);
+  send.mockRejectedValueOnce(refusal(400));
+  expect(await (await post()).json()).toMatchObject({ sent: 1, failed: 1 });
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
 it('keeps a warning for an offline phone only until the quiet hours', async () => {

@@ -14,7 +14,7 @@ import { removePushDevice } from '../api/alerts';
 import { reportError } from '../lib/monitoring';
 import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues } from '../lib/profileSchema';
-import { PEOPLE_QUERY_KEY } from './usePeople';
+import { ALERTS_QUERY_KEY, PEOPLE_QUERY_KEY } from './usePeople';
 
 // Not among the persisted queries (queryClient.ts): the profile is never written to the browser.
 const ACCOUNT_QUERY_KEY = ['account'];
@@ -77,7 +77,9 @@ export function useSignOut() {
       await disconnectPush();
       await signOut();
     },
-    onSuccess: () => forgetAccount(queryClient)
+    onSuccess: () => forgetAccount(queryClient),
+    // Still signed in, but this browser gets no warnings any more: their card has to say so.
+    onError: () => queryClient.invalidateQueries({ queryKey: ALERTS_QUERY_KEY })
   });
 }
 
