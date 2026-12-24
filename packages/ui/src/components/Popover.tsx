@@ -21,6 +21,8 @@ interface PopoverProps {
   label: string;
   triggerLabel?: string;
   align?: 'start' | 'end';
+  /** Which side the panel opens toward. 'up' suits a trigger near the bottom of the screen. */
+  placement?: 'down' | 'up';
   /** `icon`: a round icon button, for a menu of actions next to a list item. */
   variant?: 'button' | 'icon';
   /** Items that act and should close the panel call usePopoverClose(). */
@@ -33,6 +35,7 @@ export function Popover({
   label,
   triggerLabel = label,
   align = 'start',
+  placement = 'down',
   variant = 'button',
   children
 }: PopoverProps): ReactElement {
@@ -118,7 +121,10 @@ export function Popover({
           role="group"
           aria-label={label}
           className={classNames(
-            'absolute top-full z-10 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card font-sans text-text shadow-popover transition motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0',
+            'absolute z-10 w-max max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card font-sans text-text shadow-popover transition motion-reduce:transition-none starting:opacity-0',
+            placement === 'up'
+              ? 'bottom-full mb-2 starting:translate-y-1'
+              : 'top-full mt-2 starting:-translate-y-1',
             variant === 'icon' ? 'p-2' : 'p-6',
             align === 'end' ? 'right-0' : 'left-0'
           )}>

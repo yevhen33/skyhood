@@ -16,6 +16,7 @@ export const ru: Messages = {
   roles: { moderator: 'Модератор', admin: 'Админ' },
   withSecondFactor: 'вход с 2FA',
   signOut: 'Выйти',
+  accountMenu: 'Меню аккаунта',
   theme: { legend: 'Тема', light: 'Светлая', dark: 'Тёмная', system: 'Системная' },
   signIn: {
     title: 'Вход для команды',
