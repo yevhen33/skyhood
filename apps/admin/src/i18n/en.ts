@@ -123,7 +123,7 @@ export const en = {
     effects: {
       lift: 'The person can use their account again at once.',
       hide_name: 'The name is removed. The person can choose a new one.',
-      ban: 'The person can no longer use their account or delete it. An admin can lift the ban.',
+      ban: 'The person can no longer use their account or delete it. Staff can lift the ban later.',
       delete:
         'The profile and everything connected to it are deleted at once. This cannot be undone. The log keeps the decision.'
     },
@@ -167,7 +167,7 @@ export const en = {
     openCard: 'Open the user card'
   },
   news: {
-    lead: 'The events people see on the News page now. A decision reaches the site within 15 minutes.',
+    lead: 'The events people see on the News page now. A decision reaches the site in about 15 minutes, or in up to 75 when it has few visitors.',
     currentTitle: 'On the page now',
     currentLead: 'Pinned events first, then major and recent ones. At most 3 can be pinned.',
     oldPinsTitle: 'Pinned, not in the list above',
@@ -188,7 +188,7 @@ export const en = {
     },
     major: 'Major',
     pinned: 'Pinned',
-    hiddenSoon: 'Hidden, leaves the site within 15 minutes',
+    hiddenSoon: 'Hidden, leaves the site soon',
     source: 'Source',
     decidedBy: (who: string, when: string) => `${who} · ${when}`,
     actions: { pin: 'Pin', hide: 'Hide', unpin: 'Unpin', unhide: 'Bring back' },
@@ -199,10 +199,10 @@ export const en = {
       unhide: (title: string) => `Bring back “${title}”?`
     },
     effects: {
-      pin: 'The event goes to the top of the News page within 15 minutes.',
-      hide: 'The event leaves the News page within 15 minutes. You can bring it back.',
-      unpin: 'The event takes its usual place within 15 minutes.',
-      unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
+      pin: 'The event will soon be at the top of the News page.',
+      hide: 'The event will soon leave the News page. You can bring it back.',
+      unpin: 'The event will soon take its usual place.',
+      unhide: 'The event will soon return to the News page, if its source still has it.'
     }
   },
   overview: {
