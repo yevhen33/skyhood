@@ -229,6 +229,17 @@ it('tries once more only the device whose push service was busy', async () => {
   expect(endpoints).toEqual([...DEVICES, DEVICES[0] ?? ''].map(id => device(id).endpoint));
 });
 
+it('confirms the other warnings when a push service never finishes its answer', async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  stubFetch([check()]);
+  send.mockReturnValueOnce(new Promise(() => {}));
+  const answer = post();
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await (await answer).json()).toMatchObject({ sent: 1, failed: 1 });
+  expect(called('finish_alerts')).toHaveLength(1);
+});
+
 it('tries again without a connection', async () => {
   stubFetch([check()]);
   send.mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));

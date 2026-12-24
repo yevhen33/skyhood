@@ -1,5 +1,5 @@
 -- A second storm on the same day is news too (#279), so a claim remembers when its danger starts.
--- Null: it was already there, or the claim is older than this column.
+-- Null: it was already there when it was claimed.
 alter table private.sent_alerts add column starts_at timestamptz;
 
 create or replace function private.claim_alerts(alerts jsonb)
@@ -24,7 +24,7 @@ as $$
         -- Another danger, not a forecast that has moved a little. The hours until it are free of
         -- it, so three of them also mean that the last one is over.
         or (sent.is_confirmed
-          and excluded.starts_at >= sent.starts_at + interval '6 hours'
+          and excluded.starts_at >= coalesce(sent.starts_at, sent.claimed_at) + interval '6 hours'
           and excluded.starts_at >= now() + interval '3 hours')
     returning sent.user_id, sent.place_id, sent.kind
   )

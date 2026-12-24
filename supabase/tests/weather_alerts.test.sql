@@ -128,7 +128,8 @@ select pg_temp.sent('-8 hours');
 select is(pg_temp.claim_at('1 hour'), 0, 'a short break does not make another storm');
 select is(pg_temp.claim(7), 0, 'nor does one that goes on');
 select pg_temp.sent(null);
-select is(pg_temp.claim_at('11 hours'), 0, 'without a known start it waits for the next day');
+select is(pg_temp.claim_at('3 hours'), 0, 'one that was already there counts from its warning');
+select is(pg_temp.claim_at('11 hours'), 1, 'and another one after it is announced');
 
 set local role authenticated;
 select pg_temp.sign_in('b');
