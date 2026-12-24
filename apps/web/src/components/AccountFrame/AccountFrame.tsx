@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { Avatar, Button, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
+import { Avatar, Button, CARD, classNames, FOCUS_RING, Popover, TEXT_LINK } from '@skyhood/ui';
 import { ACCOUNT_PATH, type SignedIn } from '../../api/account';
 import { FRIENDS_PATH } from '../../api/people';
 import { useAccount, useSignIn, useSignOut } from '../../hooks/useAccount';
@@ -90,11 +90,48 @@ interface AccountSidebarProps {
   account: SignedIn;
 }
 
+/** Avatar, name and an account menu (Sign out) — in the desktop sidebar and atop the page on phones. */
+interface AccountIdentityProps {
+  account: SignedIn;
+  /** Where the menu opens: upward at the foot of the sidebar, downward at the top on phones. */
+  placement?: 'up' | 'down';
+  className?: string;
+}
+
+function AccountIdentity({
+  account,
+  placement = 'up',
+  className
+}: AccountIdentityProps): ReactElement {
+  const text = usePageT().account;
+  const signOut = useSignOut();
+  const name = account.profile.display_name ?? account.profile.username ?? account.email;
+  return (
+    <div className={classNames('flex items-center gap-3', className)}>
+      <Avatar value={account.profile.avatar} name={name} />
+      <p className="grid min-w-0 flex-1 text-sm">
+        <span className="truncate font-medium">{name}</span>
+        {account.profile.username && (
+          <span className="truncate text-text-secondary">@{account.profile.username}</span>
+        )}
+      </p>
+      <Popover
+        variant="icon"
+        placement={placement}
+        align="end"
+        label={text.accountMenu}
+        trigger={<Icon name="more" />}>
+        <Button variant="text" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+          {text.signOut}
+        </Button>
+      </Popover>
+    </div>
+  );
+}
+
 function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
   const text = usePageT().account;
   const sections = useSections(account.id);
-  const signOut = useSignOut();
-  const name = account.profile.display_name ?? account.profile.username ?? account.email;
   return (
     <div className="flex flex-col justify-between gap-8 border-border lg:sticky lg:top-6 lg:min-h-120 lg:self-start lg:border-r lg:pr-6">
       <nav aria-label={text.sections}>
@@ -115,18 +152,7 @@ function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
           ))}
         </ul>
       </nav>
-      <div className="flex items-center gap-3 border-t border-border pt-4">
-        <Avatar value={account.profile.avatar} name={name} />
-        <p className="grid min-w-0 flex-1 text-sm">
-          <span className="truncate font-medium">{name}</span>
-          {account.profile.username && (
-            <span className="truncate text-text-secondary">@{account.profile.username}</span>
-          )}
-        </p>
-        <Button variant="text" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          {text.signOut}
-        </Button>
-      </div>
+      <AccountIdentity account={account} placement="up" className="border-t border-border pt-4" />
     </div>
   );
 }
@@ -188,6 +214,13 @@ export function AccountFrame({ title, lead, wide, children }: AccountFrameProps)
         {/* One of them, so that there is one section menu and one "Sign out". */}
         {isWide && <AccountSidebar account={account} />}
         <div className={classNames('grid content-start gap-6', !wide && 'max-w-170')}>
+          {!isWide && (
+            <AccountIdentity
+              account={account}
+              placement="down"
+              className="rounded-lg border border-border bg-card p-3"
+            />
+          )}
           <div className="grid gap-3">
             <h1 className="text-2xl wrap-break-word hyphens-auto">{title}</h1>
             <p className="text-pretty text-text-secondary">{lead}</p>

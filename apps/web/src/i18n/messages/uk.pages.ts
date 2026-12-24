@@ -362,6 +362,7 @@ export const ukPages: PageMessages = {
     signInTitle: 'Вхід',
     emailNote: 'Цю адресу бачите лише ви.',
     signOut: 'Вийти',
+    accountMenu: 'Меню акаунта',
     delete: 'Видалити акаунт',
     deleteZone: 'Видалення акаунта',
     deleteWhat: 'Профіль, друзі та налаштування акаунта видаляються одразу.',

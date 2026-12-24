@@ -351,6 +351,7 @@ export const enPages = {
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
+    accountMenu: 'Account menu',
     delete: 'Delete account',
     deleteZone: 'Deleting the account',
     deleteWhat: 'Your profile, friends and account settings are deleted at once.',
