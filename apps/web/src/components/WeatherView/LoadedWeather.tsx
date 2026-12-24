@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactElement, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactElement, type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Button } from '@skyhood/ui';
 import type { Forecast, Place } from '../../api/types';
@@ -6,6 +6,7 @@ import { lazyModules } from '../../app/routeModules';
 import { useAirQuality } from '../../hooks/queries';
 import { useNews } from '../../hooks/useNews';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useUsualTemperature } from '../../hooks/useUsualTemperature';
 import { getAdvice } from '../../lib/advice';
 import { formatTime, formatTimeAgo, localDateTimeInTimeZone } from '../../lib/format';
 import { remainingDays, upcomingHours } from '../../lib/hourly';
@@ -19,9 +20,12 @@ import {
   precipitationOutlook,
   SHOWN_PROBABILITY
 } from '../../lib/precipitation';
-import { skyTime } from '../../lib/sky';
+import { skyTime, skyUrl } from '../../lib/sky';
+import { compareWithUsual } from '../../lib/usual';
+import { describeWeatherCode } from '../../lib/weatherCode';
 import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
+import { UsualDialog } from '../UsualDialog/UsualDialog';
 import { AirCard } from './AirCard';
 import { DaysCard } from './DaysCard';
 import { DetailsCard } from './DetailsCard';
@@ -132,6 +136,18 @@ export default function LoadedWeather({
   // Filtered here, so the coordinates stay in the browser.
   const { data: news } = useNews();
   const nearby = eventsInReach(news?.events ?? [], place);
+  const { data: usual } = useUsualTemperature(place, today);
+  const comparison = compareWithUsual(
+    days.find(day => day.date === today)?.tempMax,
+    usual,
+    units.temperature
+  );
+  // Another place or day closes the window, so that it can't open there by itself.
+  const usualKey = comparison ? `${place.latitude} ${place.longitude} ${today}` : undefined;
+  const [usualOpenFor, setUsualOpenFor] = useState<string>();
+  const isUsualOpen = usualOpenFor !== undefined && usualOpenFor === usualKey;
+  if (usualOpenFor !== undefined && !isUsualOpen) setUsualOpenFor(undefined);
+  const time = skyTime(localNow, days[0]?.sunrise ?? '', days[0]?.sunset ?? '', current.isDay);
   const isDryNow = outlook.type === 'dry' || outlook.type === 'dryUntil';
   const hoursAhead = hasRainMissed(current.weatherCode, hours, localNow) ? hours.slice(1) : hours;
   // The card shows lower chances than the outlook counts as rain, so it can't promise a dry day.
@@ -148,9 +164,11 @@ export default function LoadedWeather({
           place={place}
           current={current}
           localNow={localNow}
-          time={skyTime(localNow, days[0]?.sunrise ?? '', days[0]?.sunset ?? '', current.isDay)}
+          time={time}
           outlook={describeOutlook(outlook, today, t)}
           advice={getAdvice(current, hours, units)}
+          usualDifference={comparison?.difference}
+          onOpenUsual={() => setUsualOpenFor(usualKey)}
         />
       </div>
       <div className="max-md:relative max-md:-mx-4 max-md:grid max-md:grid-cols-1 max-md:gap-4 max-md:rounded-t-lg max-md:bg-bg max-md:px-4 max-md:pt-4 max-md:pb-8 md:contents">
@@ -197,6 +215,16 @@ export default function LoadedWeather({
           onRefresh={onRefresh}
         />
       </div>
+      {comparison && (
+        <UsualDialog
+          open={isUsualOpen}
+          onClose={() => setUsualOpenFor(undefined)}
+          comparison={comparison}
+          place={place}
+          date={today}
+          sky={skyUrl(describeWeatherCode(current.weatherCode, t).icon, time, 'wide')}
+        />
+      )}
     </div>
   );
 }

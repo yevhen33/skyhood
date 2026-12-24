@@ -1,4 +1,5 @@
 import vercelConfig from '../../vercel.json';
+import { ARCHIVE_URL } from '../api/archive';
 import {
   FORECAST_URL,
   AIR_QUALITY_URL,
@@ -27,6 +28,7 @@ describe('production security headers (vercel.json)', () => {
     const connectSrc = cspDirective('connect-src');
     for (const url of [
       FORECAST_URL,
+      ARCHIVE_URL,
       GEOCODING_SEARCH_URL,
       GEOCODING_GET_URL,
       AIR_QUALITY_URL,

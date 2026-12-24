@@ -10,6 +10,7 @@ import { CloudHouse } from '../CloudHouse/CloudHouse';
 import { FavoriteButton } from '../FavoriteButton/FavoriteButton';
 import { ShareButton } from '../ShareButton/ShareButton';
 import { Sky } from './Sky';
+import { UsualBadge } from './UsualBadge';
 
 interface NowPanelProps {
   place: Place;
@@ -20,6 +21,9 @@ interface NowPanelProps {
   /** One sentence about the next rain or snow. */
   outlook: string;
   advice: Advice | null;
+  /** How much warmer (or colder, below zero) than usual the day is, if it's worth telling. */
+  usualDifference: number | undefined;
+  onOpenUsual: () => void;
 }
 
 /** Region and country, without a region that only repeats the name ("Kyiv City", "Місто Київ"). */
@@ -35,7 +39,9 @@ export function NowPanel({
   localNow,
   time,
   outlook,
-  advice
+  advice,
+  usualDifference,
+  onOpenUsual
 }: NowPanelProps): ReactElement {
   const t = useT();
   const unit = useUnits().temperature;
@@ -45,7 +51,7 @@ export function NowPanel({
   return (
     <section
       aria-labelledby="current-title"
-      className="flex flex-col justify-between gap-3 pt-4 font-sans text-text on-sky md:relative md:isolate md:min-h-70.5 md:gap-6 md:px-8 md:py-8 xl:px-10">
+      className="flex flex-col justify-between gap-3 pt-4 font-sans text-text on-sky md:relative md:isolate md:min-h-70.5 md:px-8 md:py-8 xl:px-10">
       <Sky kind={icon} time={time} />
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -57,9 +63,12 @@ export function NowPanel({
             <span className="max-md:sr-only">{t.current.localTime} </span>
             <span data-testid="local-time">{formatTime(localNow)}</span>
           </p>
+          {usualDifference !== undefined && (
+            <UsualBadge difference={usualDifference} onOpen={onOpenUsual} />
+          )}
         </div>
         {/* One under the other on phones, to leave room for a long name. */}
-        <div className="flex shrink-0 gap-2 max-sm:flex-col">
+        <div className="flex shrink-0 gap-2 max-md:flex-col">
           {place.id !== undefined && <FavoriteButton place={{ ...place, id: place.id }} />}
           <ShareButton place={place} />
         </div>

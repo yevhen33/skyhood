@@ -33,6 +33,19 @@ export const enPages = {
     reportIssue: 'Report an issue'
   },
 
+  usualDay: {
+    today: "Today's high",
+    usually: 'Usually',
+    range: (low: string, high: string) => `from ${low} to ${high}`,
+    about: (first: number, last: number) =>
+      `The highest temperature of the day, compared with the same two weeks in ${first}–${last}. Half of those days were within the usual range.`,
+    pictureLabel: 'Picture to share',
+    caption: (today: string, mean: string) => `Up to ${today} today, usually about ${mean}`,
+    share: 'Share the picture',
+    save: 'Save the picture',
+    failed: 'Could not make the picture. Please try again later.'
+  },
+
   news: {
     meta: page(STATIC_PAGES['/news']),
     title: 'World news',
@@ -427,7 +440,7 @@ export const enPages = {
     ],
     warningsTitle: 'Forecasts and news are not warnings',
     warnings: [
-      'Weather forecasts come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Weather forecasts and the usual temperatures come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
       'Weather warnings are calculated from the forecast. They can be wrong, come late or not at all.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
@@ -478,7 +491,7 @@ export const enPages = {
     servicesIntro: 'Your browser talks to these services directly. They also see your IP address.',
     services: {
       openMeteo:
-        'the coordinates of the place you are viewing (to get the forecast and air quality) and of your saved cities (to show their temperatures), and the text you type into city search',
+        'the coordinates of the place you are viewing (to get the forecast, air quality and the usual temperature) and of your saved cities (to show their temperatures), and the text you type into city search',
       bigDataCloud:
         'your approximate coordinates, only if you allow location access, to show the name of your city',
       sentry:

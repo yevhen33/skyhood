@@ -315,6 +315,11 @@ export const uk: Messages = {
     sunset: 'Захід'
   },
 
+  usual: {
+    difference: degrees =>
+      `На ${Math.abs(degrees)}° ${degrees > 0 ? 'тепліше' : 'холодніше'} за норму`
+  },
+
   geomagnetic: {
     title: 'Магнітні бурі',
     note: 'Індекс Kp, NOAA',

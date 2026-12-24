@@ -102,6 +102,13 @@ export function makeForecastResponse(days = 3): ForecastResponse {
   };
 }
 
+/** 30 years of two weeks with the same highest temperature every day. */
+export function makeArchiveResponse(high: number) {
+  return Array.from({ length: 30 }, () => ({
+    daily: { temperature_2m_max: Array.from({ length: 15 }, () => high) }
+  }));
+}
+
 export function makeAirQualityResponse(
   overrides: Partial<AirQualityResponse['current']> = {}
 ): AirQualityResponse {

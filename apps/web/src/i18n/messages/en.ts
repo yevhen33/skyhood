@@ -308,6 +308,11 @@ export const en = {
     sunset: 'Sunset'
   },
 
+  usual: {
+    difference: (degrees: number) =>
+      `${Math.abs(degrees)}° ${degrees > 0 ? 'warmer' : 'colder'} than usual`
+  },
+
   geomagnetic: {
     title: 'Magnetic storms',
     note: 'Kp index, NOAA',

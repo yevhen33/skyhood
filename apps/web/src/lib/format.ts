@@ -40,6 +40,15 @@ export function formatLongDate(isoDate: string, t: Messages = en): string {
   );
 }
 
+/** "December 23" */
+export function formatDayMonth(isoDate: string, t: Messages = en): string {
+  return parseIsoDate(isoDate).toLocaleDateString(t.locale, {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC'
+  });
+}
+
 // Times already come in the place's local time ("2026-12-15T07:51"), so no Date conversion.
 export function formatTime(isoDateTime: string): string {
   return isoDateTime.slice(11, 16) || MISSING;
