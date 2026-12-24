@@ -278,6 +278,25 @@ describe('account page', () => {
     expect(within(card).getByRole('switch', { name: ONLY_CHOSEN })).toBeChecked();
   });
 
+  it('is done saving when someone chosen is no friend any more', async () => {
+    const user = userEvent.setup();
+    open();
+    vi.mocked(presenceApi.savePresence).mockImplementation(async choice => {
+      vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+        ...choice,
+        chosen: [],
+        topic: 'presence:1'
+      });
+    });
+    const card = await screen.findByRole('region', { name: 'Online status' });
+    await user.click(within(card).getByRole('switch', { name: ONLY_CHOSEN }));
+    await user.click(within(card).getByRole('switch', { name: 'Dan' }));
+    await user.click(within(card).getByRole('button', { name: 'Save' }));
+    expect(await within(card).findByText('Saved')).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(card).getByRole('switch', { name: 'Dan' })).not.toBeChecked();
+  });
+
   it('hides the status and limits it to chosen friends in one save, with nobody chosen', async () => {
     const user = userEvent.setup();
     open();
