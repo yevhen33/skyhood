@@ -70,7 +70,7 @@ it('subscribes with our key', async () => {
 
 it('says when notifications are refused', async () => {
   const pushManager = stubPush('denied');
-  await expect(subscribeToPush()).rejects.toEqual(new PushRefusedError(true));
+  await expect(subscribeToPush()).rejects.toEqual(new PushRefusedError());
   expect(pushManager.subscribe).not.toHaveBeenCalled();
 });
 

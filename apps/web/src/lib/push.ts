@@ -6,7 +6,7 @@ import { detectBrowserKind } from './browserKind';
  * `install`: on iPhone and iPad only apps on the Home Screen get them. `blocked`: the person has
  * refused notifications, and only the browser's settings can change that.
  */
-type PushSupport = 'ready' | 'install' | 'blocked' | 'unsupported';
+export type PushSupport = 'ready' | 'install' | 'blocked' | 'unsupported';
 
 export interface PushDevice {
   endpoint: string;
@@ -16,12 +16,9 @@ export interface PushDevice {
 
 /** The person said no, or only closed the question: then the browser asks again next time. */
 export class PushRefusedError extends Error {
-  readonly isBlocked: boolean;
-
-  constructor(isBlocked: boolean) {
+  constructor() {
     super('Notifications are not allowed');
     this.name = 'PushRefusedError';
-    this.isBlocked = isBlocked;
   }
 }
 
@@ -88,7 +85,7 @@ function toDevice(subscription: PushSubscription): PushDevice {
 /** Asks for the permission if needed, so it has to be called right after a click. */
 export async function subscribeToPush(): Promise<PushDevice> {
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') throw new PushRefusedError(permission === 'denied');
+  if (permission !== 'granted') throw new PushRefusedError();
   // `ready` never settles without a registration, as under `npm run dev`.
   if (!(await navigator.serviceWorker.getRegistration())) throw new Error('No service worker');
   const { pushManager } = await navigator.serviceWorker.ready;

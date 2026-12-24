@@ -267,7 +267,7 @@ it('keeps a warning for an offline phone only until the quiet hours', async () =
   expect(await lifetimes({ seconds_until_quiet: 1200 })).toBe(1200);
 });
 
-it('forgets a warning with a storm that is here already after an hour', async () => {
+it('leaves out a known storm that is here already, and keeps the new warning for long', async () => {
   // During the storm; the wind comes after it.
   vi.setSystemTime(NOW + 4 * HOUR * 1000);
   const weather = forecast();
@@ -280,9 +280,10 @@ it('forgets a warning with a storm that is here already after an hour', async ()
   });
   await post();
   expect(JSON.parse(String(send.mock.calls[0]?.[1]))).toMatchObject({
-    title: 'City 1: thunderstorm now'
+    title: expect.stringMatching(/^City 1: wind gusts/) as string,
+    body: ''
   });
-  expect(send.mock.calls[0]?.[2]?.TTL).toBe(HOUR);
+  expect(send.mock.calls[0]?.[2]?.TTL).toBe(3 * HOUR);
 });
 
 it('leaves out a person whose data is unusable, not everyone', async () => {

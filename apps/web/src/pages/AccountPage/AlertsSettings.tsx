@@ -12,6 +12,7 @@ import {
   useAlerts,
   useCityNames,
   useConnectAlerts,
+  usePushSupport,
   useSaveAlerts,
   useTurnOffAlerts,
   useTurnOnAlerts,
@@ -19,7 +20,7 @@ import {
 } from '../../hooks/useAlerts';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
-import { getPushSupport, isPushEnabled, PushRefusedError } from '../../lib/push';
+import { isPushEnabled, PushRefusedError } from '../../lib/push';
 import { useInstallStore } from '../../pwa/install';
 import { InstallSteps } from '../../pwa/InstallSteps';
 import { useSavedPlaces, type SavedPlace } from '../../store/placesStore';
@@ -169,6 +170,7 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   const turnOn = useTurnOnAlerts(me);
   const connect = useConnectAlerts(me);
   const turnOff = useTurnOffAlerts(me);
+  const support = usePushSupport(isInstalled);
   const settings = alerts?.settings ?? null;
 
   // The language, the units or the time zone have changed since the last visit.
@@ -203,15 +205,12 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   // Until it loads, or if it can't, the card waits: the rest of the account works without it.
   if (!alerts || (!settings && !canEdit)) return null;
 
-  const support = getPushSupport(isInstalled);
   const isBusy = turnOn.isPending || connect.isPending || turnOff.isPending;
   // The switch shows where it is going while the browser asks for the permission.
   const isOn = turnOn.isPending || (settings !== null && !turnOff.isPending);
   const errors = [save, turnOn, connect, turnOff].flatMap(({ failure }) => failure.error ?? []);
   const hasFailed = errors.some(error => !(error instanceof PushRefusedError));
-  const isBlocked =
-    support === 'blocked' ||
-    errors.some(error => error instanceof PushRefusedError && error.isBlocked);
+  const isBlocked = support === 'blocked';
 
   return (
     <section aria-labelledby={titleId} className={classNames(CARD, 'grid gap-4 p-5 md:p-8')}>

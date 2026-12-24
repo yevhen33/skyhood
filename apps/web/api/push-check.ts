@@ -222,15 +222,16 @@ function toMessages(
 
   return checks.flatMap(check =>
     check.places.flatMap(place => {
-      const [worst, ...others] = wantedAlerts(check, place, weather);
-      if (!worst) return [];
-      // Something new decides whether to send. The text has all the dangers: it replaces the last
-      // notification about the city, which may be about a storm that is still ahead.
-      const alerts = [worst, ...others];
-      const fresh = alerts.filter(alert =>
-        claimed.has(claimKey(check.user_id, place.id, alert.kind))
-      );
+      const isFresh = ({ kind }: WeatherAlert) =>
+        claimed.has(claimKey(check.user_id, place.id, kind));
+      const alerts = wantedAlerts(check, place, weather);
+      const fresh = alerts.filter(isFresh);
       if (fresh.length === 0) return [];
+      // Something new decides whether to send. The text has the known dangers too: it replaces the
+      // last notification about the city, which may be about a storm that is still ahead. One that
+      // is already here is left out: a phone that was offline would tell about it when it is over.
+      const [worst, ...others] = alerts.filter(alert => isFresh(alert) || alert.startsAt !== null);
+      if (!worst) return [];
       const notification = composeNotification(
         {
           id: place.id,
@@ -246,8 +247,7 @@ function toMessages(
       );
       return {
         notification,
-        // A phone that was offline must not tell about a storm that is over.
-        timeToLive: Math.min(...alerts.map(alert => timeToLive(check, alert, now))),
+        timeToLive: Math.max(...fresh.map(alert => timeToLive(check, alert, now))),
         devices: check.devices,
         claims: fresh.map(({ kind }) => ({
           user_id: check.user_id,
