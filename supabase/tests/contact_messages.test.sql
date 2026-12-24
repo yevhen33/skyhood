@@ -92,5 +92,37 @@ select pg_temp.sign_in('a');
 select lives_ok(format($$ select public.delete_contact_message(%s) $$, :'feedback'), 'an admin deletes a kept one');
 select is_empty($$ select * from public.contact_messages $$, 'and it is gone');
 
+-- The limit for everyone together
+
+set local role postgres;
+delete from public.contact_messages;
+set local role service_role;
+select lives_ok($$
+  insert into public.contact_messages (kind, name, body)
+  select 'idea', 'Oleg', 'x' from generate_series(1, 20)
+$$, '20 messages an hour are stored');
+select throws_ok($$ insert into public.contact_messages (kind, name, body) values ('idea', 'Oleg', 'x') $$,
+  'PT429', 'too_many_requests', 'the next one is refused');
+set local role postgres;
+update public.contact_messages set created_at = now() - interval '2 hours';
+insert into public.contact_messages (kind, name, body)
+select 'idea', 'Oleg', 'x' from generate_series(1, 20);
+update public.contact_messages set created_at = now() - interval '2 hours';
+insert into public.contact_messages (kind, name, body)
+select 'idea', 'Oleg', 'x' from generate_series(1, 20);
+update public.contact_messages set created_at = now() - interval '2 hours';
+insert into public.contact_messages (kind, name, body)
+select 'idea', 'Oleg', 'x' from generate_series(1, 20);
+update public.contact_messages set created_at = now() - interval '2 hours';
+set local role service_role;
+select throws_ok($$ insert into public.contact_messages (kind, name, body) values ('idea', 'Oleg', 'x') $$,
+  'PT429', 'too_many_requests', 'and so is the 81st of a day');
+set local role postgres;
+update public.contact_messages set created_at = now() - interval '25 hours';
+set local role service_role;
+select lives_ok($$ insert into public.contact_messages (kind, name, body) values ('idea', 'Oleg', 'x') $$,
+  'a day later there is room again');
+set local role postgres;
+
 select * from finish();
 rollback;

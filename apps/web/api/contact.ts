@@ -3,6 +3,7 @@
 // only a notice by email, without the message. Without Supabase, or if storing fails, the message is
 // emailed in full through Resend. Submitted values are never logged.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
+import { countMessage, visitorOf } from '../src/lib/contactLimit.js';
 import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSchema.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 
@@ -20,10 +21,32 @@ const MAX_BODY_BYTES = 20_000;
 const DEFAULT_FROM = 'Skyhood <onboarding@resend.dev>';
 
 type ContactErrorCode =
-  'forbidden' | 'unsupported_type' | 'too_large' | 'invalid' | 'not_configured' | 'send_failed';
+  | 'forbidden'
+  | 'unsupported_type'
+  | 'too_large'
+  | 'invalid'
+  | 'too_many'
+  | 'not_configured'
+  | 'send_failed';
 
-function json(body: { ok: true } | { error: ContactErrorCode }, status: number): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+function json(
+  body: { ok: true } | { error: ContactErrorCode },
+  status: number,
+  headers: Record<string, string> = {}
+): Response {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+}
+
+/** When the database refuses: it doesn't say for how long. */
+const DEFAULT_WAIT_SECONDS = 3600;
+
+const tooMany = (waitSeconds: number) =>
+  json({ error: 'too_many' }, 429, { 'Retry-After': String(waitSeconds) });
+
+/** One on Vercel; another number for a host with more proxies in front, or none. */
+function trustedProxies(): number {
+  const value = process.env.CONTACT_TRUSTED_PROXIES;
+  return value && /^\d$/.test(value) ? Number(value) : 1;
 }
 
 function parseJson(text: string): unknown {
@@ -66,11 +89,13 @@ export function toStoredMessage(submission: ContactRequest) {
   return { kind: 'feedback', name, email, rating, body: message || null };
 }
 
+type StoreResult = 'stored' | 'too_many' | 'failed';
+
 async function storeMessage(
   submission: ContactRequest,
   url: string,
   secretKey: string
-): Promise<boolean> {
+): Promise<StoreResult> {
   try {
     const response = await fetch(`${url}/rest/v1/contact_messages`, {
       method: 'POST',
@@ -78,12 +103,13 @@ async function storeMessage(
       body: JSON.stringify(toStoredMessage(submission)),
       signal: AbortSignal.timeout(STORE_TIMEOUT_MS)
     });
+    if (response.ok) return 'stored';
     // Status only, as for the email.
-    if (!response.ok) console.error('Storing the contact message failed, status', response.status);
-    return response.ok;
+    console.error('Storing the contact message failed, status', response.status);
+    return response.status === 429 ? 'too_many' : 'failed';
   } catch (error) {
     console.error('Storing the contact message failed', error);
-    return false;
+    return 'failed';
   }
 }
 
@@ -157,8 +183,17 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: 'not_configured' }, 503);
   }
 
+  const count = countMessage(visitorOf(request.headers, trustedProxies()));
+  if (!count.accepted) return tooMany(count.waitSeconds);
+
   const startedAt = Date.now();
-  const stored = url && secretKey ? await storeMessage(submission.data, url, secretKey) : false;
+  const result = url && secretKey ? await storeMessage(submission.data, url, secretKey) : 'failed';
+  // Not emailed instead: the limit of the database is there to stop a flood.
+  if (result === 'too_many') {
+    count.release();
+    return tooMany(DEFAULT_WAIT_SECONDS);
+  }
+  const stored = result === 'stored';
   // A stored message is announced without its content; otherwise the email is the only copy.
   const email = stored
     ? composeNotice(submission.data.kind, process.env.SKYHOOD_ADMIN_URL)
@@ -166,5 +201,7 @@ export async function POST(request: Request): Promise<Response> {
   const left = Math.max(0, TOTAL_TIMEOUT_MS - (Date.now() - startedAt));
   const sent =
     apiKey && to ? await sendEmail(email, apiKey, to, Math.min(left, SEND_TIMEOUT_MS)) : false;
-  return sent || stored ? json({ ok: true }, 200) : json({ error: 'send_failed' }, 502);
+  if (sent || stored) return json({ ok: true }, 200);
+  count.release();
+  return json({ error: 'send_failed' }, 502);
 }

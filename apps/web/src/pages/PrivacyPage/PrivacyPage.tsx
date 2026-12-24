@@ -130,6 +130,7 @@ export default function PrivacyPage(): ReactElement {
 
         <Section title={text.messagesTitle}>
           <p>{text.messagesContent}</p>
+          <p>{text.messagesLimit}</p>
           {/* With accounts the message is stored for the admin panel and only a notice is emailed (#174). */}
           {isAccountsEnabled() ? (
             <>
