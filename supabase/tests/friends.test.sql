@@ -218,6 +218,7 @@ set local role authenticated;
 select pg_temp.sign_in('a');
 select throws_ok('select * from pg_temp.search(''sky'')', 'PT429', 'too_many_requests', 'search is limited');
 select throws_ok('select public.count_search(''sky'')', 'PT429', 'too_many_requests', 'also when counted first');
+select lives_ok('select public.count_search(''Олена'')', 'text that finds nobody has no limit');
 select throws_ok($$ select public.send_friend_request(pg_temp.id('b')) $$, 'PT429', 'too_many_requests', 'requests are limited');
 set local role postgres;
 update private.rate_limits set window_start = now() - interval '2 days' where user_id = pg_temp.id('a');

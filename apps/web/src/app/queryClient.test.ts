@@ -13,7 +13,10 @@ import {
 } from './queryClient';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
 import { AccountError } from '../api/account';
+import { AlertsError } from '../api/alerts';
+import * as monitoring from '../lib/monitoring';
 import { PeopleError } from '../api/people';
+import { PresenceError } from '../api/presence';
 
 function getRetry() {
   const retry = createQueryClient().getDefaultOptions().queries?.retry;
@@ -39,6 +42,32 @@ describe('isUnexpectedQueryError', () => {
     expect(isUnexpectedQueryError(new AccountError(0, 'failed', 'Failed to fetch'))).toBe(false);
     expect(isUnexpectedQueryError(new PeopleError(429, 'too many'))).toBe(false);
   });
+
+  it.each([AlertsError, PresenceError])('reports what %o has no answer for', DatabaseError => {
+    expect(isUnexpectedQueryError(new DatabaseError(403, 'permission denied'))).toBe(true);
+    expect(isUnexpectedQueryError(new DatabaseError(500, 'boom'))).toBe(true);
+    expect(isUnexpectedQueryError(new DatabaseError(0, 'Failed to fetch'))).toBe(false);
+    expect(isUnexpectedQueryError(new DatabaseError(429, 'too many'))).toBe(false);
+    expect(isUnexpectedQueryError(new DatabaseError(503, 'unavailable'))).toBe(false);
+  });
+});
+
+it('reports the same failure once, however often the query repeats', async () => {
+  const report = vi.spyOn(monitoring, 'reportError').mockImplementation(() => {});
+  const client = createQueryClient();
+  const load = (message: string) =>
+    client
+      .fetchQuery({
+        queryKey: ['people', 'presence'],
+        queryFn: () => Promise.reject(new PresenceError(403, message))
+      })
+      .catch(() => {});
+  await load('permission denied');
+  await load('permission denied');
+  expect(report).toHaveBeenCalledTimes(1);
+  await load('another reason');
+  expect(report).toHaveBeenCalledTimes(2);
+  report.mockRestore();
 });
 
 describe('createQueryClient retry policy', () => {

@@ -61,7 +61,8 @@ export async function loadOwnPresence(me: string): Promise<OwnPresence> {
     supabase.from('profiles').select('*').eq('id', me)
   ]);
   const [row] = ownPresenceSchema.parse(unwrap(own));
-  if (!row) throw new PresenceError(404, 'The profile is gone');
+  // Expected, so not a PresenceError, which is reported: the account was deleted on another device.
+  if (!row) throw new HttpError(404, 'The profile is gone');
   const friends = chosenSchema.parse(unwrap(chosen)).map(choice => choice.friend_id);
   const [remembered] = onlyChosenSchema.parse(unwrap(profile));
   return {
