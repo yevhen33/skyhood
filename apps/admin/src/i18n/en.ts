@@ -15,6 +15,7 @@ export const en = {
   roles: { moderator: 'Moderator', admin: 'Admin' },
   withSecondFactor: 'signed in with 2FA',
   signOut: 'Sign out',
+  accountMenu: 'Account menu',
   theme: { legend: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
   signIn: {
     title: 'Staff sign-in',
