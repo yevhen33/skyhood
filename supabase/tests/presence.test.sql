@@ -115,6 +115,29 @@ select is_empty($$ select id from public.presence_friends() where id = pg_temp.i
 select throws_ok($$ select public.set_presence('everyone', null) $$, 'PT400', 'invalid_presence',
   'only known settings');
 
+-- Hiding remembers "only chosen friends", even with nobody chosen
+select pg_temp.sign_in('a');
+select public.set_presence('friends', null);
+select public.set_presence('nobody', null);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'hidden from all friends');
+select public.set_presence('chosen', '{}');
+select public.set_presence('nobody', null);
+select ok((select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'hidden while only chosen friends saw it');
+select public.set_presence('nobody', '{}', false);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'changed to all friends in the same save as hiding');
+select public.set_presence('nobody', '{}', true);
+select ok((select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'or to only chosen ones, with nobody chosen yet');
+select public.set_presence('friends', null, true);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'the setting itself comes first');
+select throws_ok(
+  $$ update public.profiles set presence_only_chosen = false where id = pg_temp.id('a') $$,
+  '42501', null, 'which only set_presence changes');
+
 -- An ended friendship takes the choice with it
 select pg_temp.sign_in('a');
 select public.set_presence('chosen', array[pg_temp.id('b')]);
