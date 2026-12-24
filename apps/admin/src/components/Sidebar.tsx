@@ -70,7 +70,7 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
         </span>
       </Link>
 
-      <nav aria-label={text.sections} className="min-h-0 flex-1 overflow-y-auto">
+      <nav aria-label={text.sections} className="flex-1">
         <ul className="grid gap-1">
           {SECTIONS.filter(section => section.key !== 'messages' || staff.role === 'admin').map(
             section => {
@@ -82,11 +82,8 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
                   <Link
                     href={section.href}
                     aria-current={isCurrent(path, section.href) ? 'page' : undefined}
-                    // The browser shows the name on hover while the rail is collapsed; the label
-                    // below is the accessible name at every width.
-                    title={text.nav[section.key]}
                     className={classNames(
-                      'flex min-h-11 items-center justify-center gap-3 rounded-md text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text lg:justify-start lg:px-3',
+                      'group relative flex min-h-11 items-center justify-center gap-3 rounded-md text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text lg:justify-start lg:px-3',
                       FOCUS_RING
                     )}>
                     <span className="relative">
@@ -105,6 +102,11 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
                         {count}
                       </span>
                     )}
+                    {/* The name as a tooltip while the rail is collapsed (pointer devices only). */}
+                    <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-2 -translate-y-1/2 rounded-md border border-border bg-card px-2 py-1 text-xs whitespace-nowrap text-text opacity-0 shadow-popover transition group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none lg:hidden">
+                      {text.nav[section.key]}
+                      {count > 0 && ` · ${count}`}
+                    </span>
                   </Link>
                 </li>
               );
@@ -113,34 +115,70 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
         </ul>
       </nav>
 
-      <div className="flex items-center gap-3 border-t border-border pt-3 max-lg:flex-col max-lg:gap-2 lg:pt-4">
-        <Avatar value={staff.avatar} name={staff.name} />
-        <p className="grid min-w-0 flex-1 text-sm max-lg:hidden">
-          <span className="truncate font-medium">{staff.name}</span>
-          <span className="text-xs text-text-secondary">
-            {text.roles[staff.role]} · {text.withSecondFactor}
-          </span>
-        </p>
-        <AccountMenu text={text} theme={theme} />
+      <div className="border-t border-border pt-3 lg:pt-4">
+        {/* Wide: the person, then a menu behind the dots. */}
+        <div className="hidden items-center gap-3 lg:flex">
+          <Avatar value={staff.avatar} name={staff.name} />
+          <p className="grid min-w-0 flex-1 text-sm">
+            <span className="truncate font-medium">{staff.name}</span>
+            <span className="text-xs text-text-secondary">
+              {text.roles[staff.role]} · {text.withSecondFactor}
+            </span>
+          </p>
+          <AccountMenu
+            text={text}
+            staff={staff}
+            theme={theme}
+            align="end"
+            trigger={<Icon name="menu" />}
+          />
+        </div>
+        {/* Collapsed: the avatar itself opens the menu, which carries the name. */}
+        <div className="flex justify-center lg:hidden">
+          <AccountMenu
+            text={text}
+            staff={staff}
+            theme={theme}
+            align="start"
+            withPerson
+            trigger={<Avatar value={staff.avatar} name={staff.name} />}
+          />
+        </div>
       </div>
     </aside>
   );
 }
 
-/** Theme and sign-out, tucked behind an icon so the person's block stays simple. */
+/** Theme and sign-out behind the trigger; on the collapsed rail it also carries the person. */
 function AccountMenu({
   text,
-  theme
+  staff,
+  theme,
+  align,
+  trigger,
+  withPerson = false
 }: {
-  text: Pick<SidebarText, 'accountMenu' | 'theme' | 'signOut'>;
+  text: Pick<SidebarText, 'accountMenu' | 'theme' | 'signOut' | 'roles' | 'withSecondFactor'>;
+  staff: StaffMember;
   theme: Theme;
+  align: 'start' | 'end';
+  trigger: ReactElement;
+  withPerson?: boolean;
 }): ReactElement {
   const [isSaving, startSaving] = useTransition();
   // The choice shows at once; the server sets the cookie and the page's theme behind it.
   const [shownTheme, showTheme] = useOptimistic(theme);
   return (
-    <Popover variant="icon" placement="up" label={text.accountMenu} trigger={<Icon name="menu" />}>
+    <Popover variant="icon" placement="up" align={align} label={text.accountMenu} trigger={trigger}>
       <div className="grid gap-4" aria-busy={isSaving || undefined}>
+        {withPerson && (
+          <p className="grid min-w-0 text-sm">
+            <span className="truncate font-medium">{staff.name}</span>
+            <span className="text-xs text-text-secondary">
+              {text.roles[staff.role]} · {text.withSecondFactor}
+            </span>
+          </p>
+        )}
         <SegmentedControl
           legend={text.theme.legend}
           options={THEMES.map(value => ({ value, label: text.theme[value] }))}
