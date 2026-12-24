@@ -26,7 +26,7 @@ beforeAll(() =>
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: FIXTURE_NOW });
   useUnitsStore.setState(METRIC_UNITS);
-  usePlacesStore.setState({ favorites: [], recents: [], lastRemoved: null });
+  usePlacesStore.setState({ favorites: [], recents: [], lastRemoved: null, refused: null });
   useLanguageStore.setState({ language: 'en' });
 });
 

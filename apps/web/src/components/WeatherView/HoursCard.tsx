@@ -79,7 +79,7 @@ function linePath(points: Point[]): string {
 interface HoursCardProps {
   /** Starts with the current hour. */
   hours: HourlyForecast[];
-  /** The measured weather, so that "Now" is the same as above. */
+  /** The weather now, so that "Now" is the same as above. */
   current: CurrentWeather;
   /** Local date and time of the place. */
   localNow: string;

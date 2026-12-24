@@ -1,4 +1,5 @@
 import {
+  MAX_FAVORITE_PLACES,
   MAX_RECENT_PLACES,
   PLACES_STORAGE_KEY,
   sanitizePlaces,
@@ -55,6 +56,34 @@ describe('placesStore', () => {
     state().toggleFavorite(place(1));
     state().undoRemove();
     expect(state().favorites.map(p => p.id)).toEqual([1]);
+  });
+
+  describe('a full list', () => {
+    const ids = () => state().favorites.map(p => p.id);
+    const full = Array.from({ length: MAX_FAVORITE_PLACES }, (_, index) => index + 1);
+    beforeEach(() => full.forEach(id => state().toggleFavorite(place(id))));
+
+    it('refuses another city instead of dropping the first', () => {
+      state().toggleFavorite(place(100));
+      expect(ids()).toEqual(full);
+      expect(state().refused).toMatchObject({ place: { id: 100 } });
+    });
+
+    it('takes it once there is room, and forgets the refusal', () => {
+      state().toggleFavorite(place(100));
+      state().removeFavorite(1);
+      expect(state().refused).toBeNull();
+      state().toggleFavorite(place(100));
+      expect(ids()).toEqual([...full.slice(1), 100]);
+    });
+
+    it('does not grow past the limit with Undo', () => {
+      state().removeFavorite(1);
+      state().toggleFavorite(place(100));
+      state().undoRemove();
+      expect(ids()).toEqual([...full.slice(1), 100]);
+      expect(state()).toMatchObject({ lastRemoved: null, refused: { place: { id: 1 } } });
+    });
   });
 
   it('keeps recents newest-first, de-duplicated and capped', () => {
