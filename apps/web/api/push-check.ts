@@ -86,7 +86,7 @@ interface Message {
   claims: Claim[];
 }
 
-/** `busy`: worth another try. */
+/** `busy`: surely not taken, so another try can't bring it twice. */
 type Delivery = 'sent' | 'gone' | 'busy' | 'failed';
 
 function isAuthorized(request: Request, secret: string): boolean {
@@ -200,8 +200,8 @@ function wantedAlerts(check: Check, place: Coordinates, weather: Map<string, Pla
   return chooseAlerts(alerts, check.kinds);
 }
 
-function timeToLive(check: Check, first: WeatherAlert, now: number): number {
-  const untilStart = first.startsAt === null ? 0 : first.startsAt - now / 1000;
+function timeToLive(check: Check, alert: WeatherAlert, now: number): number {
+  const untilStart = alert.startsAt === null ? 0 : alert.startsAt - now / 1000;
   return Math.floor(
     Math.min(
       MAX_TIME_TO_LIVE,
@@ -226,11 +226,11 @@ function toMessages(
       if (!worst) return [];
       // Something new decides whether to send. The text has all the dangers: it replaces the last
       // notification about the city, which may be about a storm that is still ahead.
-      const fresh = [worst, ...others].filter(alert =>
+      const alerts = [worst, ...others];
+      const fresh = alerts.filter(alert =>
         claimed.has(claimKey(check.user_id, place.id, alert.kind))
       );
-      const [first] = fresh;
-      if (!first) return [];
+      if (fresh.length === 0) return [];
       const notification = composeNotification(
         {
           id: place.id,
@@ -246,7 +246,8 @@ function toMessages(
       );
       return {
         notification,
-        timeToLive: timeToLive(check, first, now),
+        // A phone that was offline must not tell about a storm that is over.
+        timeToLive: Math.min(...alerts.map(alert => timeToLive(check, alert, now))),
         devices: check.devices,
         claims: fresh.map(({ kind }) => ({
           user_id: check.user_id,
@@ -262,6 +263,10 @@ interface VapidKeys {
   publicKey: string;
   privateKey: string;
 }
+
+const NOT_CONNECTED = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'];
+const isNotConnected = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && NOT_CONNECTED.includes(String(error.code));
 
 async function deliver(
   { endpoint, p256dh, auth }: Device,
@@ -284,7 +289,8 @@ async function deliver(
       return error.statusCode === 429 || error.statusCode >= 500 ? 'busy' : 'failed';
     }
     console.error('Sending a warning failed', error instanceof Error ? error.message : '');
-    return 'busy';
+    // After a timeout the push service may have taken it.
+    return isNotConnected(error) ? 'busy' : 'failed';
   }
 }
 

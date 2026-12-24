@@ -79,7 +79,10 @@ export function useSignOut() {
     },
     onSuccess: () => forgetAccount(queryClient),
     // Still signed in, but this browser gets no warnings any more: their card has to say so.
-    onError: () => queryClient.invalidateQueries({ queryKey: ALERTS_QUERY_KEY })
+    // Not awaited: the failure is shown at once.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ALERTS_QUERY_KEY });
+    }
   });
 }
 

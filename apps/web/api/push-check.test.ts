@@ -170,6 +170,7 @@ it('keeps a storm sent before in the text of a new warning, which replaces it', 
     body: 'Wind gusts up to 25 m/s.'
   });
   // Only the new one is confirmed.
+  expect(send.mock.calls[0]?.[2]?.TTL).toBe(3 * HOUR);
   expect(called('finish_alerts')[0]?.body).toMatchObject({ delivered: [wind] });
 });
 
@@ -213,7 +214,7 @@ it('forgets devices that are gone', async () => {
 
 it('lets a warning that reached nobody be tried again', async () => {
   stubFetch([check()]);
-  send.mockRejectedValue(refusal(500)).mockRejectedValueOnce(new Error('Socket timeout'));
+  send.mockRejectedValue(refusal(500));
   expect(await (await post()).json()).toMatchObject({ sent: 0, failed: 2 });
   expect(send).toHaveBeenCalledTimes(4);
   // Unconfirmed, so the next check takes it again.
@@ -228,9 +229,18 @@ it('tries once more only the device whose push service was busy', async () => {
   expect(endpoints).toEqual([...DEVICES, DEVICES[0] ?? ''].map(id => device(id).endpoint));
 });
 
-it('does not repeat a warning that a push service refuses for good', async () => {
+it('tries again without a connection', async () => {
   stubFetch([check()]);
-  send.mockRejectedValueOnce(refusal(400));
+  send.mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));
+  expect(await (await post()).json()).toMatchObject({ sent: 2, failed: 0 });
+});
+
+it.each([
+  ['refuses for good', refusal(400)],
+  ['may have taken before a timeout', new Error('Socket timeout')]
+])('does not repeat a warning that a push service %s', async (_name, error) => {
+  stubFetch([check()]);
+  send.mockRejectedValueOnce(error);
   expect(await (await post()).json()).toMatchObject({ sent: 1, failed: 1 });
   expect(send).toHaveBeenCalledTimes(2);
 });
@@ -244,6 +254,24 @@ it('keeps a warning for an offline phone only until the quiet hours', async () =
   };
   expect(await lifetimes({})).toBe(3 * HOUR);
   expect(await lifetimes({ seconds_until_quiet: 1200 })).toBe(1200);
+});
+
+it('forgets a warning with a storm that is here already after an hour', async () => {
+  // During the storm; the wind comes after it.
+  vi.setSystemTime(NOW + 4 * HOUR * 1000);
+  const weather = forecast();
+  weather.hourly.weather_code[7] = 95;
+  weather.hourly.precipitation_probability[7] = 90;
+  weather.hourly.wind_gusts_10m[14] = 25;
+  stubFetch([check()], {
+    weather: () => Response.json(weather),
+    claims: [{ user_id: USER, place_id: 1, kind: 'wind' }]
+  });
+  await post();
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]))).toMatchObject({
+    title: 'City 1: thunderstorm now'
+  });
+  expect(send.mock.calls[0]?.[2]?.TTL).toBe(HOUR);
 });
 
 it('leaves out a person whose data is unusable, not everyone', async () => {
