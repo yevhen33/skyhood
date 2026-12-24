@@ -14,8 +14,8 @@ async function withPageMessages<T>(page: Promise<T>): Promise<T> {
 }
 
 /**
- * Lazy route modules. Calling a loader again returns the same promise (ES module cache),
- * so prefetching early just makes the later lazy() render instant.
+ * Lazy route modules. A loaded module comes from the ES module cache, so prefetching early just
+ * makes the later render instant.
  */
 export const routeModules = {
   search: () => import('../pages/SearchPage/SearchPage'),
@@ -51,7 +51,7 @@ const PATH_MODULES: Record<string, keyof typeof routeModules> = {
 
 export function prefetch(name: string, load: () => Promise<unknown>): void {
   load().catch((error: unknown) => {
-    // A failed prefetch is harmless: navigating retries the import and the error boundary reports it.
+    // A failed prefetch is harmless: opening the page loads it again, and the error boundary reports it.
     console.warn(`Prefetching ${name} failed`, error);
   });
 }

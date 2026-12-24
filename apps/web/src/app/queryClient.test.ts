@@ -32,6 +32,7 @@ describe('isUnexpectedQueryError', () => {
     expect(isUnexpectedQueryError(new HttpError(503, 'Unavailable'))).toBe(false);
     expect(isUnexpectedQueryError(new TypeError('Failed to fetch'))).toBe(false);
     expect(isUnexpectedQueryError(new DOMException('Aborted', 'AbortError'))).toBe(false);
+    expect(isUnexpectedQueryError(new DOMException('Too long', 'TimeoutError'))).toBe(false);
   });
 
   it('reports database answers without a known code, not known ones or lost connections', () => {
@@ -77,6 +78,12 @@ describe('createQueryClient retry policy', () => {
 
   it('does not retry malformed responses', () => {
     expect(getRetry()(0, new InvalidResponseError('https://x', 'bad'))).toBe(false);
+  });
+
+  it('retries a request that took too long once', () => {
+    const timeout = new DOMException('Too long', 'TimeoutError');
+    expect(getRetry()(0, timeout)).toBe(true);
+    expect(getRetry()(1, timeout)).toBe(false);
   });
 
   it('retries server and network errors twice', () => {
