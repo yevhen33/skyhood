@@ -13,7 +13,7 @@ function isPermanentFailure(error: Error): boolean {
   return error instanceof InvalidResponseError;
 }
 
-const DATABASE_ERRORS = new Set(['AccountError', 'PeopleError']);
+const DATABASE_ERRORS = new Set(['AccountError', 'PeopleError', 'AlertsError', 'PresenceError']);
 
 /**
  * Worth a report: the API changed shape (InvalidResponseError), the database gave an answer we
@@ -26,7 +26,9 @@ export function isUnexpectedQueryError(error: Error): boolean {
   // Known answers, rate limits and lost connections (status 0) are expected.
   // By name: importing the classes would pull the account code into the first bundle.
   if (error instanceof HttpError && DATABASE_ERRORS.has(error.name)) {
-    return 'code' in error && error.code === 'failed' && error.status !== 0 && error.status !== 429;
+    // Without a code there are no known answers.
+    const isKnown = 'code' in error && error.code !== 'failed';
+    return !isKnown && error.status !== 0 && error.status !== 429;
   }
   if (error instanceof HttpError) return false;
   if (error.name === 'AbortError' || error.name === 'CancelledError') return false;

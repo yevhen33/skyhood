@@ -13,7 +13,9 @@ import {
 } from './queryClient';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
 import { AccountError } from '../api/account';
+import { AlertsError } from '../api/alerts';
 import { PeopleError } from '../api/people';
+import { PresenceError } from '../api/presence';
 
 function getRetry() {
   const retry = createQueryClient().getDefaultOptions().queries?.retry;
@@ -38,6 +40,13 @@ describe('isUnexpectedQueryError', () => {
     expect(isUnexpectedQueryError(new AccountError(409, 'usernameTaken', 'taken'))).toBe(false);
     expect(isUnexpectedQueryError(new AccountError(0, 'failed', 'Failed to fetch'))).toBe(false);
     expect(isUnexpectedQueryError(new PeopleError(429, 'too many'))).toBe(false);
+  });
+
+  it.each([AlertsError, PresenceError])('reports what %o has no answer for', DatabaseError => {
+    expect(isUnexpectedQueryError(new DatabaseError(403, 'permission denied'))).toBe(true);
+    expect(isUnexpectedQueryError(new DatabaseError(500, 'boom'))).toBe(true);
+    expect(isUnexpectedQueryError(new DatabaseError(0, 'Failed to fetch'))).toBe(false);
+    expect(isUnexpectedQueryError(new DatabaseError(429, 'too many'))).toBe(false);
   });
 });
 
