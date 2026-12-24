@@ -20,6 +20,7 @@ export interface AlertPlace {
 
 export interface AlertNotification {
   title: string;
+  /** The other warnings, empty without any. That none is official is said in the settings and terms. */
   body: string;
   url: string;
   /** A newer warning about the city replaces the older one on the screen. */
@@ -73,10 +74,7 @@ export function composeNotification(
   const [main, ...others] = alerts;
   return {
     title: `${place.name}: ${describe(main, reader, place.utcOffset)}`,
-    body: [
-      ...others.map(alert => sentence(describe(alert, reader, place.utcOffset))),
-      ALERT_MESSAGES[reader.language].note
-    ].join(' '),
+    body: others.map(alert => sentence(describe(alert, reader, place.utcOffset))).join(' '),
     url: sharedCityPath(place.id, reader.language),
     tag: `weather-${place.id}`
   };

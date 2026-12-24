@@ -16,7 +16,7 @@ const metric = (language: AlertReader['language']): AlertReader => ({
 it('names the city, the danger and the local time', () => {
   expect(composeNotification(place, [storm, wind], metric('ru'))).toEqual({
     title: 'Львів: гроза около 17:00',
-    body: 'Порывы ветра до 19 м/с. По прогнозу, это не официальное предупреждение.',
+    body: 'Порывы ветра до 19 м/с.',
     url: '/ru/search/702550',
     tag: 'weather-702550'
   });
@@ -33,7 +33,10 @@ it('speaks every language', () => {
 
 it('says when the danger is already here', () => {
   const now = { ...storm, startsAt: null };
-  expect(composeNotification(place, [now], metric('ru')).title).toBe('Львів: гроза сейчас');
+  expect(composeNotification(place, [now], metric('ru'))).toMatchObject({
+    title: 'Львів: гроза сейчас',
+    body: ''
+  });
 });
 
 it('never calls 0° a frost', () => {
@@ -47,5 +50,5 @@ it('uses the units of the reader', () => {
   const heat: WeatherAlert = { kind: 'heat', startsAt, value: 35, isFirst: false };
   const { title, body } = composeNotification(place, [wind, heat], reader);
   expect(title).toBe('Львів: wind gusts up to 43 mph');
-  expect(body).toContain('Heat up to 95°F.');
+  expect(body).toBe('Heat up to 95°F.');
 });

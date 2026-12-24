@@ -13,7 +13,6 @@ interface AlertMessages {
   frost: (temperature: string) => string;
   firstFrost: (temperature: string) => string;
   windUnits: Record<'ms' | 'kmh' | 'mph', string>;
-  note: string;
 }
 
 export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
@@ -26,8 +25,7 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `heat up to ${temperature}`,
     frost: temperature => `hard frost, down to ${temperature}`,
     firstFrost: temperature => `first frost, down to ${temperature}`,
-    windUnits: { ms: 'm/s', kmh: 'km/h', mph: 'mph' },
-    note: 'From the forecast, not an official warning.'
+    windUnits: { ms: 'm/s', kmh: 'km/h', mph: 'mph' }
   },
   uk: {
     now: 'зараз',
@@ -38,8 +36,7 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `спека до ${temperature}`,
     frost: temperature => `сильний мороз, до ${temperature}`,
     firstFrost: temperature => `перший мороз, до ${temperature}`,
-    windUnits: { ms: 'м/с', kmh: 'км/год', mph: 'миль/год' },
-    note: 'За прогнозом, це не офіційне попередження.'
+    windUnits: { ms: 'м/с', kmh: 'км/год', mph: 'миль/год' }
   },
   ru: {
     now: 'сейчас',
@@ -50,7 +47,6 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `жара до ${temperature}`,
     frost: temperature => `сильный мороз, до ${temperature}`,
     firstFrost: temperature => `первый мороз, до ${temperature}`,
-    windUnits: { ms: 'м/с', kmh: 'км/ч', mph: 'миль/ч' },
-    note: 'По прогнозу, это не официальное предупреждение.'
+    windUnits: { ms: 'м/с', kmh: 'км/ч', mph: 'миль/ч' }
   }
 };
