@@ -7,9 +7,12 @@ import {
   applyPageHead,
   escapeHtml,
   fullTitle,
+  siteStructuredData,
   STATIC_PAGES,
   type StaticPath
 } from './pageHead.ts';
+
+export { siteStructuredData };
 import { LINK_TEXTS, sharePicturePath } from './sharedLinks.ts';
 import { DEFAULT_LANGUAGE, LANGUAGES, type Language } from '../i18n/languages.ts';
 import { ru } from '../i18n/messages/ru.ts';

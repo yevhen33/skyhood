@@ -45,6 +45,14 @@ describe('city preview function', () => {
     expect(ogTitle(html)).toBe('Weather in Lviv, Ukraine · Skyhood');
     expect(html).toContain('<title>Weather in Lviv, Ukraine · Skyhood</title>');
     expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
+    const breadcrumb = JSON.parse(
+      (html.match(/application\/ld\+json">(\{"@context"[^]*?BreadcrumbList[^]*?\})<\/script>/) ??
+        [])[1] ?? 'null'
+    ) as { itemListElement: { position: number; name: string; item: string }[] };
+    expect(breadcrumb.itemListElement.map(i => [i.position, i.name, i.item])).toEqual([
+      [1, 'Skyhood', 'https://weather.example/'],
+      [2, 'Lviv, Ukraine', 'https://weather.example/search/702550']
+    ]);
     expect(html).toContain('<div id="root"></div>');
 
     const geocoderUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));

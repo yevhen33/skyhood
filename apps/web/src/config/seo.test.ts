@@ -9,10 +9,44 @@ import {
   PRERENDERED_PAGES,
   resolveSiteUrl,
   robotsTxt,
+  siteStructuredData,
   sitemapXml,
   staticPageFile,
   staticPages
 } from './seo';
+
+type JsonLdNode = Record<string, unknown>;
+
+/** The nodes of the <script type="application/ld+json"> @graph block. */
+function parseGraph(script: string): JsonLdNode[] {
+  const json = script.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '');
+  // A "<" must never appear unescaped: it would end the script tag early.
+  expect(json).not.toMatch(/<(?!\\)/);
+  return (JSON.parse(json) as { '@graph': JsonLdNode[] })['@graph'];
+}
+
+describe('siteStructuredData', () => {
+  const data = parseGraph(siteStructuredData('https://weather.example'));
+  const byType = (type: string) => data.find(node => node['@type'] === type);
+
+  it('describes the site and the free weather app, with absolute URLs', () => {
+    expect(data.map(node => node['@type'])).toEqual(['WebSite', 'WebApplication']);
+    expect(byType('WebSite')).toMatchObject({
+      name: 'Skyhood',
+      url: 'https://weather.example/',
+      inLanguage: ['en', 'uk', 'ru']
+    });
+    const app = byType('WebApplication') as JsonLdNode;
+    expect(app).toMatchObject({
+      name: 'Skyhood',
+      url: 'https://weather.example/',
+      applicationCategory: 'WeatherApplication',
+      isAccessibleForFree: true,
+      offers: { price: '0', priceCurrency: 'USD' }
+    });
+    expect(String(app.description).length).toBeGreaterThan(0);
+  });
+});
 
 describe('resolveSiteUrl', () => {
   it('prefers SITE_URL and normalises it to an origin', () => {

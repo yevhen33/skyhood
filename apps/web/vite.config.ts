@@ -11,6 +11,7 @@ import { devApiPlugin } from './scripts/dev-api.ts';
 import { runtimeCaching } from './src/config/runtimeCaching.ts';
 import {
   absoluteHeadTags,
+  siteStructuredData,
   resolveSiteUrl,
   robotsTxt,
   sitemapXml,
@@ -58,7 +59,10 @@ function seoPlugin(): Plugin {
     // After Vite has emitted index.html, so the copies get the final asset links.
     enforce: 'post',
     transformIndexHtml: html =>
-      html.replace('<!-- seo:absolute-tags -->', siteUrl ? absoluteHeadTags(siteUrl) : ''),
+      html.replace(
+        '<!-- seo:absolute-tags -->',
+        siteUrl ? `${absoluteHeadTags(siteUrl)}\n    ${siteStructuredData(siteUrl)}` : ''
+      ),
     generateBundle(_options, bundle) {
       if (!siteUrl) {
         this.warn('SITE_URL is not set: og:image, og:url and the sitemap are left out.');
