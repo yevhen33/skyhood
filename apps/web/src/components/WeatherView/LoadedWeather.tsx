@@ -4,6 +4,7 @@ import { Button } from '@skyhood/ui';
 import type { Forecast, Place } from '../../api/types';
 import { lazyModules } from '../../app/routeModules';
 import { useAirQuality } from '../../hooks/queries';
+import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useNews } from '../../hooks/useNews';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useUsualTemperature } from '../../hooks/useUsualTemperature';
@@ -156,6 +157,21 @@ export default function LoadedWeather({
     ? t.outlook.possibleHours
     : t.outlook.dryHours;
 
+  // Moved in the page, not with CSS: the Tab key has to follow what is on the screen.
+  const isWide = useMediaQuery(WIDE_QUERY);
+  const rainMap = (
+    <RainMapCard
+      // Another place starts from its own map.
+      key={`${place.latitude} ${place.longitude}`}
+      place={place}
+      hourly={forecast.hourly}
+      now={now}
+      timeZone={timezone}
+      today={today}
+      className="lg:order-3 lg:col-span-2"
+    />
+  );
+
   return (
     // The wrappers exist for the sky and the sheet on phones; on desktop all cards share one grid.
     <div className="md:grid md:grid-cols-1 md:gap-6 md:pt-6 md:pb-16 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -181,16 +197,7 @@ export default function LoadedWeather({
           advice={bestTime && describeBestTime(bestTime, t)}
           className="lg:order-3 lg:col-span-2"
         />
-        <RainMapCard
-          // Another place starts from its own map.
-          key={`${place.latitude} ${place.longitude}`}
-          place={place}
-          hourly={forecast.hourly}
-          now={now}
-          timeZone={timezone}
-          today={today}
-          className="lg:order-3 lg:col-span-2"
-        />
+        {isWide && rainMap}
         {nearby.length > 0 && (
           // An extra: without it the forecast still stands.
           <ErrorBoundary
@@ -205,18 +212,19 @@ export default function LoadedWeather({
             </Suspense>
           </ErrorBoundary>
         )}
+        <DetailsCard current={current} className="lg:order-2" />
         <DaysCard
           days={days}
           hourly={forecast.hourly}
           today={today}
           className="lg:order-4 lg:self-start"
         />
+        {!isWide && rainMap}
         <div className="grid gap-4 md:gap-6 lg:order-5 lg:self-start">
           <AirCard place={place} />
           {days[0] && <SunCard day={days[0]} localNow={localNow} />}
           <GeomagneticCard now={now} timeZone={timezone} today={today} />
         </div>
-        <DetailsCard current={current} className="lg:order-2" />
         <Freshness
           measuredAt={current.time}
           updatedAt={updatedAt}
