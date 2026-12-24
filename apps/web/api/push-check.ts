@@ -17,6 +17,8 @@ import {
 const DATABASE_TIMEOUT_MS = 10_000;
 const FORECAST_TIMEOUT_MS = 10_000;
 const PUSH_TIMEOUT_MS = 8000;
+/** Before the second try, for push services that didn't take a warning at once. */
+const RETRY_AFTER_MS = 1000;
 /** Open-Meteo takes several cities in one request, but counts each of them. */
 const PLACES_PER_REQUEST = 50;
 /** About so many an hour: 4,800 of the 10,000 free requests a day. */
@@ -84,7 +86,8 @@ interface Message {
   claims: Claim[];
 }
 
-type Delivery = 'sent' | 'gone' | 'failed';
+/** `busy`: surely not taken, so another try can't bring it twice. */
+type Delivery = 'sent' | 'gone' | 'busy' | 'failed';
 
 function isAuthorized(request: Request, secret: string): boolean {
   const hash = (text: string) => createHash('sha256').update(text).digest();
@@ -197,8 +200,8 @@ function wantedAlerts(check: Check, place: Coordinates, weather: Map<string, Pla
   return chooseAlerts(alerts, check.kinds);
 }
 
-function timeToLive(check: Check, first: WeatherAlert, now: number): number {
-  const untilStart = first.startsAt === null ? 0 : first.startsAt - now / 1000;
+function timeToLive(check: Check, alert: WeatherAlert, now: number): number {
+  const untilStart = alert.startsAt === null ? 0 : alert.startsAt - now / 1000;
   return Math.floor(
     Math.min(
       MAX_TIME_TO_LIVE,
@@ -219,17 +222,22 @@ function toMessages(
 
   return checks.flatMap(check =>
     check.places.flatMap(place => {
-      const [first, ...others] = wantedAlerts(check, place, weather).filter(alert =>
+      const [worst, ...others] = wantedAlerts(check, place, weather);
+      if (!worst) return [];
+      // Something new decides whether to send. The text has all the dangers: it replaces the last
+      // notification about the city, which may be about a storm that is still ahead.
+      const alerts = [worst, ...others];
+      const fresh = alerts.filter(alert =>
         claimed.has(claimKey(check.user_id, place.id, alert.kind))
       );
-      if (!first) return [];
+      if (fresh.length === 0) return [];
       const notification = composeNotification(
         {
           id: place.id,
           name: place.name,
           utcOffset: weather.get(placeKey(place))?.utcOffset ?? 0
         },
-        [first, ...others],
+        [worst, ...others],
         {
           language: check.language,
           temperatureUnit: check.temperature_unit,
@@ -238,9 +246,10 @@ function toMessages(
       );
       return {
         notification,
-        timeToLive: timeToLive(check, first, now),
+        // A phone that was offline must not tell about a storm that is over.
+        timeToLive: Math.min(...alerts.map(alert => timeToLive(check, alert, now))),
         devices: check.devices,
-        claims: [first, ...others].map(({ kind }) => ({
+        claims: fresh.map(({ kind }) => ({
           user_id: check.user_id,
           place_id: place.id,
           kind
@@ -254,6 +263,10 @@ interface VapidKeys {
   publicKey: string;
   privateKey: string;
 }
+
+const NOT_CONNECTED = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'];
+const isNotConnected = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && NOT_CONNECTED.includes(String(error.code));
 
 async function deliver(
   { endpoint, p256dh, auth }: Device,
@@ -273,10 +286,11 @@ async function deliver(
       if (error.statusCode === 404 || error.statusCode === 410) return 'gone';
       // Not the error itself: it holds the address of the browser.
       console.error('A push service refused a warning, status', error.statusCode);
-    } else {
-      console.error('Sending a warning failed', error instanceof Error ? error.message : '');
+      return error.statusCode === 429 || error.statusCode >= 500 ? 'busy' : 'failed';
     }
-    return 'failed';
+    console.error('Sending a warning failed', error instanceof Error ? error.message : '');
+    // After a timeout the push service may have taken it.
+    return isNotConnected(error) ? 'busy' : 'failed';
   }
 }
 
@@ -284,17 +298,35 @@ async function sendAll(messages: Message[], keys: VapidKeys) {
   const jobs = messages.flatMap(message => message.devices.map(device => ({ message, device })));
   const reached = new Set<Message>();
   const gone = new Set<string>();
-  const counts: Record<Delivery, number> = { sent: 0, gone: 0, failed: 0 };
-  for (const part of chunks(jobs, SENT_AT_ONCE)) {
-    await Promise.all(
-      part.map(async ({ message, device }) => {
-        const result = await deliver(device, message, keys);
-        counts[result] += 1;
-        if (result === 'sent') reached.add(message);
-        if (result === 'gone') gone.add(device.id);
-      })
-    );
+  const counts = { sent: 0, gone: 0, failed: 0 };
+
+  /** Returns the ones to try again. */
+  const send = async (list: typeof jobs) => {
+    const busy: typeof jobs = [];
+    for (const part of chunks(list, SENT_AT_ONCE)) {
+      await Promise.all(
+        part.map(async job => {
+          const result = await deliver(job.device, job.message, keys);
+          if (result === 'busy') {
+            busy.push(job);
+            return;
+          }
+          counts[result] += 1;
+          if (result === 'sent') reached.add(job.message);
+          if (result === 'gone') gone.add(job.device.id);
+        })
+      );
+    }
+    return busy;
+  };
+
+  // One device that got the warning confirms it for all of them, so the others get a second try now.
+  const busy = await send(jobs);
+  if (busy.length > 0) {
+    await new Promise(resolve => setTimeout(resolve, RETRY_AFTER_MS));
+    counts.failed += (await send(busy)).length;
   }
+
   const delivered = [...reached].flatMap(({ claims }) => claims);
   return { counts, delivered, gone: [...gone] };
 }
