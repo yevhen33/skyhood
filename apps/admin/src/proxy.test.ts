@@ -69,6 +69,19 @@ describe('proxy', () => {
     expect((await visit('/sign-in')).status).toBe(200);
   });
 
+  it('does not touch the session or the database for a prefetch', async () => {
+    const response = await proxy(
+      new NextRequest('https://admin.example/reports', {
+        headers: { 'next-router-prefetch': '1' }
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('Content-Security-Policy')).toContain('nonce-');
+    expect(getClaims).not.toHaveBeenCalled();
+    expect(maybeSingle).not.toHaveBeenCalled();
+  });
+
   it('does not wait for a silent database', async () => {
     const deadline = new AbortController();
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);

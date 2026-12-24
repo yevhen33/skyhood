@@ -55,12 +55,43 @@ function timedOut(deadline: AbortSignal): Promise<null> {
   });
 }
 
+/** Next reads the nonce from the request's CSP and adds it to its own inline scripts. */
+function headersWithNonce(request: NextRequest, nonce: string, csp: string): Headers {
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('Content-Security-Policy', csp);
+  return headers;
+}
+
+function withCsp(response: NextResponse, csp: string): NextResponse {
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
+}
+
 /**
  * Every page request: refresh the session, decide where the visitor may go, and set a CSP with a
  * fresh nonce. The database checks the role and the second factor again on every call.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const env = readSupabaseEnv();
+  const nonce = createNonce();
+  const csp = contentSecurityPolicy({
+    nonce,
+    supabaseUrl: env?.url ?? null,
+    isDev: process.env.NODE_ENV === 'development'
+  });
+
+  // Prefetches (hovering over a link) render the same protected pages, and those pages gate
+  // themselves on the server. Checking the session and the role here too would hit the database on
+  // every hover, which is most of the waiting before a click. Skip it and let the page gate itself.
+  if (
+    request.headers.get('next-router-prefetch') !== null ||
+    request.headers.get('purpose') === 'prefetch'
+  ) {
+    const headers = headersWithNonce(request, nonce, csp);
+    return withCsp(NextResponse.next({ request: { headers } }), csp);
+  }
+
   const pendingCookies: PendingCookie[] = [];
   const pendingHeaders: Record<string, string> = {};
   let visitor = NOBODY;
@@ -89,21 +120,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const target = isUnavailable ? null : gate(request.nextUrl.pathname, visitor);
-  const nonce = createNonce();
-  const csp = contentSecurityPolicy({
-    nonce,
-    supabaseUrl: env?.url ?? null,
-    isDev: process.env.NODE_ENV === 'development'
-  });
 
   let response: NextResponse;
   if (target) {
     response = NextResponse.redirect(new URL(target, request.url));
   } else {
-    const requestHeaders = new Headers(request.headers);
-    // Next reads the nonce from the request's CSP and adds it to its own inline scripts.
-    requestHeaders.set('x-nonce', nonce);
-    requestHeaders.set('Content-Security-Policy', csp);
+    const requestHeaders = headersWithNonce(request, nonce, csp);
     // An action checks access itself and answers in its form, so that what was typed there stays.
     response =
       isUnavailable && !request.headers.has('next-action')
@@ -114,7 +136,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         : NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  response.headers.set('Content-Security-Policy', csp);
+  withCsp(response, csp);
   for (const { name, value, options } of pendingCookies) {
     response.cookies.set(name, value, options);
   }
