@@ -102,12 +102,12 @@ To stay within the budget, new pages and large features are lazy routes and brin
 
 Two branches deploy:
 
-| Branch              | Where                                                            | What gets there                                     |
-| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------- |
-| `develop` (default) | test site: https://skyhood-dev.vercel.app, behind Vercel sign-in | every merged pull request                           |
-| `main`              | production: https://skyhood.app                                  | releases: a pull request from `develop` into `main` |
+| Branch              | Where                                                    | What gets there                                     |
+| ------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| `develop` (default) | test site: https://dev.skyhood.app, open but not indexed | every merged pull request                           |
+| `main`              | production: https://skyhood.app                          | releases: a pull request from `develop` into `main` |
 
-Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
+Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns `dev.skyhood.app` to the Git branch `develop`, and **Settings → Deployment Protection → Exceptions** opens it to people without a Vercel account. Vercel itself lets search engines index such an address, so `vercel.json` sends `X-Robots-Tag: noindex` there. The address is also in the redirect URLs of the test site's Supabase project. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 

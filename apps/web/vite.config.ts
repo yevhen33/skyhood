@@ -22,7 +22,7 @@ import {
 // `vite preview` serves the production headers from vercel.json so the CSP can be checked locally.
 const productionHeaders = Object.fromEntries(
   vercelConfig.headers
-    .filter(rule => rule.source === '/(.*)')
+    .filter(rule => rule.source === '/(.*)' && !('has' in rule))
     .flatMap(rule => rule.headers)
     .map(header => [header.key, header.value])
 );

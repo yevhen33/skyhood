@@ -93,3 +93,16 @@ describe('production security headers (vercel.json)', () => {
     expect(cacheRules.some(rule => new RegExp(`^${rule.source}$`).test('/about'))).toBe(true);
   });
 });
+
+it('keeps the test site, and only it, out of search engines', () => {
+  const rules = vercelConfig.headers.filter(rule =>
+    rule.headers.some(header => header.key === 'X-Robots-Tag')
+  );
+  expect(rules).toEqual([
+    {
+      source: '/(.*)',
+      has: [{ type: 'host', value: 'dev.skyhood.app' }],
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+    }
+  ]);
+});
