@@ -4,6 +4,7 @@ import {
   kyivResult,
   lvivResult,
   makeAirQualityResponse,
+  makeArchiveResponse,
   makeForecastResponse,
   makeNewsResponse,
   makeSpaceWeatherResponse
@@ -43,6 +44,10 @@ async function mockApis(page: Page): Promise<string[]> {
   });
   await page.route('https://air-quality-api.open-meteo.com/v1/air-quality?**', route =>
     route.fulfill(json(makeAirQualityResponse({ birch_pollen: 25 })))
+  );
+  // The fixture's high is 0.4 °C: warmer than usual.
+  await page.route('https://archive-api.open-meteo.com/v1/archive?**', route =>
+    route.fulfill(json(makeArchiveResponse(-5)))
   );
   await page.route('https://geocoding-api.open-meteo.com/v1/search?**', route =>
     route.fulfill(json({ results: [kyivResult, lvivResult] }))

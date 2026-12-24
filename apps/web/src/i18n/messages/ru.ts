@@ -315,6 +315,11 @@ export const ru: Messages = {
     sunset: 'Закат'
   },
 
+  usual: {
+    difference: degrees =>
+      `На ${Math.abs(degrees)}° ${degrees > 0 ? 'теплее' : 'холоднее'} обычного`
+  },
+
   geomagnetic: {
     title: 'Магнитные бури',
     note: 'Индекс Kp, NOAA',
