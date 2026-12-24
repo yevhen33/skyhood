@@ -59,7 +59,10 @@ export function devApiPlugin(): Plugin {
             res.writeHead(response.status, Object.fromEntries(response.headers));
             res.end(Buffer.from(await response.arrayBuffer()));
           };
-          handle().catch(next);
+          handle().catch((error: unknown) => {
+            // The browser cancelled the request, as it does with map tiles: nobody waits for it.
+            if (!req.socket.destroyed) next(error);
+          });
         });
       }
     }

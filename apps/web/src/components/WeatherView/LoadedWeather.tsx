@@ -186,6 +186,7 @@ export default function LoadedWeather({
           key={`${place.latitude} ${place.longitude}`}
           place={place}
           hourly={forecast.hourly}
+          now={now}
           timeZone={timezone}
           today={today}
           className="lg:order-3 lg:col-span-2"

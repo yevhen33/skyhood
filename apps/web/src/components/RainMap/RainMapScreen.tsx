@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from '@skyhood/ui';
 import type { Place } from '../../api/types';
@@ -47,13 +54,25 @@ export function RainMapScreen({
   const [attempt, setAttempt] = useState(0);
   const last = localHours.length - 1;
 
+  // Browsers may close it without asking, for example on a second Escape.
+  const handleClose = useEffectEvent(onClose);
   // Not in useEffect: closed after it has left the page, a dialog doesn't give the focus back.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    dialog?.showModal();
+    if (!dialog) return;
+    // The event comes later than the closing: in development, where effects run twice, the dialog is
+    // open again by then.
+    const onClosed = () => {
+      if (!dialog.open) handleClose();
+    };
+    dialog.addEventListener('close', onClosed);
+    dialog.showModal();
     // Not the first button: opened by touch, it would show a focus outline.
     titleRef.current?.focus();
-    return () => dialog?.close();
+    return () => {
+      dialog.removeEventListener('close', onClosed);
+      dialog.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -84,7 +103,6 @@ export function RainMapScreen({
         event.preventDefault();
         onClose();
       }}
-      onClose={onClose}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden border-0 bg-card p-0 font-sans text-text">
       <div className="flex size-full flex-col">
         <div className="relative flex-1 overflow-hidden">

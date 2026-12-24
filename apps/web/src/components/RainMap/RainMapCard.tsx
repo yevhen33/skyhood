@@ -13,6 +13,7 @@ const loadMap = () => lazy(lazyModules.rainMap);
 export interface RainMapProps {
   place: Place;
   hourly: HourlyForecast[];
+  now: Date;
   timeZone: string;
   /** Local day of the place, YYYY-MM-DD. */
   today: string;

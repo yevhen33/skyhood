@@ -9,8 +9,9 @@ export function useRainMap() {
   return useQuery<RainMapResponse>({
     queryKey: ['rain-map'],
     staleTime: STALE_TIME,
-    // Tiles of a run are drawn for two days after it.
-    refetchInterval: 60 * 60 * 1000,
+    // The hours go on while the page is open or in the background.
+    refetchInterval: 15 * 60 * 1000,
+    refetchOnWindowFocus: true,
     queryFn: ({ signal }) =>
       fetchJson('/api/rain-map', schemas => schemas.rainMapResponseSchema, signal)
   });

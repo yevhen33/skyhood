@@ -166,12 +166,10 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // The app shell is index.html; the per-route copies exist only for bots.
-        // The map needs a connection anyway and weighs more than the rest of the app.
-        globIgnores: [
-          ...PRERENDERED_PAGES.map(staticPageFile),
-          'push.js',
-          'assets/{maplibre,RainMap}*'
-        ],
+        // The map library needs a connection anyway and weighs more than the rest of the app. Its
+        // name changes only with its version, so an old app still finds it after a deployment;
+        // our own part of the map changes often and has to be precached for that.
+        globIgnores: [...PRERENDERED_PAGES.map(staticPageFile), 'push.js', 'assets/maplibre*'],
         // Shows the weather warnings.
         importScripts: ['push.js'],
         navigateFallback: '/index.html',

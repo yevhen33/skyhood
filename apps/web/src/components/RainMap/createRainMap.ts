@@ -77,6 +77,8 @@ export function createRainMap({
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
 
+  // A still map never moves on to the next hour.
+  const ahead = isInteractive ? AHEAD : 0;
   let isReady = false;
   let wanted = 0;
   let shown: number | undefined;
@@ -117,7 +119,7 @@ export function createRainMap({
 
   const update = () => {
     if (!isReady) return;
-    for (let index = wanted; index <= wanted + AHEAD; index++) add(index);
+    for (let index = wanted; index <= wanted + ahead; index++) add(index);
     if (!loaded.has(wanted) || shown === wanted) return;
     if (shown !== undefined && map.getLayer(layerId(shown))) {
       map.setPaintProperty(layerId(shown), 'raster-opacity', 0);
@@ -126,7 +128,7 @@ export function createRainMap({
     shown = wanted;
     // The tiles stay in the browser's cache, so going back is quick.
     hours.forEach((_, index) => {
-      if (index < wanted - 1 || index > wanted + AHEAD) drop(index);
+      if (index < wanted - 1 || index > wanted + ahead) drop(index);
     });
     onShown(shown);
     if (failed.has(shown)) onError();

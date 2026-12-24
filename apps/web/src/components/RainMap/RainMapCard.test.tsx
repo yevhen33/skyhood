@@ -1,8 +1,13 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toForecast } from '../../api/openMeteo';
 import { reportError } from '../../lib/monitoring';
-import { kyivPlace, makeForecastResponse, makeRainMapResponse } from '../../test/fixtures';
+import {
+  FIXTURE_NOW,
+  kyivPlace,
+  makeForecastResponse,
+  makeRainMapResponse
+} from '../../test/fixtures';
 import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
 import { createRainMap, type RainMapHandle, type RainMapOptions } from './createRainMap';
 import { RainMapCard } from './RainMapCard';
@@ -49,13 +54,17 @@ beforeEach(() => {
     }
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  configure({ reactStrictMode: false });
+  vi.unstubAllGlobals();
+});
 
-function renderCard() {
+function renderCard(now = FIXTURE_NOW) {
   return renderWithProviders(
     <RainMapCard
       place={kyivPlace}
       hourly={forecast.hourly.map(hour => ({ ...hour, precipitation: 0 }))}
+      now={now}
       timeZone="Europe/Kyiv"
       today={forecast.current.time.slice(0, 10)}
     />
@@ -129,6 +138,35 @@ it('says when the rain of an hour did not load, and tries again', async () => {
   expect(map?.retry).toHaveBeenCalledOnce();
   act(() => map?.options.onShown(0));
   expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('never shows a dry map on the card when its rain did not load', async () => {
+  mockFetch({ '/api/rain-map': () => jsonResponse(rain) });
+  renderCard();
+  scrollIntoView();
+  await screen.findByRole('button', { name: /Shown: Now/ });
+  act(() => maps[0]?.options.onError());
+  expect(screen.getByRole('alert')).toHaveTextContent('not available');
+  expect(maps[0]?.remove).toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('button', { name: /Shown: Now/ })).toBeInTheDocument();
+  expect(maps).toHaveLength(2);
+});
+
+it('leaves out hours that are over', async () => {
+  mockFetch({ '/api/rain-map': () => jsonResponse(rain) });
+  renderCard(new Date(FIXTURE_NOW.getTime() + 2 * 60 * 60 * 1000));
+  scrollIntoView();
+  await screen.findByRole('button', { name: /Shown: Now/ });
+  expect(maps[0]?.options.hours).toEqual(rain.hours.slice(2));
+});
+
+it('opens in StrictMode, where effects run twice', async () => {
+  mockFetch({ '/api/rain-map': () => jsonResponse(rain) });
+  configure({ reactStrictMode: true });
+  const dialog = await openMap();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(dialog).toBeInTheDocument();
 });
 
 it('offers another try when the list of hours fails', async () => {
