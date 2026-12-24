@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 8008;
+// Not the port of `npm run dev`: the tests must never run against the development code.
+const PORT = 8018;
 const isCI = Boolean(process.env.CI);
 
 /**
@@ -24,9 +25,10 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npm run preview',
+    command: `npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !isCI,
+    // An old preview could serve another build: a busy port stops the tests with a message.
+    reuseExistingServer: false,
     timeout: 30_000
   }
 });

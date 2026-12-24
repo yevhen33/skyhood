@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactElement, type ReactNode } from 'react';
+import { Suspense, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { buttonClassName } from '@skyhood/ui';
 import type { Place } from '../../api/types';
@@ -6,12 +6,13 @@ import { lazyModules } from '../../app/routeModules';
 import { useForecast } from '../../hooks/queries';
 import { useNow } from '../../hooks/useNow';
 import { toUserMessage } from '../../lib/errorMessages';
+import { lazyModule } from '../../lib/lazyModule';
 import { useT } from '../../i18n';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { WeatherSkeleton } from './WeatherSkeleton';
 import { WeatherTop } from './WeatherTop';
 
-const LoadedWeather = lazy(lazyModules.loadedWeather);
+const LoadedWeather = lazyModule(lazyModules.loadedWeather);
 
 export const FORECAST_DAYS = 14;
 

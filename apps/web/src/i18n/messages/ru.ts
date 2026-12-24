@@ -243,6 +243,7 @@ export const ru: Messages = {
     yourLocation: 'Ваше местоположение',
     localTime: 'местное время',
     conditionsAsOf: (time: string) => `Данные на ${time}`,
+    forecastFor: (time: string) => `Прогноз на ${time}`,
     updated: (ago: string) => `обновлено ${ago}`,
     offline: (ago: string) => `офлайн, последняя проверка ${ago}`,
     updating: 'обновление…',
@@ -361,7 +362,9 @@ export const ru: Messages = {
     badRequest: 'Сервис погоды не смог обработать этот запрос.',
     network:
       'Не удалось связаться с сервисом погоды. Проверьте подключение к интернету и попробуйте снова.',
-    invalidResponse: 'Сервис погоды вернул неожиданные данные. Попробуйте позже.'
+    invalidResponse: 'Сервис погоды вернул неожиданные данные. Попробуйте позже.',
+    moduleLoad:
+      'Не удалось загрузить эту страницу. Проверьте подключение к интернету и попробуйте снова.'
   },
 
   geolocation: {
@@ -460,6 +463,8 @@ export const ru: Messages = {
     edit: 'Изменить',
     undo: 'Вернуть',
     removed: (city: string) => `Город удалён из избранного: ${city}`,
+    full: (count: number) =>
+      `У вас уже максимум избранных городов: ${count}. Чтобы добавить новый, удалите один из них в поиске.`,
     moveUp: (city: string) => `Переместить ${city} выше`,
     moveDown: (city: string) => `Переместить ${city} ниже`,
     remove: (city: string) => `Удалить ${city} из избранного`,

@@ -243,6 +243,7 @@ export const uk: Messages = {
     yourLocation: 'Ваше місцезнаходження',
     localTime: 'місцевий час',
     conditionsAsOf: (time: string) => `Дані на ${time}`,
+    forecastFor: (time: string) => `Прогноз на ${time}`,
     updated: (ago: string) => `оновлено ${ago}`,
     offline: (ago: string) => `офлайн, остання перевірка ${ago}`,
     updating: 'оновлення…',
@@ -361,7 +362,9 @@ export const uk: Messages = {
     badRequest: 'Сервіс погоди не зміг обробити цей запит.',
     network:
       'Не вдалося зв’язатися із сервісом погоди. Перевірте підключення до інтернету і спробуйте знову.',
-    invalidResponse: 'Сервіс погоди повернув неочікувані дані. Спробуйте пізніше.'
+    invalidResponse: 'Сервіс погоди повернув неочікувані дані. Спробуйте пізніше.',
+    moduleLoad:
+      'Не вдалося завантажити цю сторінку. Перевірте підключення до інтернету і спробуйте знову.'
   },
 
   geolocation: {
@@ -460,6 +463,8 @@ export const uk: Messages = {
     edit: 'Змінити',
     undo: 'Повернути',
     removed: (city: string) => `Місто видалено з обраного: ${city}`,
+    full: (count: number) =>
+      `У вас уже є максимум обраних міст: ${count}. Щоб додати нове, видаліть одне з них у пошуку.`,
     moveUp: (city: string) => `Перемістити ${city} вище`,
     moveDown: (city: string) => `Перемістити ${city} нижче`,
     remove: (city: string) => `Видалити ${city} з обраного`,

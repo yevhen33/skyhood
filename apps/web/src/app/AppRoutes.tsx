@@ -1,19 +1,20 @@
-import { lazy, useEffect, type ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { Layout } from '../components/Layout/Layout';
 import HomePage from '../pages/HomePage/HomePage';
 import { isAccountsEnabled } from '../lib/accounts';
+import { lazyModule } from '../lib/lazyModule';
 import { prefetchLikelyRoutes, routeModules } from './routeModules';
 
-const SearchPage = lazy(routeModules.search);
-const CityPage = lazy(routeModules.city);
-const NewsPage = lazy(routeModules.news);
-const AboutPage = lazy(routeModules.about);
-const PrivacyPage = lazy(routeModules.privacy);
-const TermsPage = lazy(routeModules.terms);
-const AccountPage = lazy(routeModules.account);
-const FriendsPage = lazy(routeModules.friends);
-const NotFoundPage = lazy(routeModules.notFound);
+const SearchPage = lazyModule(routeModules.search);
+const CityPage = lazyModule(routeModules.city);
+const NewsPage = lazyModule(routeModules.news);
+const AboutPage = lazyModule(routeModules.about);
+const PrivacyPage = lazyModule(routeModules.privacy);
+const TermsPage = lazyModule(routeModules.terms);
+const AccountPage = lazyModule(routeModules.account);
+const FriendsPage = lazyModule(routeModules.friends);
+const NotFoundPage = lazyModule(routeModules.notFound);
 
 export function AppRoutes(): ReactElement {
   useEffect(prefetchLikelyRoutes, []);

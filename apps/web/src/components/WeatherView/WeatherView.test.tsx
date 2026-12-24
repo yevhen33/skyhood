@@ -3,7 +3,15 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { WeatherView } from './WeatherView';
 import { FORECAST_REFRESH_MS } from '../../hooks/queries';
-import { callsTo, jsonResponse, mockFetch, renderWithProviders, stubPhone } from '../../test/utils';
+import { REQUEST_TIMEOUT_MS } from '../../api/http';
+import {
+  callsTo,
+  jsonResponse,
+  mockFetch,
+  renderWithProviders,
+  stubHangingFetch,
+  stubPhone
+} from '../../test/utils';
 import { kyivPlace, makeForecastResponse, makeNewsResponse } from '../../test/fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -158,16 +166,16 @@ describe('WeatherView', () => {
     });
 
     it('shows a live local clock for the place and when the data was checked', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-16T17:03:00Z') });
+      vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-15T19:03:00Z') });
       mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
       renderWithProviders(<WeatherView place={kyivPlace} />);
 
-      expect(await screen.findByTestId('local-time')).toHaveTextContent('19:03');
+      expect(await screen.findByTestId('local-time')).toHaveTextContent('21:03');
       expect(screen.getByText(/conditions as of .* · updated just now/i)).toBeInTheDocument();
 
       await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
 
-      expect(screen.getByTestId('local-time')).toHaveTextContent('19:05');
+      expect(screen.getByTestId('local-time')).toHaveTextContent('21:05');
       expect(screen.getByText(/updated 2 min ago/i)).toBeInTheDocument();
     });
 
@@ -188,6 +196,32 @@ describe('WeatherView', () => {
         .map(item => item.lastElementChild?.textContent);
       expect(times.slice(0, 3)).toEqual(['Now', '10:00', '12:00']);
       expect(times).toHaveLength(12);
+    });
+
+    it('takes the weather now from the forecast when the measured one is old', async () => {
+      // Measured at 21:00: 20° and rain. Reopened at 09:10 the next morning: 5° and clear.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T07:10:00Z') });
+      const response = makeForecastResponse(3);
+      const { current, hourly } = response;
+      Object.assign(current, { temperature_2m: 20, apparent_temperature: 20, weather_code: 61 });
+      hourly.temperature_2m = hourly.time.map(() => 5);
+      hourly.apparent_temperature = hourly.time.map(() => 3);
+      hourly.weather_code = hourly.time.map(() => 0);
+      hourly.precipitation_probability = hourly.time.map(() => 0);
+      mockFetch({ 'v1/forecast': () => jsonResponse(response) });
+      const { container } = renderWithProviders(<WeatherView place={kyivPlace} />);
+
+      expect(await screen.findByTestId('current-temp')).toHaveTextContent('5°');
+      const now = screen.getByRole('region', { name: 'Kyiv' });
+      expect(now).toHaveTextContent('Feels like 3°');
+      expect(now).not.toHaveTextContent(/rain until|umbrella/i);
+      expect(container.querySelector('[data-sky]')?.getAttribute('data-sky')).toMatch(/^clear/);
+      const hours = screen.getByRole('region', { name: /24 hours, scroll/i });
+      expect(within(hours).getAllByRole('listitem')[0]).toHaveTextContent('5°');
+      // Nobody has measured these since.
+      expect(stat('Humidity')).toHaveTextContent('—');
+      expect(stat('Visibility')).toHaveTextContent('—');
+      expect(screen.getByText(/^Forecast for 09:00 · /)).toBeInTheDocument();
     });
 
     it('does not promise a dry day over a lower chance of rain', async () => {
@@ -248,6 +282,33 @@ describe('WeatherView', () => {
       expect(await screen.findByText(/couldn't update, last checked/i)).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Kyiv' })).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when the service never answers', () => {
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+    const waitForLimit = () => act(() => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1_000));
+
+    it('ends the first load with an error and a way to try again', async () => {
+      stubHangingFetch();
+      renderWithProviders(<WeatherView place={kyivPlace} />);
+      await waitForLimit();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/check your internet connection/i);
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    });
+
+    it('ends a refresh, and the button works again', async () => {
+      mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
+      renderWithProviders(<WeatherView place={kyivPlace} />);
+      await screen.findByRole('heading', { name: 'Kyiv' });
+
+      stubHangingFetch();
+      const refresh = screen.getByRole('button', { name: 'Refresh' });
+      act(() => refresh.click());
+      await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-disabled', 'true'));
+      await waitForLimit();
+      expect(await screen.findByText(/couldn't update/i)).toBeInTheDocument();
+      expect(refresh).not.toHaveAttribute('aria-disabled');
     });
   });
 
