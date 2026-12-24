@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactElement, type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Button } from '@skyhood/ui';
-import type { Forecast, Place } from '../../api/types';
+import type { CurrentWeather, Forecast, Place } from '../../api/types';
 import { lazyModules } from '../../app/routeModules';
 import { useAirQuality } from '../../hooks/queries';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
@@ -9,6 +9,7 @@ import { useNews } from '../../hooks/useNews';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useUsualTemperature } from '../../hooks/useUsualTemperature';
 import { getAdvice } from '../../lib/advice';
+import { conditionsAt } from '../../lib/conditions';
 import { formatTime, formatTimeAgo, localDateTimeInTimeZone } from '../../lib/format';
 import { remainingDays, upcomingHours } from '../../lib/hourly';
 import { aqiScaleFor } from '../../lib/indices';
@@ -40,7 +41,9 @@ import { WeatherTop } from './WeatherTop';
 const NearbyNews = lazy(lazyModules.nearbyNews);
 
 interface FreshnessProps {
-  measuredAt: string;
+  current: CurrentWeather;
+  /** The weather shown is from the forecast: the measured one is too old. */
+  isForecast: boolean;
   /** When the data was fetched (ms since epoch). */
   updatedAt: number;
   now: Date;
@@ -51,7 +54,8 @@ interface FreshnessProps {
 }
 
 function Freshness({
-  measuredAt,
+  current,
+  isForecast,
   updatedAt,
   now,
   isRefreshing,
@@ -66,10 +70,11 @@ function Freshness({
   else if (isRefreshing) freshness = t.current.updating;
   else if (refreshFailed) freshness = t.current.refreshFailed(ago);
 
+  const time = formatTime(current.time);
   return (
     <div className="flex flex-wrap items-center gap-x-1 font-sans text-sm text-text-muted lg:order-6 lg:col-span-2">
       <p>
-        {t.current.conditionsAsOf(formatTime(measuredAt))} · {freshness}
+        {isForecast ? t.current.forecastFor(time) : t.current.conditionsAsOf(time)} · {freshness}
       </p>
       <Button
         variant="text"
@@ -112,12 +117,14 @@ export default function LoadedWeather({
 }: LoadedWeatherProps): ReactElement {
   const t = useT();
   const units = useUnits();
-  const { current, timezone } = forecast;
+  const { timezone } = forecast;
 
   // "Now" comes from the clock, not the fetch: cached data can be hours old. A clock behind
   // the data (wrong device time) falls back to the forecast's own current time.
   const clockNow = localDateTimeInTimeZone(now, timezone);
-  const localNow = clockNow !== null && clockNow > current.time ? clockNow : current.time;
+  const measuredAt = forecast.current.time;
+  const localNow = clockNow !== null && clockNow > measuredAt ? clockNow : measuredAt;
+  const { current, isForecast } = conditionsAt(forecast, localNow);
   const today = localNow.slice(0, 10);
   const days = remainingDays(forecast.daily, today);
   const hours = upcomingHours(forecast.hourly, localNow);
@@ -226,7 +233,8 @@ export default function LoadedWeather({
           <GeomagneticCard now={now} timeZone={timezone} today={today} />
         </div>
         <Freshness
-          measuredAt={current.time}
+          current={current}
+          isForecast={isForecast}
           updatedAt={updatedAt}
           now={now}
           isRefreshing={isRefreshing}

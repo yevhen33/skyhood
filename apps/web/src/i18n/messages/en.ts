@@ -1,6 +1,9 @@
 import { STATIC_PAGES } from '../../config/pageHead';
+import { plural } from '../languages';
 import { page } from './page';
 import type { TemperatureUnit } from '../../store/unitsStore';
+
+const LOCALE = 'en-US';
 
 const TEMPERATURE_UNIT_NAMES: Record<TemperatureUnit, string> = {
   celsius: 'Celsius',
@@ -14,7 +17,7 @@ const joinAnd = (items: string[]) =>
   [items.slice(0, -1).join(', '), ...items.slice(-1)].filter(Boolean).join(' and ');
 
 export const en = {
-  locale: 'en-US',
+  locale: LOCALE,
 
   common: {
     loading: 'Loading…',
@@ -90,8 +93,11 @@ export const en = {
   temperature: {
     notAvailable: 'not available',
     /** Spoken form, e.g. "minus 3 degrees Celsius". */
-    spoken: (value: number, unit: TemperatureUnit) =>
-      `${value < 0 ? 'minus ' : ''}${Math.abs(value)} degrees ${TEMPERATURE_UNIT_NAMES[unit]}`
+    spoken: (value: number, unit: TemperatureUnit) => {
+      const amount = Math.abs(value);
+      const degrees = plural(LOCALE, amount, { one: 'degree', other: 'degrees' });
+      return `${value < 0 ? 'minus ' : ''}${amount} ${degrees} ${TEMPERATURE_UNIT_NAMES[unit]}`;
+    }
   },
 
   compass: [
@@ -232,6 +238,7 @@ export const en = {
     yourLocation: 'Your location',
     localTime: 'local time',
     conditionsAsOf: (time: string) => `Conditions as of ${time}`,
+    forecastFor: (time: string) => `Forecast for ${time}`,
     updated: (ago: string) => `updated ${ago}`,
     offline: (ago: string) => `offline, last checked ${ago}`,
     updating: 'updating…',
@@ -442,6 +449,8 @@ export const en = {
     edit: 'Edit',
     undo: 'Undo',
     removed: (city: string) => `${city} removed from favorites`,
+    full: (count: number) =>
+      `You already have ${count} favorite cities. To add another, remove one of them in the search.`,
     moveUp: (city: string) => `Move ${city} up`,
     moveDown: (city: string) => `Move ${city} down`,
     remove: (city: string) => `Remove ${city} from favorites`,

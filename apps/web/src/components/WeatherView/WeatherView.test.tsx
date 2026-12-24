@@ -166,16 +166,16 @@ describe('WeatherView', () => {
     });
 
     it('shows a live local clock for the place and when the data was checked', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-16T17:03:00Z') });
+      vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-15T19:03:00Z') });
       mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
       renderWithProviders(<WeatherView place={kyivPlace} />);
 
-      expect(await screen.findByTestId('local-time')).toHaveTextContent('19:03');
+      expect(await screen.findByTestId('local-time')).toHaveTextContent('21:03');
       expect(screen.getByText(/conditions as of .* · updated just now/i)).toBeInTheDocument();
 
       await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
 
-      expect(screen.getByTestId('local-time')).toHaveTextContent('19:05');
+      expect(screen.getByTestId('local-time')).toHaveTextContent('21:05');
       expect(screen.getByText(/updated 2 min ago/i)).toBeInTheDocument();
     });
 
@@ -196,6 +196,32 @@ describe('WeatherView', () => {
         .map(item => item.lastElementChild?.textContent);
       expect(times.slice(0, 3)).toEqual(['Now', '10:00', '12:00']);
       expect(times).toHaveLength(12);
+    });
+
+    it('takes the weather now from the forecast when the measured one is old', async () => {
+      // Measured at 21:00: 20° and rain. Reopened at 09:10 the next morning: 5° and clear.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T07:10:00Z') });
+      const response = makeForecastResponse(3);
+      const { current, hourly } = response;
+      Object.assign(current, { temperature_2m: 20, apparent_temperature: 20, weather_code: 61 });
+      hourly.temperature_2m = hourly.time.map(() => 5);
+      hourly.apparent_temperature = hourly.time.map(() => 3);
+      hourly.weather_code = hourly.time.map(() => 0);
+      hourly.precipitation_probability = hourly.time.map(() => 0);
+      mockFetch({ 'v1/forecast': () => jsonResponse(response) });
+      const { container } = renderWithProviders(<WeatherView place={kyivPlace} />);
+
+      expect(await screen.findByTestId('current-temp')).toHaveTextContent('5°');
+      const now = screen.getByRole('region', { name: 'Kyiv' });
+      expect(now).toHaveTextContent('Feels like 3°');
+      expect(now).not.toHaveTextContent(/rain until|umbrella/i);
+      expect(container.querySelector('[data-sky]')?.getAttribute('data-sky')).toMatch(/^clear/);
+      const hours = screen.getByRole('region', { name: /24 hours, scroll/i });
+      expect(within(hours).getAllByRole('listitem')[0]).toHaveTextContent('5°');
+      // Nobody has measured these since.
+      expect(stat('Humidity')).toHaveTextContent('—');
+      expect(stat('Visibility')).toHaveTextContent('—');
+      expect(screen.getByText(/^Forecast for 09:00 · /)).toBeInTheDocument();
     });
 
     it('does not promise a dry day over a lower chance of rain', async () => {
