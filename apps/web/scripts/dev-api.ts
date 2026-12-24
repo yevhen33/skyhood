@@ -17,7 +17,15 @@ async function toRequest(req: Connect.IncomingMessage): Promise<Request> {
   });
 }
 
-const FUNCTIONS = ['account', 'contact', 'news', 'push-check', 'space-weather'];
+const FUNCTIONS = [
+  'account',
+  'contact',
+  'news',
+  'push-check',
+  'rain-map',
+  'rain-tile',
+  'space-weather'
+];
 
 /** Runs the functions the app calls under `npm run dev`, where there's no Vercel to serve them. */
 export function devApiPlugin(): Plugin {
@@ -49,7 +57,7 @@ export function devApiPlugin(): Plugin {
             }
             const response = await handler(await toRequest(req));
             res.writeHead(response.status, Object.fromEntries(response.headers));
-            res.end(await response.text());
+            res.end(Buffer.from(await response.arrayBuffer()));
           };
           handle().catch(next);
         });

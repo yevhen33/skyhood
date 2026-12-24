@@ -166,7 +166,12 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // The app shell is index.html; the per-route copies exist only for bots.
-        globIgnores: [...PRERENDERED_PAGES.map(staticPageFile), 'push.js'],
+        // The map needs a connection anyway and weighs more than the rest of the app.
+        globIgnores: [
+          ...PRERENDERED_PAGES.map(staticPageFile),
+          'push.js',
+          'assets/{maplibre,RainMap}*'
+        ],
         // Shows the weather warnings.
         importScripts: ['push.js'],
         navigateFallback: '/index.html',
@@ -187,6 +192,7 @@ export default defineConfig(({ mode }) => ({
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
             { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
+            { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/ },
             { name: 'forms', test: /node_modules[\\/](react-hook-form|@hookform)[\\/]/ },
             // Our code that every page starts with. Otherwise each module shared with a lazy page
             // becomes a file of its own, and a dozen tiny files cost a network round trip.

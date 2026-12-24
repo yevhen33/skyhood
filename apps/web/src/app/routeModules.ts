@@ -36,6 +36,7 @@ export const lazyModules = {
   settingsSheet: () => import('../components/SettingsMenu/SettingsSheet'),
   loadedWeather: () => import('../components/WeatherView/LoadedWeather'),
   nearbyNews: () => withPageMessages(import('../components/NearbyNews/NearbyNews')),
+  rainMap: () => withPageMessages(import('../components/RainMap/RainMap')),
   usualDetails: () => withPageMessages(import('../components/UsualDialog/UsualDetails'))
 } as const;
 

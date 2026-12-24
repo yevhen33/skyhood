@@ -7,6 +7,7 @@ import {
   makeArchiveResponse,
   makeForecastResponse,
   makeNewsResponse,
+  makeRainMapResponse,
   makeSpaceWeatherResponse
 } from '../src/test/fixtures';
 
@@ -75,6 +76,23 @@ async function mockApis(page: Page): Promise<string[]> {
   await page.route('**/api/news', route => route.fulfill(json(makeNewsResponse())));
   await page.route('**/api/space-weather', route =>
     route.fulfill(json(makeSpaceWeatherResponse()))
+  );
+
+  await page.route('**/api/rain-map', route => route.fulfill(json(makeRainMapResponse())));
+  await page.route('**/api/rain-tile?**', route =>
+    route.fulfill({ status: 200, contentType: 'image/png', path: 'public/pwa-64x64.png' })
+  );
+  // An empty base map: a style without countries still draws the rain.
+  await page.route('https://tiles.openfreemap.org/**', route =>
+    route.request().url().endsWith('/planet')
+      ? route.fulfill(
+          json({
+            tilejson: '3.0.0',
+            tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'],
+            maxzoom: 14
+          })
+        )
+      : route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' })
   );
 
   return unexpected;

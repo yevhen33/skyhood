@@ -33,6 +33,20 @@ export const enPages = {
     reportIssue: 'Report an issue'
   },
 
+  rainMapScreen: {
+    label: (city: string) => `Precipitation around ${city}`,
+    now: 'Now',
+    open: (time: string) => `Open the precipitation map. Shown: ${time}`,
+    close: 'Close',
+    hour: 'Hour',
+    play: 'Play',
+    pause: 'Pause',
+    notRadar: 'Forecast, not a radar',
+    light: 'Light',
+    heavy: 'Heavy',
+    failed: 'The precipitation for this hour did not load.'
+  },
+
   usualDay: {
     today: "Today's high",
     usually: 'Usually',
@@ -440,7 +454,7 @@ export const enPages = {
     ],
     warningsTitle: 'Forecasts and news are not warnings',
     warnings: [
-      'Weather forecasts and the usual temperatures come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Weather forecasts and the usual temperatures come from Open-Meteo, the precipitation map from the ECMWF model, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
       'Weather warnings are calculated from the forecast. They can be wrong, come late or not at all.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
@@ -492,6 +506,8 @@ export const enPages = {
     services: {
       openMeteo:
         'the coordinates of the place you are viewing (to get the forecast, air quality and the usual temperature) and of your saved cities (to show their temperatures), and the text you type into city search',
+      openFreeMap:
+        'which part of the precipitation map is on your screen, only when you scroll to the map or open it. The precipitation itself comes from our own server',
       bigDataCloud:
         'your approximate coordinates, only if you allow location access, to show the name of your city',
       sentry:
