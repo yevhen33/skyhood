@@ -362,6 +362,7 @@ export const ruPages: PageMessages = {
     signInTitle: 'Вход',
     emailNote: 'Этот адрес видите только вы.',
     signOut: 'Выйти',
+    accountMenu: 'Меню аккаунта',
     delete: 'Удалить аккаунт',
     deleteZone: 'Удаление аккаунта',
     deleteWhat: 'Профиль, друзья и настройки аккаунта удаляются сразу.',

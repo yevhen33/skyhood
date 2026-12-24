@@ -363,6 +363,7 @@ describe('account page', () => {
   it('signs out', async () => {
     vi.mocked(api.signOut).mockResolvedValue();
     open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Account menu' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
@@ -521,8 +522,9 @@ describe('builds with and without accounts', () => {
     open({ ...account, profile: { ...account.profile, username: 'ann', avatar: 'cool-navy' } });
     await screen.findByRole('navigation', { name: 'Account sections' });
     expect(screen.getByText('@ann', { selector: 'nav + div *' })).toBeVisible();
-    // Only one "Sign out": the account card leaves it to the sidebar.
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    // "Sign out" lives in the account menu; the account card no longer has its own.
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
 
