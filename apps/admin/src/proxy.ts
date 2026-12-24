@@ -3,8 +3,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy, createNonce } from './lib/csp';
 import { readSupabaseEnv } from './lib/env';
-import { isActiveStaff } from './lib/access';
-import { gate, toAal, UNAVAILABLE_PATH, type Visitor } from './lib/gate';
+import { gateBySession, toAal, UNAVAILABLE_PATH, type Session } from './lib/gate';
 
 interface PendingCookie {
   name: string;
@@ -12,40 +11,27 @@ interface PendingCookie {
   options: Parameters<NextResponse['cookies']['set']>[2];
 }
 
-const NOBODY: Visitor = { signedIn: false, isStaff: false, aal: 'aal1' };
+const NO_SESSION: Session = { signedIn: false, aal: 'aal1' };
 
-/** For the session and the role together, while the visitor looks at an empty screen. */
+/** While the visitor looks at an empty screen. */
 const CHECK_TIMEOUT_MS = 5000;
 
-/** Who is asking; null when that can't be found out, which is not the same as having no access. */
-async function checkVisitor(
+/**
+ * The session, from the token alone (signature verified locally): no database call, so navigation
+ * stays fast. Null when even the token can't be read, which is not the same as having no session.
+ * The role is checked by the page layout and the database, not here.
+ */
+async function checkSession(
   supabase: ReturnType<typeof createServerClient>
-): Promise<Visitor | null> {
-  // Verifies the token's signature: a forged cookie gets no further.
+): Promise<Session | null> {
   const { data, error } = await supabase.auth.getClaims();
   if (isAuthRetryableFetchError(error)) {
     console.error('Checking the session failed', error.message);
     return null;
   }
   const claims = data?.claims;
-  if (!claims) return NOBODY;
-
-  const access = await supabase
-    .from('user_access')
-    .select('role, status, suspended_until')
-    .eq('user_id', claims.sub)
-    .maybeSingle();
-  // The database answered that the token is no good: only a new sign-in helps.
-  if (access.status === 401) return NOBODY;
-  if (access.error) {
-    console.error('Checking the role failed', access.error.code, access.error.message);
-    return null;
-  }
-  return {
-    signedIn: true,
-    isStaff: access.data ? isActiveStaff(access.data) : false,
-    aal: toAal(claims.aal)
-  };
+  if (!claims) return NO_SESSION;
+  return { signedIn: true, aal: toAal(claims.aal) };
 }
 
 /** Refreshing a session repeats failed requests for up to 30 seconds, whatever the signal says. */
@@ -94,7 +80,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const pendingCookies: PendingCookie[] = [];
   const pendingHeaders: Record<string, string> = {};
-  let visitor = NOBODY;
+  let session = NO_SESSION;
   let isUnavailable = false;
 
   if (env) {
@@ -114,12 +100,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         }
       }
     });
-    const checked = await Promise.race([checkVisitor(supabase), timedOut(deadline)]);
+    const checked = await Promise.race([checkSession(supabase), timedOut(deadline)]);
     isUnavailable = checked === null;
-    visitor = checked ?? NOBODY;
+    session = checked ?? NO_SESSION;
   }
 
-  const target = isUnavailable ? null : gate(request.nextUrl.pathname, visitor);
+  const target = isUnavailable ? null : gateBySession(request.nextUrl.pathname, session);
 
   let response: NextResponse;
   if (target) {
