@@ -24,10 +24,11 @@ type ReportInput = z.input<typeof reportSchema>;
 interface ReportFormProps {
   me: string;
   person: Person;
+  isBlocked: boolean;
   onClose: () => void;
 }
 
-function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
+function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactElement {
   const t = usePageT();
   const text = t.friends.report;
   const report = useReportPerson(me);
@@ -75,7 +76,7 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
         error={errorText(errors.details?.message)}
         {...register('details')}
       />
-      <Checkbox label={text.block} {...register('block')} />
+      {!isBlocked && <Checkbox label={text.block} {...register('block')} />}
       <Button type="submit" disabled={report.isPending}>
         {text.send}
       </Button>
@@ -89,10 +90,12 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
 interface ReportDialogProps {
   me: string;
   person: Person | undefined;
+  /** Already blocked: the form doesn't offer it again. */
+  isBlocked: boolean;
   onClose: () => void;
 }
 
-export function ReportDialog({ me, person, onClose }: ReportDialogProps): ReactElement {
+export function ReportDialog({ me, person, isBlocked, onClose }: ReportDialogProps): ReactElement {
   const t = usePageT();
   return (
     <Dialog
@@ -101,7 +104,15 @@ export function ReportDialog({ me, person, onClose }: ReportDialogProps): ReactE
       title={person ? t.friends.report.title(personName(person)) : ''}
       closeLabel={t.account.cancel}>
       {/* A new form for each person. */}
-      {person && <ReportForm key={person.id} me={me} person={person} onClose={onClose} />}
+      {person && (
+        <ReportForm
+          key={person.id}
+          me={me}
+          person={person}
+          isBlocked={isBlocked}
+          onClose={onClose}
+        />
+      )}
     </Dialog>
   );
 }

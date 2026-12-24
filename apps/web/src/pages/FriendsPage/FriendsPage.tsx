@@ -105,6 +105,7 @@ function Friends({ me }: { me: string }): ReactElement {
               title={text.lists.blocked}
               people={withRelation('blocked')}
               actionsFor={() => ['unblock']}
+              menuFor={() => ['report']}
               {...list}
             />
           </>
@@ -120,7 +121,12 @@ function Friends({ me }: { me: string }): ReactElement {
         )}
       </div>
 
-      <ReportDialog me={me} person={reported} onClose={() => setReported(undefined)} />
+      <ReportDialog
+        me={me}
+        person={reported}
+        isBlocked={withRelation('blocked').some(person => person.id === reported?.id)}
+        onClose={() => setReported(undefined)}
+      />
 
       <Dialog
         open={question !== undefined}

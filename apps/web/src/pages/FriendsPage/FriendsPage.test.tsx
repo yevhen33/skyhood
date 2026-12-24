@@ -268,6 +268,17 @@ describe('friends page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('reports a blocked person without offering to block them again', async () => {
+    await open();
+    await fromMenu('Blocked', 'DAN', 'Report');
+    const dialog = within(screen.getByRole('dialog', { name: 'Report DAN' }));
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('radio', { name: /spam/i }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
+    expect(await dialog.findByText(/report has been sent/i)).toHaveFocus();
+    expect(api.reportPerson).toHaveBeenCalledWith('dan', 'spam', '');
+  });
+
   it('says when a report was not sent, and does not block', async () => {
     vi.mocked(api.reportPerson).mockRejectedValue(new api.PeopleError(429, 'too_many_requests'));
     await open();
