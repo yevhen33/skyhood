@@ -109,6 +109,28 @@ select is(pg_temp.claim(7), 0, 'a confirmed one is not');
 update private.sent_alerts set claimed_at = now() - interval '21 hours';
 select is(pg_temp.claim(7), 1, 'until the next day');
 
+-- Another danger of the same day
+create function pg_temp.claim_at(start interval) returns int language sql as $$
+  select jsonb_array_length(public.claim_alerts(jsonb_build_array(jsonb_build_object(
+    'user_id', pg_temp.id('b'), 'place_id', 7, 'kind', 'storm', 'starts_at', now() + start))))
+$$;
+create function pg_temp.sent(start interval) returns void language sql as $$
+  update private.sent_alerts
+  set claimed_at = now() - interval '2 hours', starts_at = now() + start, is_confirmed = true;
+$$;
+select pg_temp.sent('-1 hour');
+select is(pg_temp.claim_at('11 hours'), 1, 'a second storm in the evening is announced');
+select is(pg_temp.claim_at('11 hours'), 0, 'once');
+select pg_temp.sent('5 hours');
+select is(pg_temp.claim_at('7 hours'), 0, 'a storm that comes two hours later is the same one');
+select is(pg_temp.claim_at('1 hour'), 0, 'and so is one that comes earlier');
+select pg_temp.sent('-8 hours');
+select is(pg_temp.claim_at('1 hour'), 0, 'a short break does not make another storm');
+select is(pg_temp.claim(7), 0, 'nor does one that goes on');
+select pg_temp.sent(null);
+select is(pg_temp.claim_at('3 hours'), 0, 'one that was already there counts from its warning');
+select is(pg_temp.claim_at('11 hours'), 1, 'and another one after it is announced');
+
 set local role authenticated;
 select pg_temp.sign_in('b');
 select pg_temp.save(jsonb_build_array(pg_temp.city(7), pg_temp.city(9)));

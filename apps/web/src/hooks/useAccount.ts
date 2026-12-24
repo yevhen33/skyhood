@@ -61,13 +61,22 @@ export function useSignIn() {
   return useMutation({ mutationFn: (path: string) => signInWithGoogle(path) });
 }
 
+const DISCONNECT_TIMEOUT_MS = 3000;
+
 /**
  * The weather warnings of the account stop coming to this browser. A failure is no reason to stay
- * signed in: either of the two steps is enough.
+ * signed in, nor is a network that never answers: either of the two steps is enough, and
+ * dropLeftoverPush() tries again at the next start.
  */
 async function disconnectPush(): Promise<void> {
-  const endpoint = await currentPushEndpoint().catch(() => null);
-  if (endpoint) await Promise.allSettled([removePushDevice(endpoint), unsubscribeFromPush()]);
+  const disconnect = async () => {
+    const endpoint = await currentPushEndpoint().catch(() => null);
+    if (endpoint) await Promise.allSettled([removePushDevice(endpoint), unsubscribeFromPush()]);
+  };
+  await Promise.race([
+    disconnect(),
+    new Promise(resolve => setTimeout(resolve, DISCONNECT_TIMEOUT_MS))
+  ]);
 }
 
 export function useSignOut() {

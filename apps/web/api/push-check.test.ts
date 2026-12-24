@@ -123,7 +123,7 @@ it('sends a warning to every device of the person', async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ places: 1, sent: 2, gone: 0, failed: 0 });
   expect(called('claim_alerts')[0]?.body).toEqual({
-    alerts: [{ user_id: USER, place_id: 1, kind: 'storm' }]
+    alerts: [{ user_id: USER, place_id: 1, kind: 'storm', starts_at: '2026-07-01T15:00:00.000Z' }]
   });
   const [subscription, payload] = send.mock.calls[0] ?? [];
   expect(subscription?.endpoint).toBe(device(DEVICES[0] ?? '').endpoint);
@@ -227,6 +227,17 @@ it('tries once more only the device whose push service was busy', async () => {
   expect(await (await post()).json()).toMatchObject({ sent: 2, failed: 0 });
   const endpoints = send.mock.calls.map(([subscription]) => subscription.endpoint);
   expect(endpoints).toEqual([...DEVICES, DEVICES[0] ?? ''].map(id => device(id).endpoint));
+});
+
+it('confirms the other warnings when a push service never finishes its answer', async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  stubFetch([check()]);
+  send.mockReturnValueOnce(new Promise(() => {}));
+  const answer = post();
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await (await answer).json()).toMatchObject({ sent: 1, failed: 1 });
+  expect(called('finish_alerts')).toHaveLength(1);
 });
 
 it('tries again without a connection', async () => {

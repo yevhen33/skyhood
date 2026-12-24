@@ -264,6 +264,22 @@ interface VapidKeys {
   privateKey: string;
 }
 
+/**
+ * web-push never settles when the connection closes in the middle of an answer, and one such push
+ * service would hold up everyone's warnings.
+ */
+async function withTimeout(sending: Promise<unknown>): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('No whole answer')), PUSH_TIMEOUT_MS + 1000);
+  });
+  try {
+    await Promise.race([sending, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const NOT_CONNECTED = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'];
 const isNotConnected = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && NOT_CONNECTED.includes(String(error.code));
@@ -274,12 +290,14 @@ async function deliver(
   keys: VapidKeys
 ): Promise<Delivery> {
   try {
-    await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notification), {
-      vapidDetails: { subject: CONTACT, ...keys },
-      TTL: timeToLive,
-      urgency: 'high',
-      timeout: PUSH_TIMEOUT_MS
-    });
+    await withTimeout(
+      sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notification), {
+        vapidDetails: { subject: CONTACT, ...keys },
+        TTL: timeToLive,
+        urgency: 'high',
+        timeout: PUSH_TIMEOUT_MS
+      })
+    );
     return 'sent';
   } catch (error) {
     if (error instanceof WebPushError) {
@@ -372,12 +390,13 @@ export async function POST(request: Request): Promise<Response> {
     const places = placesToCheck(checks, now);
     const { weather, isComplete } = await loadWeather(places, now);
 
-    const found: Claim[] = checks.flatMap(check =>
+    const found = checks.flatMap(check =>
       check.places.flatMap(place =>
-        wantedAlerts(check, place, weather).map(({ kind }) => ({
+        wantedAlerts(check, place, weather).map(({ kind, startsAt }) => ({
           user_id: check.user_id,
           place_id: place.id,
-          kind
+          kind,
+          starts_at: startsAt === null ? null : new Date(startsAt * 1000).toISOString()
         }))
       )
     );
