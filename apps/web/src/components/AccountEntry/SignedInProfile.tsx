@@ -11,7 +11,7 @@ interface SignedInProfileProps {
 /** Shows nothing itself. Loaded lazily, only when a session is stored: it brings supabase-js. */
 export default function SignedInProfile({ onChange }: SignedInProfileProps): null {
   const { data } = useAccount();
-  useKeepPushAddress(data?.signedIn === true);
+  useKeepPushAddress(data?.signedIn ? data.id : null);
   useEffect(() => {
     if (!data) return;
     if (!data.signedIn) {

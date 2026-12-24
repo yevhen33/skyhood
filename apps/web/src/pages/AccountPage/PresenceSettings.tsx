@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { Button, CARD, classNames } from '@skyhood/ui';
 import type { SignedIn } from '../../api/account';
-import type { PresenceChoice } from '../../api/presence';
+import type { OwnPresence, PresenceChoice } from '../../api/presence';
 import { useConnections } from '../../hooks/usePeople';
 import { useOwnPresence, useSavePresence } from '../../hooks/usePresence';
 import { usePageT } from '../../i18n/pages';
@@ -12,9 +12,15 @@ import { SwitchRow } from './SwitchRow';
 /** The list of friends counts only when it is used. */
 const isSameChoice = (one: PresenceChoice, two: PresenceChoice): boolean =>
   one.setting === two.setting &&
+  one.onlyChosen === two.onlyChosen &&
   (one.setting === 'friends' ||
     (one.chosen.length === two.chosen.length &&
       one.chosen.every(friend => two.chosen.includes(friend))));
+
+/** Anyone who isn't a friend any more is left out when saving. */
+const isStored = (choice: PresenceChoice, saved: PresenceChoice): boolean =>
+  isSameChoice({ ...choice, chosen: saved.chosen }, saved) &&
+  saved.chosen.every(friend => choice.chosen.includes(friend));
 
 interface PresenceDraft {
   isShown: boolean;
@@ -23,15 +29,15 @@ interface PresenceDraft {
   chosen: string[];
 }
 
-const toDraft = ({ setting, chosen }: PresenceChoice): PresenceDraft => ({
+const toDraft = ({ setting, onlyChosen, chosen }: OwnPresence): PresenceDraft => ({
   isShown: setting !== 'nobody',
-  onlyChosen: setting === 'chosen' || (setting === 'nobody' && chosen.length > 0),
+  onlyChosen,
   chosen
 });
 
 interface PresenceFormProps {
   me: string;
-  saved: PresenceChoice;
+  saved: OwnPresence;
 }
 
 function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
@@ -42,6 +48,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
   const { isShown, onlyChosen, chosen } = draft ?? toDraft(saved);
   const choice: PresenceChoice = {
     setting: !isShown ? 'nobody' : onlyChosen ? 'chosen' : 'friends',
+    onlyChosen,
     chosen: onlyChosen ? chosen : []
   };
   const isChanged = !isSameChoice(choice, saved);
@@ -51,10 +58,12 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
 
   const connections = useConnections(me);
   const friends = (connections.data ?? []).filter(person => person.relation === 'friend');
-  const save = useSavePresence();
+  const save = useSavePresence(me);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(choice, {
+      // What is stored may differ from the draft. A change made meanwhile stays.
+      onSuccess: () => setDraft(current => (current === draft ? null : current)),
       onError: error => reportError('Failed to save the online status setting', error)
     });
   };
@@ -114,7 +123,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
           {/* Always mounted, so that the change is announced. */}
           <p role="status" className="text-sm not-empty:mt-4">
             {save.isPending && text.saving}
-            {save.isSuccess && !isChanged && isSameChoice(save.variables, saved) && text.saved}
+            {save.isSuccess && !isChanged && isStored(save.variables, saved) && text.saved}
             {save.isError && <span className="text-danger">{text.failed}</span>}
           </p>
         </div>

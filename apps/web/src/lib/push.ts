@@ -25,15 +25,34 @@ export class PushRefusedError extends Error {
   }
 }
 
-/** The address that this browser last told the database. */
+/** The address that this browser last told the database, and for whom: "<person> <address>". */
 export const PUSH_STORAGE_KEY = 'skyhood:push';
 
-export function rememberPush(endpoint: string): void {
+export function rememberPush(person: string, endpoint: string): void {
   try {
-    localStorage.setItem(PUSH_STORAGE_KEY, endpoint);
+    localStorage.setItem(PUSH_STORAGE_KEY, `${person} ${endpoint}`);
   } catch {
     // Storage is blocked: then a new address is told only on the account page.
   }
+}
+
+/** Null: nothing is remembered. No person: remembered before the person was. */
+function rememberedPush(): { person?: string; endpoint: string } | null {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(PUSH_STORAGE_KEY);
+  } catch {
+    // Storage is blocked: nothing was remembered either.
+  }
+  if (!stored) return null;
+  const [person, endpoint] = stored.split(' ');
+  return endpoint ? { person, endpoint } : { endpoint: stored };
+}
+
+/** Whether the warnings of this browser are someone else's: stopping them failed so far. */
+export function isPushOfAnother(me: string): boolean {
+  const person = rememberedPush()?.person;
+  return person !== undefined && person !== me;
 }
 
 /** Undefined in builds that send no warnings. */
@@ -87,12 +106,7 @@ export async function subscribeToPush(): Promise<PushDevice> {
 
 /** Whether the database has an address of this browser that is out of date. Never asks anything. */
 export async function hasPushMoved(): Promise<boolean> {
-  let known: string | null = null;
-  try {
-    known = localStorage.getItem(PUSH_STORAGE_KEY);
-  } catch {
-    // Storage is blocked: nothing was remembered either.
-  }
+  const known = rememberedPush()?.endpoint;
   if (!known || !isPushEnabled() || getPushSupport(true) !== 'ready') return false;
   return Notification.permission === 'granted' && (await currentPushEndpoint()) !== known;
 }
@@ -113,11 +127,6 @@ export async function unsubscribeFromPush(): Promise<void> {
  * warnings of the last one. The session is looked up now: it may have started in another tab.
  */
 export async function dropLeftoverPush(): Promise<void> {
-  if (hasStoredSession()) return;
-  try {
-    if (localStorage.getItem(PUSH_STORAGE_KEY) === null) return;
-  } catch {
-    return;
-  }
+  if (hasStoredSession() || !rememberedPush()) return;
   await unsubscribeFromPush();
 }

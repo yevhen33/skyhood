@@ -1,5 +1,11 @@
 import { getSupabase } from './supabase';
-import { loadPresenceFriends, savePresence, trackPresence, watchPresence } from './presence';
+import {
+  loadOwnPresence,
+  loadPresenceFriends,
+  savePresence,
+  trackPresence,
+  watchPresence
+} from './presence';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
 
@@ -42,7 +48,8 @@ function fakeClient() {
       return channel;
     }),
     removeChannel: vi.fn(() => Promise.resolve('ok')),
-    rpc: vi.fn()
+    rpc: vi.fn(),
+    from: vi.fn()
   };
   vi.mocked(getSupabase).mockResolvedValue(client as never);
   return client;
@@ -128,21 +135,47 @@ describe('presence', () => {
   it('sends the chosen friends, also while the status is hidden', async () => {
     const client = fakeClient();
     client.rpc.mockResolvedValue({ data: null, error: null, status: 204 });
-    await savePresence({ setting: 'friends', chosen: ['ann'] });
+    await savePresence({ setting: 'friends', onlyChosen: false, chosen: ['ann'] });
     expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
       visibility: 'friends',
-      chosen: []
+      chosen: [],
+      only_chosen: false
     });
-    await savePresence({ setting: 'chosen', chosen: ['ann'] });
+    await savePresence({ setting: 'chosen', onlyChosen: true, chosen: ['ann'] });
     expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
       visibility: 'chosen',
-      chosen: ['ann']
+      chosen: ['ann'],
+      only_chosen: true
     });
-    await savePresence({ setting: 'nobody', chosen: ['ann'] });
+    await savePresence({ setting: 'nobody', onlyChosen: true, chosen: ['ann'] });
     expect(client.rpc).toHaveBeenLastCalledWith('set_presence', {
       visibility: 'nobody',
-      chosen: ['ann']
+      chosen: ['ann'],
+      only_chosen: true
     });
+  });
+
+  it.each([
+    ['remembers that only chosen friends see the status', { presence_only_chosen: true }, [], true],
+    ['or all friends', { presence_only_chosen: false }, [], false],
+    ['and goes by the list with an older database', {}, [{ friend_id: 'ann' }], true]
+  ])('%s', async (_name, profile, chosen, onlyChosen) => {
+    const client = fakeClient();
+    client.rpc.mockResolvedValue({
+      data: [{ presence: 'nobody', topic: 'presence:me:1' }],
+      error: null,
+      status: 200
+    });
+    client.from.mockImplementation((table: string) => ({
+      select: () => ({
+        eq: async () => ({
+          data: table === 'profiles' ? [profile] : chosen,
+          error: null,
+          status: 200
+        })
+      })
+    }));
+    expect(await loadOwnPresence('me')).toMatchObject({ setting: 'nobody', onlyChosen });
   });
 
   it('loads the friends it may watch, and fails loudly on an error', async () => {
