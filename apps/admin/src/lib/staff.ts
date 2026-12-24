@@ -11,6 +11,24 @@ export interface StaffMember {
   role: 'moderator' | 'admin';
 }
 
+const SESSION_TIMEOUT_MS = 5000;
+
+/** Refreshing a session repeats failed requests for up to 30 seconds: too long for a form. */
+async function withDeadline<T>(check: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Checking the session took too long')),
+      SESSION_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([check, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * The signed-in staff member, checked in full (role, status, second factor) and not only in the
  * proxy: pages and actions that read data must not rely on the proxy alone. Throws when the role
@@ -18,7 +36,7 @@ export interface StaffMember {
  */
 export async function getStaffMember(): Promise<StaffMember | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
+  const { data, error } = await withDeadline(supabase.auth.getClaims());
   if (isAuthRetryableFetchError(error)) {
     throw new Error(`Checking the session failed: ${error.message}`);
   }
