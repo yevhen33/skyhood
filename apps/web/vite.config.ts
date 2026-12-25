@@ -173,7 +173,12 @@ export default defineConfig(({ mode }) => ({
         // The map library needs a connection anyway and weighs more than the rest of the app. Its
         // name changes only with its version, so an old app still finds it after a deployment;
         // our own part of the map changes often and has to be precached for that.
-        globIgnores: [...PRERENDERED_PAGES.map(staticPageFile), 'push.js', 'assets/maplibre*'],
+        globIgnores: [
+          ...PRERENDERED_PAGES.map(staticPageFile),
+          'push.js',
+          'email/**',
+          'assets/maplibre*'
+        ],
         // Shows the weather warnings.
         importScripts: ['push.js'],
         navigateFallback: '/index.html',

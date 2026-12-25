@@ -212,6 +212,7 @@ describe('emails about the account', () => {
       expect(body).toContain(`${SITE}/uk/privacy`);
       expect(body).toContain('попередження про погоду');
     }
+    expect(email?.html).toContain(`src="${SITE}/email/logo.png"`);
   });
 
   it('writes in English when the language is unknown', async () => {
