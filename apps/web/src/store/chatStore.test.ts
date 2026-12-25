@@ -33,6 +33,7 @@ function fakeChannel() {
     sendText: vi.fn(),
     sendTyping: vi.fn(),
     sendPhoto: vi.fn(() => Promise.resolve()),
+    sendSeen: vi.fn(),
     end: vi.fn(),
     close: vi.fn()
   };
@@ -153,7 +154,9 @@ describe('chatStore', () => {
     get().attachChannel(channel);
     get().sendMessage('  hello  ');
     expect(channel.sendText).toHaveBeenCalledWith('hello');
-    expect(get().messages).toEqual([{ id: expect.any(Number), mine: true, text: 'hello' }]);
+    expect(get().messages).toEqual([
+      { id: expect.any(Number), mine: true, at: expect.any(Number), text: 'hello' }
+    ]);
   });
 
   it('ignores an empty message and sends nothing', () => {
@@ -167,7 +170,9 @@ describe('chatStore', () => {
   it('adds a received message and clears the typing hint', () => {
     get().markPeerTyping();
     get().receiveMessage('hi there');
-    expect(get().messages).toEqual([{ id: expect.any(Number), mine: false, text: 'hi there' }]);
+    expect(get().messages).toEqual([
+      { id: expect.any(Number), mine: false, at: expect.any(Number), text: 'hi there' }
+    ]);
     expect(get().peerTyping).toBe(false);
   });
 
@@ -205,7 +210,7 @@ describe('chatStore', () => {
   it('adds a received photo as a message with an object URL', () => {
     get().receivePhoto(new Blob(['x'], { type: 'image/jpeg' }));
     expect(get().messages).toEqual([
-      { id: expect.any(Number), mine: false, photoUrl: 'blob:photo' }
+      { id: expect.any(Number), mine: false, at: expect.any(Number), photoUrl: 'blob:photo' }
     ]);
   });
 
@@ -217,7 +222,7 @@ describe('chatStore', () => {
     await get().sendPhoto(new File(['y'], 'p.jpg', { type: 'image/jpeg' }));
     expect(channel.sendPhoto).toHaveBeenCalledWith(prepared);
     expect(get().messages).toEqual([
-      { id: expect.any(Number), mine: true, photoUrl: 'blob:photo' }
+      { id: expect.any(Number), mine: true, at: expect.any(Number), photoUrl: 'blob:photo' }
     ]);
     expect(get().photoError).toBeNull();
   });
@@ -237,5 +242,24 @@ describe('chatStore', () => {
     useChatStore.setState({ connectedWith: 'friend-1' });
     get().closeConnected();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
+  });
+
+  it('tracks the read receipt: a new message resets it, the friend seeing sets it', () => {
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().markSeen();
+    expect(get().peerSeen).toBe(true);
+    get().sendMessage('hello again');
+    expect(get().peerSeen).toBe(false);
+    get().markSeen();
+    expect(get().peerSeen).toBe(true);
+  });
+
+  it('tells the friend their message was seen on receipt', () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().receiveMessage('hi');
+    expect(channel.sendSeen).toHaveBeenCalled();
   });
 });

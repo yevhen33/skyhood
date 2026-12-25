@@ -99,7 +99,8 @@ export const en = {
       placeholder: 'Write a message',
       send: 'Send',
       end: 'End',
-      photo: 'Photo'
+      photo: 'Photo',
+      seen: 'Seen'
     },
     photo: {
       attach: 'Send a photo',

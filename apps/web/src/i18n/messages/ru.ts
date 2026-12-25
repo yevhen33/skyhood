@@ -108,7 +108,8 @@ export const ru: Messages = {
       placeholder: 'Напишите сообщение',
       send: 'Отправить',
       end: 'Завершить',
-      photo: 'Фото'
+      photo: 'Фото',
+      seen: 'Просмотрено'
     },
     photo: {
       attach: 'Отправить фото',

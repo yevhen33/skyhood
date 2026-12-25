@@ -18,6 +18,7 @@ const BUFFER_HIGH = 1024 * 1024;
 const wireSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('msg'), text: z.string() }),
   z.object({ t: z.literal('typing') }),
+  z.object({ t: z.literal('seen') }),
   z.object({ t: z.literal('bye') }),
   z.object({ t: z.literal('photo'), mime: z.string(), size: z.number(), chunks: z.number() })
 ]);
@@ -27,6 +28,7 @@ export interface ChatChannelHandlers {
   onOpen: () => void;
   onText: (text: string) => void;
   onTyping: () => void;
+  onSeen: () => void;
   onEnd: () => void;
   onPhoto: (photo: Blob) => void;
   onClose: () => void;
@@ -35,6 +37,7 @@ export interface ChatChannelHandlers {
 export interface ChatChannel {
   sendText: (text: string) => void;
   sendTyping: () => void;
+  sendSeen: () => void;
   sendPhoto: (photo: Blob) => Promise<void>;
   end: () => void;
   close: () => void;
@@ -77,6 +80,9 @@ export function openChatChannel(
         break;
       case 'typing':
         handlers.onTyping();
+        break;
+      case 'seen':
+        handlers.onSeen();
         break;
       case 'bye':
         handlers.onEnd();
@@ -135,6 +141,7 @@ export function openChatChannel(
       if (clean) sendJson({ t: 'msg', text: clean });
     },
     sendTyping: () => sendJson({ t: 'typing' }),
+    sendSeen: () => sendJson({ t: 'seen' }),
     sendPhoto: async photo => {
       if (channel.readyState !== 'open') return;
       const buffer = await photo.arrayBuffer();

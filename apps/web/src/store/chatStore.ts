@@ -24,6 +24,8 @@ export interface ChatMessage {
   id: number;
   /** True for the user's own lines, false for the friend's. */
   mine: boolean;
+  /** When it was sent or arrived, for the timestamp shown in the bubble. */
+  at: number;
   text?: string;
   /** An object URL for a photo, revoked when the chat closes. */
   photoUrl?: string;
@@ -59,6 +61,8 @@ interface ChatState {
   typingTick: number;
   /** Why the last photo could not be sent, or null (#321). */
   photoError: PhotoError | null;
+  /** True once the friend has seen the user's latest message (read receipt). */
+  peerSeen: boolean;
   /** The open text channel to the friend, or null before it opens (#318). */
   channel: ChatChannel | null;
 
@@ -79,6 +83,8 @@ interface ChatState {
   clearPhotoError: () => void;
   markPeerTyping: () => void;
   clearPeerTyping: () => void;
+  /** The friend reported seeing the user's messages. */
+  markSeen: () => void;
   /** End the chat: tell the friend, then close it here. */
   endChat: () => void;
 
@@ -108,6 +114,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   peerTyping: false,
   typingTick: 0,
   photoError: null,
+  peerSeen: false,
   channel: null,
 
   receiveRequest: from => {
@@ -141,7 +148,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (!channel) return;
     channel.sendText(clean);
     set(state => ({
-      messages: [...state.messages, { id: nextMessageId++, mine: true, text: clean }]
+      messages: [
+        ...state.messages,
+        { id: nextMessageId++, mine: true, at: Date.now(), text: clean }
+      ],
+      // A fresh message hasn't been seen yet.
+      peerSeen: false
     }));
   },
   sendPhoto: async file => {
@@ -153,7 +165,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       await channel.sendPhoto(photo);
       const photoUrl = URL.createObjectURL(photo);
       set(state => ({
-        messages: [...state.messages, { id: nextMessageId++, mine: true, photoUrl }]
+        messages: [
+          ...state.messages,
+          { id: nextMessageId++, mine: true, at: Date.now(), photoUrl }
+        ],
+        peerSeen: false
       }));
     } catch (error) {
       set({ photoError: error instanceof PhotoRejected ? error.reason : 'failed' });
@@ -164,20 +180,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const clean = cleanMessage(text);
     if (!clean) return;
     set(state => ({
-      messages: [...state.messages, { id: nextMessageId++, mine: false, text: clean }],
+      messages: [
+        ...state.messages,
+        { id: nextMessageId++, mine: false, at: Date.now(), text: clean }
+      ],
       peerTyping: false
     }));
+    // The chat is on screen while connected, so a received message counts as seen.
+    get().channel?.sendSeen();
   },
   receivePhoto: photo => {
     const photoUrl = URL.createObjectURL(photo);
     set(state => ({
-      messages: [...state.messages, { id: nextMessageId++, mine: false, photoUrl }],
+      messages: [...state.messages, { id: nextMessageId++, mine: false, at: Date.now(), photoUrl }],
       peerTyping: false
     }));
+    get().channel?.sendSeen();
   },
   clearPhotoError: () => set({ photoError: null }),
   markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
   clearPeerTyping: () => set({ peerTyping: false }),
+  markSeen: () => {
+    if (get().connectedWith !== null) set({ peerSeen: true });
+  },
   endChat: () => {
     get().channel?.end();
     get().closeConnected();
@@ -248,6 +273,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       peerTyping: false,
       photoError: null,
+      peerSeen: false,
       channel: null
     });
   },
@@ -264,6 +290,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       peerTyping: false,
       photoError: null,
+      peerSeen: false,
       channel: null
     });
   }

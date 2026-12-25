@@ -1,13 +1,14 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
   type ReactElement
 } from 'react';
-import { Button, classNames, FOCUS_RING, Popover, Switch, usePopoverClose } from '@skyhood/ui';
-import { useT } from '../../i18n';
+import { classNames, FOCUS_RING, IconButton, Popover, Switch, usePopoverClose } from '@skyhood/ui';
+import { useLanguage, useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
 import { useChatStore } from '../../store/chatStore';
@@ -56,7 +57,7 @@ function MenuAction({
   );
 }
 
-/** The open conversation over the direct channel (#318, #319). Nothing here is stored. */
+/** The open conversation over the direct channel (#318–#321). Nothing here is stored. */
 export function ChatWindow({
   friendName,
   safetyCode,
@@ -65,9 +66,11 @@ export function ChatWindow({
   onBlock
 }: ChatWindowProps): ReactElement {
   const t = useT().chat;
+  const language = useLanguage();
   const messages = useChatStore(state => state.messages);
   const peerTyping = useChatStore(state => state.peerTyping);
   const typingTick = useChatStore(state => state.typingTick);
+  const peerSeen = useChatStore(state => state.peerSeen);
   const sendMessage = useChatStore(state => state.sendMessage);
   const sendPhoto = useChatStore(state => state.sendPhoto);
   const notifyTyping = useChatStore(state => state.notifyTyping);
@@ -80,6 +83,19 @@ export function ChatWindow({
   const listRef = useRef<HTMLUListElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastTypingSent = useRef(0);
+
+  const formatTime = useMemo(
+    () => new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hour12: false }),
+    [language]
+  );
+  // The last of the user's own messages carries the "seen" line.
+  const lastMineId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i];
+      if (message?.mine) return message.id;
+    }
+    return null;
+  }, [messages]);
 
   // Keep the newest line in view.
   useEffect(() => {
@@ -112,7 +128,6 @@ export function ChatWindow({
   const onPickPhoto = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     if (file) void sendPhoto(file);
-    // Allow choosing the same file again.
     event.target.value = '';
   };
 
@@ -166,20 +181,40 @@ export function ChatWindow({
           <li
             key={message.id}
             className={classNames(
-              'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
-              message.photoUrl ? '' : 'px-3 py-2',
-              message.mine
-                ? 'justify-self-end bg-primary text-on-primary'
-                : 'justify-self-start bg-sunken text-text'
+              'flex flex-col gap-1',
+              message.mine ? 'items-end' : 'items-start'
             )}>
-            {message.photoUrl ? (
-              <img src={message.photoUrl} alt={t.window.photo} className="block max-h-64 w-auto" />
-            ) : (
-              message.text
+            <div
+              className={classNames(
+                'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
+                message.photoUrl ? '' : 'px-3 py-2',
+                message.mine ? 'bg-primary text-on-primary' : 'bg-sunken text-text'
+              )}>
+              {message.photoUrl ? (
+                <>
+                  <img
+                    src={message.photoUrl}
+                    alt={t.window.photo}
+                    className="block max-h-64 w-auto"
+                  />
+                  <span className="block px-3 py-1 text-right text-xs opacity-70">
+                    {formatTime.format(message.at)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {message.text}
+                  <span className="ml-2 text-xs opacity-70">{formatTime.format(message.at)}</span>
+                </>
+              )}
+            </div>
+            {message.id === lastMineId && peerSeen && (
+              <span className="text-xs text-text-muted">{t.window.seen}</span>
             )}
           </li>
         ))}
       </ul>
+
       <p className="h-4 text-xs text-text-secondary" aria-live="polite">
         {peerTyping ? t.window.typing(friendName) : ''}
       </p>
@@ -188,6 +223,7 @@ export function ChatWindow({
           {t.photo.errors[photoError]}
         </p>
       )}
+
       <form onSubmit={onSubmit} className="flex items-center gap-2">
         <input
           ref={fileRef}
@@ -196,14 +232,12 @@ export function ChatWindow({
           className="hidden"
           onChange={onPickPhoto}
         />
-        <Button
-          type="button"
-          variant="secondary"
+        <IconButton
+          label={t.photo.attach}
           disabled={reconnecting}
-          aria-label={t.photo.attach}
           onClick={() => fileRef.current?.click()}>
-          <Icon name="add" />
-        </Button>
+          <Icon name="attach" size={22} />
+        </IconButton>
         <input
           type="text"
           value={draft}
@@ -212,11 +246,15 @@ export function ChatWindow({
           onChange={event => onChange(event.target.value)}
           aria-label={t.window.placeholder}
           placeholder={t.window.placeholder}
-          className="min-w-0 flex-1 rounded-md border border-border-strong bg-card px-4 py-3 text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:opacity-40"
+          className="min-w-0 flex-1 rounded-full border border-border-strong bg-card px-4 py-2 text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:opacity-40"
         />
-        <Button type="submit" disabled={reconnecting || draft.trim() === ''}>
-          {t.window.send}
-        </Button>
+        <IconButton
+          label={t.window.send}
+          type="submit"
+          disabled={reconnecting || draft.trim() === ''}
+          className="bg-primary text-on-primary disabled:opacity-40">
+          <Icon name="send" size={20} />
+        </IconButton>
       </form>
     </div>
   );
