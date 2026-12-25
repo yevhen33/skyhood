@@ -11,6 +11,7 @@ import {
   type Account
 } from '../api/account';
 import { removePushDevice } from '../api/alerts';
+import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues } from '../lib/profileSchema';
@@ -96,10 +97,11 @@ export function useSignOut() {
 }
 
 export function useDeleteAccount() {
+  const language = useLanguage();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      await deleteAccount();
+      await deleteAccount(language);
       // The database has already deleted its address.
       await unsubscribeFromPush().catch(() => {});
     },

@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
+import * as newsletterApi from '../../api/newsletter';
 import * as peopleApi from '../../api/people';
 import * as presenceApi from '../../api/presence';
 import * as push from '../../lib/push';
@@ -26,6 +27,11 @@ vi.mock('../../api/presence', async importOriginal => ({
   ...(await importOriginal<typeof presenceApi>()),
   loadOwnPresence: vi.fn(),
   savePresence: vi.fn()
+}));
+
+vi.mock('../../api/newsletter', () => ({
+  loadNewsletterConsent: vi.fn(),
+  saveNewsletterConsent: vi.fn()
 }));
 
 vi.mock('../../api/people', async importOriginal => ({
@@ -63,9 +69,10 @@ const account: api.SignedIn = {
   access: { status: 'active', suspended_until: null }
 };
 
-function open(data: api.Account = account) {
+function open(data: api.Account = account, { hasConsent = false } = {}) {
   vi.mocked(api.loadAccount).mockResolvedValue(data);
   vi.mocked(peopleApi.loadConnections).mockResolvedValue(CONNECTIONS);
+  vi.mocked(newsletterApi.loadNewsletterConsent).mockResolvedValue(hasConsent);
   vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
     setting: 'friends',
     onlyChosen: false,
@@ -101,6 +108,39 @@ describe('account page', () => {
       rules: { 'color-contrast': { enabled: false } }
     });
     expect(violations.map(violation => violation.id)).toEqual([]);
+  });
+
+  it('asks for news by email only when the person turns it on', async () => {
+    vi.mocked(newsletterApi.saveNewsletterConsent).mockResolvedValueOnce();
+    open();
+    const news = await screen.findByRole('switch', { name: /Send me Skyhood news/ });
+    expect(news).not.toBeChecked();
+    expect(newsletterApi.saveNewsletterConsent).not.toHaveBeenCalled();
+    await userEvent.click(news);
+    expect(newsletterApi.saveNewsletterConsent).toHaveBeenCalledWith('user-1', true, 'en');
+    expect(await screen.findByText('Saved')).toBeVisible();
+    expect(news).toBeChecked();
+
+    // Refused: still on, and the page says so.
+    vi.mocked(newsletterApi.saveNewsletterConsent).mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(news);
+    expect(await screen.findByText(/That didn't work/)).toBeVisible();
+    expect(news).toBeChecked();
+  });
+
+  it('says when the consent to news did not load', async () => {
+    open();
+    vi.mocked(newsletterApi.loadNewsletterConsent).mockRejectedValue(new Error('broken'));
+    const card = await screen.findByRole('region', { name: 'News by email' });
+    expect(await within(card).findByText(/That didn't work/)).toBeVisible();
+    expect(within(card).queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('lets a blocked person only withdraw (agreed: %s)', async hasConsent => {
+    open({ ...account, access: { status: 'banned', suspended_until: null } }, { hasConsent });
+    const news = await screen.findByRole('switch', { name: /Send me Skyhood news/ });
+    if (hasConsent) expect(news).toBeEnabled();
+    else expect(news).toBeDisabled();
   });
 
   it('signs in with Google and says when that failed', async () => {
