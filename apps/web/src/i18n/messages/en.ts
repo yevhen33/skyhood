@@ -98,7 +98,16 @@ export const en = {
       typing: (name: string) => `${name} is typing…`,
       placeholder: 'Write a message',
       send: 'Send',
-      end: 'End'
+      end: 'End',
+      photo: 'Photo'
+    },
+    photo: {
+      attach: 'Send a photo',
+      errors: {
+        type: 'That file is not an image.',
+        too_big: 'That photo is too large to send.',
+        failed: 'Could not prepare that photo.'
+      }
     }
   },
 

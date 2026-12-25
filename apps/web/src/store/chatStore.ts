@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { cancelChat, requestChat, respondChat } from '../api/chat';
 import { cleanMessage, type ChatChannel } from '../lib/chatChannel';
+import { preparePhoto, PhotoRejected, type PhotoError } from '../lib/image';
 import type { PeerStatus } from '../lib/peerSession';
 
 /**
@@ -18,15 +19,24 @@ export interface Outgoing {
   status: OutgoingStatus;
 }
 
-/** One line in the conversation, kept only while the chat is open. */
+/** One line in the conversation, kept only while the chat is open: text or a photo. */
 export interface ChatMessage {
   id: number;
   /** True for the user's own lines, false for the friend's. */
   mine: boolean;
-  text: string;
+  text?: string;
+  /** An object URL for a photo, revoked when the chat closes. */
+  photoUrl?: string;
 }
 
 let nextMessageId = 0;
+
+/** Frees the object URLs of any photos, so closing a chat leaves nothing behind in memory. */
+function revokePhotos(messages: ChatMessage[]): void {
+  for (const message of messages) {
+    if (message.photoUrl) URL.revokeObjectURL(message.photoUrl);
+  }
+}
 
 interface ChatState {
   /** A friend asking the user to chat, waiting for an answer. One at a time. */
@@ -47,6 +57,8 @@ interface ChatState {
   peerTyping: boolean;
   /** Bumped on every typing hint from the friend, so the UI can restart its hide timer. */
   typingTick: number;
+  /** Why the last photo could not be sent, or null (#321). */
+  photoError: PhotoError | null;
   /** The open text channel to the friend, or null before it opens (#318). */
   channel: ChatChannel | null;
 
@@ -60,8 +72,11 @@ interface ChatState {
   // The direct text channel (ChatInbox wires it to the connection).
   attachChannel: (channel: ChatChannel) => void;
   sendMessage: (text: string) => void;
+  sendPhoto: (file: File) => Promise<void>;
   notifyTyping: () => void;
   receiveMessage: (text: string) => void;
+  receivePhoto: (photo: Blob) => void;
+  clearPhotoError: () => void;
   markPeerTyping: () => void;
   clearPeerTyping: () => void;
   /** End the chat: tell the friend, then close it here. */
@@ -92,6 +107,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   peerTyping: false,
   typingTick: 0,
+  photoError: null,
   channel: null,
 
   receiveRequest: from => {
@@ -128,6 +144,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [...state.messages, { id: nextMessageId++, mine: true, text: clean }]
     }));
   },
+  sendPhoto: async file => {
+    const { channel } = get();
+    if (!channel) return;
+    set({ photoError: null });
+    try {
+      const photo = await preparePhoto(file);
+      await channel.sendPhoto(photo);
+      const photoUrl = URL.createObjectURL(photo);
+      set(state => ({
+        messages: [...state.messages, { id: nextMessageId++, mine: true, photoUrl }]
+      }));
+    } catch (error) {
+      set({ photoError: error instanceof PhotoRejected ? error.reason : 'failed' });
+    }
+  },
   notifyTyping: () => get().channel?.sendTyping(),
   receiveMessage: text => {
     const clean = cleanMessage(text);
@@ -137,6 +168,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
       peerTyping: false
     }));
   },
+  receivePhoto: photo => {
+    const photoUrl = URL.createObjectURL(photo);
+    set(state => ({
+      messages: [...state.messages, { id: nextMessageId++, mine: false, photoUrl }],
+      peerTyping: false
+    }));
+  },
+  clearPhotoError: () => set({ photoError: null }),
   markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
   clearPeerTyping: () => set({ peerTyping: false }),
   endChat: () => {
@@ -200,6 +239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   clearIncoming: () => set({ incoming: null }),
   closeConnected: () => {
     get().channel?.close();
+    revokePhotos(get().messages);
     set({
       connectedWith: null,
       role: null,
@@ -207,11 +247,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       safetyCode: null,
       messages: [],
       peerTyping: false,
+      photoError: null,
       channel: null
     });
   },
   reset: () => {
     get().channel?.close();
+    revokePhotos(get().messages);
     set({
       incoming: null,
       outgoing: null,
@@ -221,6 +263,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       safetyCode: null,
       messages: [],
       peerTyping: false,
+      photoError: null,
       channel: null
     });
   }

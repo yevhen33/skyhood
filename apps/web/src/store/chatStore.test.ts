@@ -1,4 +1,5 @@
 import { cancelChat, requestChat, respondChat, ChatError } from '../api/chat';
+import { preparePhoto, PhotoRejected } from '../lib/image';
 import { useChatStore } from './chatStore';
 
 vi.mock('../api/chat', () => ({
@@ -14,12 +15,24 @@ vi.mock('../api/chat', () => ({
   }
 }));
 
+vi.mock('../lib/image', () => ({
+  preparePhoto: vi.fn(),
+  PhotoRejected: class PhotoRejected extends Error {
+    reason: string;
+    constructor(reason: string) {
+      super(reason);
+      this.reason = reason;
+    }
+  }
+}));
+
 const get = () => useChatStore.getState();
 
 function fakeChannel() {
   return {
     sendText: vi.fn(),
     sendTyping: vi.fn(),
+    sendPhoto: vi.fn(() => Promise.resolve()),
     end: vi.fn(),
     close: vi.fn()
   };
@@ -28,6 +41,8 @@ function fakeChannel() {
 describe('chatStore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    URL.createObjectURL = vi.fn(() => 'blob:photo');
+    URL.revokeObjectURL = vi.fn();
     get().reset();
     vi.mocked(requestChat).mockResolvedValue('sent');
     vi.mocked(respondChat).mockResolvedValue('sent');
@@ -185,5 +200,42 @@ describe('chatStore', () => {
     get().reset();
     expect(channel.close).toHaveBeenCalled();
     expect(get().channel).toBeNull();
+  });
+
+  it('adds a received photo as a message with an object URL', () => {
+    get().receivePhoto(new Blob(['x'], { type: 'image/jpeg' }));
+    expect(get().messages).toEqual([
+      { id: expect.any(Number), mine: false, photoUrl: 'blob:photo' }
+    ]);
+  });
+
+  it('sends a prepared photo and keeps a local copy', async () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    const prepared = new Blob(['y'], { type: 'image/jpeg' });
+    vi.mocked(preparePhoto).mockResolvedValue(prepared);
+    await get().sendPhoto(new File(['y'], 'p.jpg', { type: 'image/jpeg' }));
+    expect(channel.sendPhoto).toHaveBeenCalledWith(prepared);
+    expect(get().messages).toEqual([
+      { id: expect.any(Number), mine: true, photoUrl: 'blob:photo' }
+    ]);
+    expect(get().photoError).toBeNull();
+  });
+
+  it('records why a photo was rejected', async () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    vi.mocked(preparePhoto).mockRejectedValue(new PhotoRejected('too_big'));
+    await get().sendPhoto(new File(['y'], 'p.jpg', { type: 'image/jpeg' }));
+    expect(get().photoError).toBe('too_big');
+    expect(channel.sendPhoto).not.toHaveBeenCalled();
+    expect(get().messages).toHaveLength(0);
+  });
+
+  it('revokes photo URLs when the chat closes', () => {
+    get().receivePhoto(new Blob(['x'], { type: 'image/jpeg' }));
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    get().closeConnected();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
   });
 });

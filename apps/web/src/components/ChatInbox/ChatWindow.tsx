@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactElement
+} from 'react';
 import { Button, classNames, FOCUS_RING, Popover, Switch, usePopoverClose } from '@skyhood/ui';
 import { useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
+import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
 import { useChatStore } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { Icon } from '../Icon/Icon';
@@ -61,13 +69,16 @@ export function ChatWindow({
   const peerTyping = useChatStore(state => state.peerTyping);
   const typingTick = useChatStore(state => state.typingTick);
   const sendMessage = useChatStore(state => state.sendMessage);
+  const sendPhoto = useChatStore(state => state.sendPhoto);
   const notifyTyping = useChatStore(state => state.notifyTyping);
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
+  const photoError = useChatStore(state => state.photoError);
   const relayOnly = useChatPrefsStore(state => state.relayOnly);
   const setRelayOnly = useChatPrefsStore(state => state.setRelayOnly);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const lastTypingSent = useRef(0);
 
   // Keep the newest line in view.
@@ -96,6 +107,13 @@ export function ChatWindow({
     event.preventDefault();
     sendMessage(draft);
     setDraft('');
+  };
+
+  const onPickPhoto = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    if (file) void sendPhoto(file);
+    // Allow choosing the same file again.
+    event.target.value = '';
   };
 
   return (
@@ -148,19 +166,44 @@ export function ChatWindow({
           <li
             key={message.id}
             className={classNames(
-              'max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere',
+              'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
+              message.photoUrl ? '' : 'px-3 py-2',
               message.mine
                 ? 'justify-self-end bg-primary text-on-primary'
                 : 'justify-self-start bg-sunken text-text'
             )}>
-            {message.text}
+            {message.photoUrl ? (
+              <img src={message.photoUrl} alt={t.window.photo} className="block max-h-64 w-auto" />
+            ) : (
+              message.text
+            )}
           </li>
         ))}
       </ul>
       <p className="h-4 text-xs text-text-secondary" aria-live="polite">
         {peerTyping ? t.window.typing(friendName) : ''}
       </p>
+      {photoError && (
+        <p role="alert" className="text-xs text-danger">
+          {t.photo.errors[photoError]}
+        </p>
+      )}
       <form onSubmit={onSubmit} className="flex items-center gap-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ALLOWED_PHOTO_TYPES.join(',')}
+          className="hidden"
+          onChange={onPickPhoto}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={reconnecting}
+          aria-label={t.photo.attach}
+          onClick={() => fileRef.current?.click()}>
+          <Icon name="add" />
+        </Button>
         <input
           type="text"
           value={draft}

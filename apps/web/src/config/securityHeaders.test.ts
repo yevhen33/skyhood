@@ -56,6 +56,10 @@ describe('production security headers (vercel.json)', () => {
     expect(supabase).toEqual(hosts.flatMap(host => [`https://${host}`, `wss://${host}`]));
   });
 
+  it('allows blob: images, for photos received over the chat (#321)', () => {
+    expect(cspDirective('img-src')).toContain('blob:');
+  });
+
   it('keeps scripts same-origin with no inline or eval escape hatches', () => {
     expect(cspDirective('script-src')).toEqual(["'self'"]);
     expect(cspDirective('object-src')).toEqual(["'none'"]);
