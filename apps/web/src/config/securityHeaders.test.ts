@@ -60,6 +60,12 @@ describe('production security headers (vercel.json)', () => {
     expect(cspDirective('img-src')).toContain('blob:');
   });
 
+  it('keeps camera and microphone switched off (the chat needs neither; #322)', () => {
+    const policy = globalHeader('Permissions-Policy') ?? '';
+    expect(policy).toContain('camera=()');
+    expect(policy).toContain('microphone=()');
+  });
+
   it('keeps scripts same-origin with no inline or eval escape hatches', () => {
     expect(cspDirective('script-src')).toEqual(["'self'"]);
     expect(cspDirective('object-src')).toEqual(["'none'"]);
