@@ -137,8 +137,8 @@ describe('startPeerSession', () => {
     session.deliver({ kind: 'answer', sdp: 'a=fingerprint:sha-256 CC:DD' });
     await flush();
     pc.becomes('connected');
-    await flush();
-    expect(onSafetyCode).toHaveBeenCalledTimes(1);
+    // The code is hashed asynchronously, so wait for the callback rather than a fixed number of ticks.
+    await vi.waitFor(() => expect(onSafetyCode).toHaveBeenCalledTimes(1));
     expect(onSafetyCode.mock.calls[0]?.[0]).toMatch(/^\d{5} \d{5} \d{5}$/);
   });
 });

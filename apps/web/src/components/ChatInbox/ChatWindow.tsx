@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { Button, classNames, FOCUS_RING, Popover, usePopoverClose } from '@skyhood/ui';
+import { Button, classNames, FOCUS_RING, Popover, Switch, usePopoverClose } from '@skyhood/ui';
 import { useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { useChatStore } from '../../store/chatStore';
+import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { Icon } from '../Icon/Icon';
 
 /** The friend's "typing" fades after this long with nothing more from them. */
@@ -62,6 +63,8 @@ export function ChatWindow({
   const sendMessage = useChatStore(state => state.sendMessage);
   const notifyTyping = useChatStore(state => state.notifyTyping);
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
+  const relayOnly = useChatPrefsStore(state => state.relayOnly);
+  const setRelayOnly = useChatPrefsStore(state => state.setRelayOnly);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
@@ -103,6 +106,13 @@ export function ChatWindow({
             <summary className="cursor-pointer">{t.safety.label}</summary>
             <p className="mt-1">{t.safety.hint}</p>
             <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+            <label className="mt-3 flex items-center gap-2">
+              <Switch checked={relayOnly} onChange={event => setRelayOnly(event.target.checked)} />
+              <span>
+                {t.relay.label}
+                <span className="block text-text-muted">{t.relay.hint}</span>
+              </span>
+            </label>
           </details>
         ) : (
           <span />
