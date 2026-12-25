@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
-import { signalPeer, watchChatInbox } from '../../api/chat';
+import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
 import { loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
@@ -59,9 +59,10 @@ export default function ChatInbox(): ReactElement | null {
 
   const language = useLanguage();
   const change = useChangeConnection(me ?? '');
-  const relayOnly = useChatPrefsStore(state => state.relayOnly);
   const [reportFriend, setReportFriend] = useState<Person>();
   const sessionRef = useRef<PeerSession | null>(null);
+  // Signals that arrive before the session is created wait here, then are delivered in order.
+  const pendingSignalsRef = useRef<PeerSignal[]>([]);
 
   // Warm the ICE-server cache so a connection can read it without waiting (#320).
   useEffect(() => {
@@ -78,9 +79,12 @@ export default function ChatInbox(): ReactElement | null {
       onRequest: receiveRequest,
       onResponse: receiveResponse,
       onCancel: receiveCancel,
-      // Connection setup only reaches the session for the friend it is from.
+      // Connection setup only reaches the session for the friend it is from. If the session isn't
+      // ready yet, hold the signal and deliver it once it is, so an early offer is never lost.
       onSignal: (from, signal) => {
-        if (useChatStore.getState().connectedWith === from) sessionRef.current?.deliver(signal);
+        if (useChatStore.getState().connectedWith !== from) return;
+        if (sessionRef.current) sessionRef.current.deliver(signal);
+        else pendingSignalsRef.current.push(signal);
       }
     });
   }, [me, receiveRequest, receiveResponse, receiveCancel, reset]);
@@ -93,34 +97,47 @@ export default function ChatInbox(): ReactElement | null {
       return;
     }
     const friend = connectedWith;
-    const session = startPeerSession({
-      role,
-      send: signal => void signalPeer(friend, signal),
-      relayOnly,
-      onStatus: setStatus,
-      onSafetyCode: setSafetyCode,
-      // Wire the open data channel to the conversation (#318).
-      onChannel: channel =>
-        attachChannel(
-          openChatChannel(channel, {
-            onOpen: () => setStatus('connected'),
-            onText: receiveMessage,
-            onPhoto: receivePhoto,
-            onTyping: markPeerTyping,
-            onEnd: closeConnected,
-            onClose: () => setStatus('closed')
-          })
-        )
+    let cancelled = false;
+    pendingSignalsRef.current = [];
+
+    // Wait for the ICE servers first, so a relay-only connection actually has a TURN server. The
+    // relay preference is read here, at the start, so toggling it never disturbs a live chat.
+    void loadIceServers().finally(() => {
+      if (cancelled) return;
+      const session = startPeerSession({
+        role,
+        send: signal => void signalPeer(friend, signal),
+        relayOnly: useChatPrefsStore.getState().relayOnly,
+        onStatus: setStatus,
+        onSafetyCode: setSafetyCode,
+        // Wire the open data channel to the conversation (#318).
+        onChannel: channel =>
+          attachChannel(
+            openChatChannel(channel, {
+              onOpen: () => setStatus('connected'),
+              onText: receiveMessage,
+              onPhoto: receivePhoto,
+              onTyping: markPeerTyping,
+              onEnd: closeConnected,
+              onClose: () => setStatus('closed')
+            })
+          )
+      });
+      sessionRef.current = session;
+      // Deliver anything that arrived while the ICE servers were loading.
+      for (const signal of pendingSignalsRef.current) session.deliver(signal);
+      pendingSignalsRef.current = [];
     });
-    sessionRef.current = session;
+
     return () => {
-      session.close();
+      cancelled = true;
+      sessionRef.current?.close();
       sessionRef.current = null;
+      pendingSignalsRef.current = [];
     };
   }, [
     connectedWith,
     role,
-    relayOnly,
     setStatus,
     setSafetyCode,
     attachChannel,
