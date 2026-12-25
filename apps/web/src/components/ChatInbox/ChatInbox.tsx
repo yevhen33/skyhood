@@ -46,6 +46,7 @@ export default function ChatInbox(): ReactElement | null {
   const setSafetyCode = useChatStore(state => state.setSafetyCode);
   const attachChannel = useChatStore(state => state.attachChannel);
   const receiveMessage = useChatStore(state => state.receiveMessage);
+  const receivePhoto = useChatStore(state => state.receivePhoto);
   const markPeerTyping = useChatStore(state => state.markPeerTyping);
   const answer = useChatStore(state => state.answer);
   const withdraw = useChatStore(state => state.withdraw);
@@ -104,6 +105,7 @@ export default function ChatInbox(): ReactElement | null {
           openChatChannel(channel, {
             onOpen: () => setStatus('connected'),
             onText: receiveMessage,
+            onPhoto: receivePhoto,
             onTyping: markPeerTyping,
             onEnd: closeConnected,
             onClose: () => setStatus('closed')
@@ -123,6 +125,7 @@ export default function ChatInbox(): ReactElement | null {
     setSafetyCode,
     attachChannel,
     receiveMessage,
+    receivePhoto,
     markPeerTyping,
     closeConnected
   ]);

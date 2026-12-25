@@ -5,7 +5,13 @@ import { useChatStore } from '../../store/chatStore';
 import { ChatWindow } from './ChatWindow';
 
 function fakeChannel() {
-  return { sendText: vi.fn(), sendTyping: vi.fn(), end: vi.fn(), close: vi.fn() };
+  return {
+    sendText: vi.fn(),
+    sendTyping: vi.fn(),
+    sendPhoto: vi.fn(() => Promise.resolve()),
+    end: vi.fn(),
+    close: vi.fn()
+  };
 }
 
 beforeEach(() => {
@@ -36,6 +42,17 @@ it('shows the conversation and sends a new line', async () => {
 
   expect(channel.sendText).toHaveBeenCalledWith('hello');
   expect(screen.getByText('hello')).toBeInTheDocument();
+});
+
+it('renders a received photo and offers the attach button', () => {
+  useChatStore.setState({
+    connectedWith: 'f1',
+    status: 'connected',
+    messages: [{ id: 1, mine: false, photoUrl: 'blob:photo' }]
+  });
+  renderWithProviders(<ChatWindow {...props} />);
+  expect(screen.getByRole('img', { name: 'Photo' })).toHaveAttribute('src', 'blob:photo');
+  expect(screen.getByRole('button', { name: 'Send a photo' })).toBeInTheDocument();
 });
 
 it('shows a typing hint from the friend', () => {

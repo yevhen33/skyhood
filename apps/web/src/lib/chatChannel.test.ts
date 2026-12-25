@@ -4,16 +4,27 @@ import { openChatChannel, MAX_MESSAGE_LENGTH } from './chatChannel';
 function fakeDataChannel(readyState: RTCDataChannelState = 'open') {
   const dc = {
     readyState,
+    binaryType: '' as string,
+    bufferedAmount: 0,
+    bufferedAmountLowThreshold: 0,
     sent: [] as unknown[],
     onopen: null as (() => void) | null,
     onclose: null as (() => void) | null,
     onmessage: null as ((event: { data: unknown }) => void) | null,
-    send: vi.fn((data: string) => dc.sent.push(JSON.parse(data))),
+    send: vi.fn((data: unknown) =>
+      dc.sent.push(typeof data === 'string' ? JSON.parse(data) : data)
+    ),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
     close: vi.fn(() => {
       dc.readyState = 'closed';
     }),
-    receive: (data: unknown) =>
-      dc.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) })
+    // An ArrayBuffer is a binary chunk; a plain object is JSON-encoded like a real text message.
+    receive: (data: unknown) => {
+      const payload =
+        typeof data === 'string' || data instanceof ArrayBuffer ? data : JSON.stringify(data);
+      dc.onmessage?.({ data: payload });
+    }
   };
   return dc;
 }
@@ -23,6 +34,7 @@ const handlers = () => ({
   onText: vi.fn(),
   onTyping: vi.fn(),
   onEnd: vi.fn(),
+  onPhoto: vi.fn(),
   onClose: vi.fn()
 });
 
@@ -92,5 +104,39 @@ describe('openChatChannel', () => {
     channel.close();
     expect(dc.close).toHaveBeenCalled();
     expect(dc.onmessage).toBeNull();
+  });
+
+  it('sends a photo as a header followed by binary chunks', async () => {
+    const dc = fakeDataChannel();
+    const channel = openChatChannel(dc as unknown as RTCDataChannel, handlers());
+    const bytes = new Uint8Array(20 * 1024).fill(7);
+    await channel.sendPhoto(new Blob([bytes], { type: 'image/jpeg' }));
+    expect(dc.sent[0]).toEqual({ t: 'photo', mime: 'image/jpeg', size: 20 * 1024, chunks: 2 });
+    expect(dc.sent).toHaveLength(3);
+    expect(dc.sent[1]).toBeInstanceOf(ArrayBuffer);
+    expect(dc.binaryType).toBe('arraybuffer');
+  });
+
+  it('reassembles a received photo into one blob', () => {
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'photo', mime: 'image/jpeg', size: 6, chunks: 2 });
+    dc.receive(new Uint8Array([1, 2, 3]).buffer);
+    expect(h.onPhoto).not.toHaveBeenCalled();
+    dc.receive(new Uint8Array([4, 5, 6]).buffer);
+    expect(h.onPhoto).toHaveBeenCalledTimes(1);
+    const blob = h.onPhoto.mock.calls[0]?.[0] as Blob;
+    expect(blob.type).toBe('image/jpeg');
+    expect(blob.size).toBe(6);
+  });
+
+  it('ignores a photo header with an absurd size', () => {
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'photo', mime: 'image/jpeg', size: 999_999_999, chunks: 1 });
+    dc.receive(new Uint8Array([1]).buffer);
+    expect(h.onPhoto).not.toHaveBeenCalled();
   });
 });
