@@ -7,6 +7,7 @@ import { AccountActions } from './AccountActions';
 import { AlertsSettings } from './AlertsSettings';
 import { AvatarPicker } from './AvatarPicker';
 import { DeleteAccount } from './DeleteAccount';
+import { NewsletterSettings } from './NewsletterSettings';
 import { PresenceSettings } from './PresenceSettings';
 import { ProfileForm } from './ProfileForm';
 
@@ -28,6 +29,11 @@ export default function AccountPage(): ReactElement {
           {!isRestricted(account.access) && (
             <PresenceSettings key={`${account.id}-presence`} account={account} />
           )}
+          <NewsletterSettings
+            key={`${account.id}-newsletter`}
+            me={account.id}
+            canAgree={!isRestricted(account.access)}
+          />
           <AccountActions email={account.email} />
           {/* The server refuses it too while the account is suspended or blocked. */}
           {!isRestricted(account.access) && <DeleteAccount />}

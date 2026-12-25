@@ -5,13 +5,15 @@ import {
   type ProfileFormValues,
   type ProfileRow
 } from '../lib/profileSchema';
+import type { Language } from '../i18n/languages';
 import { SIGNED_IN_EVENT } from '../lib/accounts';
+import { useLanguageStore } from '../store/languageStore';
 import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
 export const ACCOUNT_PATH = '/account';
 export const ACCOUNT_API_URL = '/api/account';
-const DELETE_TIMEOUT_MS = 15_000;
+const DELETE_TIMEOUT_MS = 20_000;
 
 const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
@@ -58,8 +60,25 @@ function clearCallback(): void {
   window.history.replaceState(window.history.state, '', url);
 }
 
+/**
+ * Asks for the welcome email after a sign-in. The server knows whether it's the first one, and
+ * reports its own failures: the person can do nothing about them, and nothing waits for this.
+ */
+function requestWelcome(accessToken: string): void {
+  const { language } = useLanguageStore.getState();
+  fetch(`${ACCOUNT_API_URL}?language=${language}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    keepalive: true
+  }).catch(() => {
+    // Offline or blocked: the account works without the email.
+  });
+}
+
 export async function loadAccount(): Promise<Account> {
-  const isFailedCallback = new URLSearchParams(window.location.search).has('error');
+  const callback = new URLSearchParams(window.location.search);
+  const isFailedCallback = callback.has('error');
+  const isBackFromGoogle = callback.has('code');
   const supabase = await getSupabase();
   // Finishes a sign-in when the address has a code from Google.
   const { error: initError } = await supabase.auth.initialize();
@@ -90,6 +109,7 @@ export async function loadAccount(): Promise<Account> {
     return { signedIn: false, signInFailed: false };
   }
 
+  if (isBackFromGoogle) requestWelcome(data.session.access_token);
   return {
     signedIn: true,
     id,
@@ -162,10 +182,11 @@ export async function updateAvatar(id: string, avatar: string | null): Promise<P
   return profileRowSchema.parse(data);
 }
 
-export async function deleteAccount(): Promise<void> {
+/** `language` is for the email that confirms it. */
+export async function deleteAccount(language: Language): Promise<void> {
   const supabase = await getSupabase();
   const { data } = await supabase.auth.getSession();
-  const response = await fetch(ACCOUNT_API_URL, {
+  const response = await fetch(`${ACCOUNT_API_URL}?language=${language}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
     signal: AbortSignal.timeout(DELETE_TIMEOUT_MS)

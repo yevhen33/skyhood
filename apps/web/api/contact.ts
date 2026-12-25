@@ -6,8 +6,8 @@
 import { countMessage, visitorOf } from '../src/lib/contactLimit.js';
 import { contactRequestSchema, type ContactRequest } from '../src/lib/contactSchema.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
+import { sendEmail } from '../src/lib/sendEmail.js';
 
-const RESEND_URL = 'https://api.resend.com/emails';
 // Everything must fit well within the 15 s the browser waits (src/api/contact.ts): a visitor who sees
 // an error sends the message again.
 const TOTAL_TIMEOUT_MS = 12_000;
@@ -123,39 +123,6 @@ export function composeNotice(kind: ContactRequest['kind'], adminUrl: string | u
   };
 }
 
-type Email = ReturnType<typeof composeEmail> | ReturnType<typeof composeNotice>;
-
-async function sendEmail(
-  email: Email,
-  apiKey: string,
-  to: string,
-  timeoutMs: number
-): Promise<boolean> {
-  try {
-    const response = await fetch(RESEND_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        // Resend rejects requests without it.
-        'User-Agent': 'contact-form/1.0'
-      },
-      body: JSON.stringify({
-        from: process.env.CONTACT_EMAIL_FROM || DEFAULT_FROM,
-        to: [to],
-        ...email
-      }),
-      signal: AbortSignal.timeout(timeoutMs)
-    });
-    // Status only: the provider's error text can quote email addresses.
-    if (!response.ok) console.error('Contact email was rejected, status', response.status);
-    return response.ok;
-  } catch (error) {
-    console.error('Contact email request failed', error);
-    return false;
-  }
-}
-
 export async function POST(request: Request): Promise<Response> {
   if (!isSameOrigin(request)) return json({ error: 'forbidden' }, 403);
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
@@ -200,7 +167,14 @@ export async function POST(request: Request): Promise<Response> {
     : composeEmail(submission.data);
   const left = Math.max(0, TOTAL_TIMEOUT_MS - (Date.now() - startedAt));
   const sent =
-    apiKey && to ? await sendEmail(email, apiKey, to, Math.min(left, SEND_TIMEOUT_MS)) : false;
+    apiKey && to
+      ? await sendEmail(email, {
+          apiKey,
+          from: process.env.CONTACT_EMAIL_FROM || DEFAULT_FROM,
+          to,
+          timeoutMs: Math.min(left, SEND_TIMEOUT_MS)
+        })
+      : false;
   if (sent || stored) return json({ ok: true }, 200);
   count.release();
   return json({ error: 'send_failed' }, 502);

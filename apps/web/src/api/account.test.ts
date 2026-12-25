@@ -7,6 +7,7 @@ import {
   updateAvatar,
   updateProfile
 } from './account';
+import { useLanguageStore } from '../store/languageStore';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
@@ -75,6 +76,29 @@ describe('loading the account', () => {
       profile: PROFILE,
       access: ACCESS
     });
+  });
+
+  it('asks for the welcome email only after coming back from Google', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
+      throw new TypeError('offline');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    useLanguageStore.setState({ language: 'uk' });
+    mockClient();
+    await loadAccount();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    window.history.replaceState(null, '', '/account?code=abc');
+    // A failure doesn't disturb the sign-in.
+    expect(await loadAccount()).toMatchObject({ signedIn: true });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/api/account?language=uk');
+    expect(init?.method).toBe('POST');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
+
+    // The code is gone from the address: a reload asks for nothing.
+    await loadAccount();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('knows when nobody is signed in', async () => {
@@ -209,8 +233,9 @@ describe('changing the account', () => {
       async (_url: string, _init: RequestInit) => new Response(null, { status: 204 })
     );
     vi.stubGlobal('fetch', fetchMock);
-    await deleteAccount();
-    const init = fetchMock.mock.calls[0]?.[1];
+    await deleteAccount('uk');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/api/account?language=uk');
     expect(init?.method).toBe('DELETE');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
     expect(auth.signOut).toHaveBeenCalled();
@@ -219,7 +244,7 @@ describe('changing the account', () => {
   it('keeps the session when the deletion is not confirmed', async () => {
     const { auth } = mockClient();
     vi.stubGlobal('fetch', async () => new Response('<html>', { status: 200 }));
-    await expect(deleteAccount()).rejects.toMatchObject({ code: 'failed' });
+    await expect(deleteAccount('uk')).rejects.toMatchObject({ code: 'failed' });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
@@ -229,7 +254,7 @@ describe('changing the account', () => {
   ])('says why a %s account was kept', async (error, status, code) => {
     const { auth } = mockClient();
     vi.stubGlobal('fetch', async () => Response.json({ error }, { status }));
-    await expect(deleteAccount()).rejects.toMatchObject({ code, status });
+    await expect(deleteAccount('uk')).rejects.toMatchObject({ code, status });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });

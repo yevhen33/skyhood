@@ -113,6 +113,12 @@ export default function PrivacyPage(): ReactElement {
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
             <p>
+              {text.accounts.emailsBefore}
+              <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+              {text.accounts.emailsAfter}
+            </p>
+            <p>{text.accounts.newsletter}</p>
+            <p>
               {text.accounts.storageBefore}
               <ExternalLink href="https://supabase.com/privacy">Supabase</ExternalLink>
               {text.accounts.storageAfter}

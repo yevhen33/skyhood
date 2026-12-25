@@ -348,6 +348,11 @@ export const enPages = {
     deleteRestricted: "A suspended or blocked account can't be deleted.",
     deleteReported:
       'Our moderators are looking at a report about this account. You can delete it as soon as they have decided.',
+    newsletter: {
+      title: 'News by email',
+      agree: 'Send me Skyhood news',
+      hint: 'Now and then, about new features. You can turn it off here at any time.'
+    },
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
@@ -546,6 +551,12 @@ export const enPages = {
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
+      emailsBefore:
+        'We email you when you create an account and when you delete it. The emails are sent by ',
+      emailsAfter:
+        ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted.',
+      newsletter:
+        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, and in which language. Turning it off deletes this, and no more news is sent.',
       storageBefore: 'The data is kept in a database at ',
       storageAfter: ', which processes it on our behalf.',
       session: (key: string) =>
