@@ -4,7 +4,7 @@
 // connection fails, and lets a user hide their IP from the other person ("always relay").
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { createHmac } from 'node:crypto';
-import { bearerToken, findCaller } from './_caller.js';
+import { bearerToken, findCaller, isCallerRestricted } from './_caller.js';
 
 /** A free public STUN server; enough for most direct connections. */
 const STUN_URL = 'stun:stun.l.google.com:19302';
@@ -55,19 +55,21 @@ export async function GET(request: Request): Promise<Response> {
     TURN_URLS,
     TURN_SECRET,
     VITE_SUPABASE_URL: url,
-    VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey
+    VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    SUPABASE_SECRET_KEY: secretKey
   } = process.env;
   // Nothing to protect: the public server is in the app's code too.
   if (!TURN_URLS || !TURN_SECRET) {
     return Response.json({ iceServers: [{ urls: STUN_URL }] }, { headers: NO_STORE });
   }
   // The relay costs its owner traffic and shows their address, so only people with an account get it.
-  if (!url || !publishableKey) return refuse('not_configured', 503);
+  if (!url || !publishableKey || !secretKey) return refuse('not_configured', 503);
   const token = bearerToken(request);
   if (!token) return refuse('unauthorized', 401);
   try {
     const caller = await findCaller(url, publishableKey, token);
     if (!caller) return refuse('unauthorized', 401);
+    if (await isCallerRestricted(url, secretKey, caller.id)) return refuse('restricted', 403);
     const now = Math.floor(Date.now() / 1000);
     const iceServers = buildIceServers({ TURN_URLS, TURN_SECRET }, now, caller.id);
     return Response.json({ iceServers }, { headers: NO_STORE });

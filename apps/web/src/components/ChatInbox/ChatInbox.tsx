@@ -61,6 +61,7 @@ export default function ChatInbox(): ReactElement | null {
   const clearOutgoing = useChatStore(state => state.clearOutgoing);
   const clearIncoming = useChatStore(state => state.clearIncoming);
   const closeConnected = useChatStore(state => state.closeConnected);
+  const leaveUnconnected = useChatStore(state => state.leaveUnconnected);
   const endChat = useChatStore(state => state.endChat);
   const reset = useChatStore(state => state.reset);
 
@@ -82,9 +83,10 @@ export default function ChatInbox(): ReactElement | null {
       reset();
       return;
     }
+    useChatStore.setState({ me });
     return watchChatInbox(me, {
       onRequest: receiveRequest,
-      onResponse: (from, accepted) => receiveResponse(from, accepted, me),
+      onResponse: receiveResponse,
       onCancel: receiveCancel,
       // Connection setup only reaches the session for the friend it is from. If the session isn't
       // ready yet, hold the signal and deliver it once it is, so an early offer is never lost.
@@ -265,7 +267,7 @@ export default function ChatInbox(): ReactElement | null {
               onEnd={endChat}
             />
           ) : (
-            <ChatConnection status={status} onClose={closeConnected} />
+            <ChatConnection status={status} onClose={leaveUnconnected} />
           )}
         </Dialog>
       )}

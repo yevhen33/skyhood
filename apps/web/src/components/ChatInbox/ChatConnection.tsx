@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
 import { hasRelay } from '../../api/iceServers';
 import { useT } from '../../i18n';
@@ -15,14 +15,15 @@ interface ChatConnectionProps {
 export function ChatConnection({ status, onClose }: ChatConnectionProps): ReactElement {
   const t = useT().chat;
   // Here too: with the setting on and no relay, no chat ever opens the window that has the switch.
-  const relayOnly = useChatPrefsStore(state => state.relayOnly);
-  const isRelayMissing = status === 'failed' && relayOnly && !hasRelay();
+  // As this chat began: turning it off must not take the switch away.
+  const [isRelayOnly] = useState(() => useChatPrefsStore.getState().relayOnly);
+  const hasFailedHidden = status === 'failed' && isRelayOnly;
   return (
     <>
       <p role="status" className="text-text-secondary">
-        {isRelayMissing ? t.relay.missing : t.connected[status]}
+        {hasFailedHidden && !hasRelay() ? t.relay.missing : t.connected[status]}
       </p>
-      {status === 'failed' && relayOnly && <RelaySwitch />}
+      {hasFailedHidden && <RelaySwitch />}
       <Button variant="secondary" onClick={onClose}>
         {status === 'connecting' ? t.outgoing.cancel : t.connected.close}
       </Button>

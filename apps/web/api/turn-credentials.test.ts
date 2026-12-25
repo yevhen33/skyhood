@@ -39,12 +39,17 @@ describe('GET', () => {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
     );
+  let status = 'active';
   const ID = '3f0f7e0c-5a53-4c39-9d0b-0d7a3c9e1a11';
-  const fetchMock = vi.fn(async () => Response.json({ id: ID }));
+  const fetchMock = vi.fn(async (url: string) =>
+    Response.json(url.includes('user_access') ? [{ status, suspended_until: null }] : { id: ID })
+  );
 
   beforeEach(() => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+    status = 'active';
+    vi.stubEnv('SUPABASE_SECRET_KEY', 'secret');
     vi.stubEnv('TURN_URLS', 'turn:relay.example');
     vi.stubEnv('TURN_SECRET', 'shh');
     vi.stubGlobal('fetch', fetchMock);
@@ -65,6 +70,11 @@ describe('GET', () => {
       iceServers: { username?: string }[];
     };
     expect(iceServers[1]?.username).toMatch(new RegExp(`^\\d+:${ID}$`));
+  });
+
+  it('gives none to a banned person, whose session still works', async () => {
+    status = 'banned';
+    expect((await get('token')).status).toBe(403);
   });
 
   it('needs no one signed in without a relay, and gives none when the check fails', async () => {

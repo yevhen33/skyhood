@@ -6,10 +6,9 @@ import { waitUntil } from '@vercel/functions';
 import * as z from 'zod/mini';
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../src/i18n/languages.js';
 import { composeDeleted, composeWelcome } from '../src/lib/accountEmail.js';
-import { isRestricted } from '../src/lib/accountRestriction.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 import { sendEmail, type EmailContent } from '../src/lib/sendEmail.js';
-import { bearerToken, findCaller, type Caller } from './_caller.js';
+import { bearerToken, findCaller, isCallerRestricted, type Caller } from './_caller.js';
 
 /** Three steps: together less than the app waits for (DELETE_TIMEOUT_MS in src/api/account.ts). */
 const TIMEOUT_MS = 4500;
@@ -26,30 +25,10 @@ type AccountErrorCode =
   | 'delete_failed'
   | 'welcome_failed';
 
-const accessSchema = z.array(
-  z.object({ status: z.string(), suspended_until: z.nullable(z.string()) })
-);
-
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 function failure(error: AccountErrorCode, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
-}
-
-/**
- * Whether the account is suspended or banned. Deleting it then would let the person sign up again
- * with a clean record and take the reports about them along: they wait until it ends.
- */
-async function isCallerRestricted(url: string, secretKey: string, id: string): Promise<boolean> {
-  const query = new URLSearchParams({ user_id: `eq.${id}`, select: 'status,suspended_until' });
-  const response = await fetch(`${url}/rest/v1/user_access?${query}`, {
-    headers: { apikey: secretKey },
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (!response.ok) throw new Error(`Checking the account failed with status ${response.status}`);
-  const [access] = accessSchema.parse(await response.json());
-  // No row: a half-deleted account, nothing left to protect.
-  return access ? isRestricted(access) : false;
 }
 
 /** Whether moderators still have a report about the person to decide on: it would be deleted too. */
@@ -195,6 +174,8 @@ export async function DELETE(request: Request): Promise<Response> {
     if (!caller) return failure('unauthorized', 401);
     const { id } = caller;
     const [isRestrictedNow, isReported] = await Promise.all([
+      // Deleting it would let a restricted person sign up again with a clean record and take the reports
+      // about them along: they wait until it ends.
       isCallerRestricted(url, secretKey, id),
       hasOpenReport(url, secretKey, id)
     ]);

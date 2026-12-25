@@ -80,7 +80,8 @@ export function ChatWindow({
   const notifyTyping = useChatStore(state => state.notifyTyping);
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
   const photoError = useChatStore(state => state.photoError);
-  const relayOnly = useChatPrefsStore(state => state.relayOnly);
+  // Once: turning it off must not take the switch away.
+  const [canHideAddress] = useState(() => hasRelay() || useChatPrefsStore.getState().relayOnly);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
@@ -135,14 +136,14 @@ export function ChatWindow({
   };
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex items-start justify-between gap-2">
         {safetyCode ? (
           <details className="min-w-0 text-xs text-text-secondary">
             <summary className="cursor-pointer">{t.safety.label}</summary>
             <p className="mt-1">{t.safety.hint}</p>
             <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
-            {(relayOnly || hasRelay()) && <RelaySwitch />}
+            {canHideAddress && <RelaySwitch />}
           </details>
         ) : (
           <span />
@@ -175,7 +176,7 @@ export function ChatWindow({
       <ul
         ref={listRef}
         aria-label={t.window.log(friendName)}
-        className="grid max-h-[50vh] min-h-40 content-start gap-2 overflow-y-auto">
+        className="grid max-h-[50vh] grid-cols-1 min-h-40 content-start gap-2 overflow-y-auto">
         {messages.length === 0 && <li className="text-sm text-text-secondary">{t.window.empty}</li>}
         {messages.map(message => (
           <li
@@ -195,7 +196,7 @@ export function ChatWindow({
                   <img
                     src={message.photoUrl}
                     alt={t.window.photo}
-                    className="block max-h-64 w-auto"
+                    className="block max-h-64 w-auto max-w-full"
                   />
                   <span className="block px-3 py-1 text-right text-xs opacity-70">
                     {formatTime.format(message.at)}
@@ -248,13 +249,18 @@ export function ChatWindow({
           placeholder={t.window.placeholder}
           className="min-w-0 flex-1 rounded-full border border-border-strong bg-card px-4 py-2 text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:opacity-40"
         />
-        <IconButton
-          label={t.window.send}
+        {/* Not an IconButton: its transparent background would win, and the icon be white on white. */}
+        <button
           type="submit"
+          aria-label={t.window.send}
+          title={t.window.send}
           disabled={reconnecting || draft.trim() === ''}
-          className="bg-primary text-on-primary disabled:opacity-40">
+          className={classNames(
+            'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary transition-colors not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78 disabled:cursor-not-allowed disabled:opacity-40',
+            FOCUS_RING
+          )}>
           <Icon name="send" size={20} />
-        </IconButton>
+        </button>
       </form>
     </div>
   );

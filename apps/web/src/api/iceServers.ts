@@ -23,6 +23,8 @@ const schema = z.object({
 });
 
 let cache: { at: number; servers: RTCIceServer[] } | undefined;
+/** Outlives the cache: the credentials expire, the server stays. */
+let isRelayKnown = false;
 let inFlight: Promise<void> | undefined;
 
 /** Fetches the ICE servers once and caches them. Safe to call again; errors are swallowed. */
@@ -39,6 +41,9 @@ export function loadIceServers(): Promise<void> {
       if (!response.ok) throw new Error('turn credentials unavailable');
       const data = schema.parse(await response.json());
       cache = { at: Date.now(), servers: data.iceServers as RTCIceServer[] };
+      isRelayKnown = data.iceServers.some(({ urls }) =>
+        [urls].flat().some(url => /^turns?:/.test(url))
+      );
     })
     .catch(() => {
       // Keep STUN-only; a relay just isn't available this time.
@@ -55,6 +60,4 @@ export function currentIceServers(): RTCIceServer[] {
 }
 
 /** Whether a relay is there: without one, a connection that hides the IP address can't be made. */
-export function hasRelay(): boolean {
-  return currentIceServers().some(({ urls }) => [urls].flat().some(url => /^turns?:/.test(url)));
-}
+export const hasRelay = (): boolean => isRelayKnown;

@@ -77,7 +77,7 @@ describe('chatStore', () => {
 
   it('connects when the friend accepts, and keeps the decline otherwise', () => {
     useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
-    get().receiveResponse('friend-1', true, 'me');
+    get().receiveResponse('friend-1', true);
     expect(get().connectedWith).toBe('friend-1');
     expect(get().role).toBe('caller');
     expect(get().status).toBe('connecting');
@@ -85,14 +85,14 @@ describe('chatStore', () => {
 
     get().reset();
     useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
-    get().receiveResponse('friend-1', false, 'me');
+    get().receiveResponse('friend-1', false);
     expect(get().connectedWith).toBeNull();
     expect(get().outgoing).toEqual({ to: 'friend-1', status: 'declined' });
   });
 
   it('ignores a response for someone other than the pending ask', () => {
     useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
-    get().receiveResponse('friend-2', true, 'me');
+    get().receiveResponse('friend-2', true);
     expect(get().connectedWith).toBeNull();
     expect(get().outgoing?.to).toBe('friend-1');
   });
@@ -284,20 +284,74 @@ describe('chatStore', () => {
 
     it('leaves one role when only the friend accepts', async () => {
       await cross();
-      get().receiveResponse('friend', true, 'me');
+      get().receiveResponse('friend', true);
       expect(get()).toMatchObject({ role: 'caller', incoming: null, outgoing: null });
     });
 
     it.each([
       ['a', 'caller'],
       ['z', 'callee']
-    ])('lets the ids decide when both accept (%s)', async (me, role) => {
+    ])('lets the ids decide when both accept, in any order (%s)', async (me, role) => {
+      useChatStore.setState({ me });
       await cross();
       await get().answer(true);
       expect(get()).toMatchObject({ role: 'callee', outgoing: null });
-      get().receiveResponse('friend', true, me);
+      get().receiveResponse('friend', true);
+      expect(get()).toMatchObject({ role, connectedWith: 'friend' });
+
+      get().closeConnected();
+      get().receiveRequest('friend');
+      // The own ask is gone already when the friend's answer comes.
+      get().receiveResponse('friend', true);
+      expect(get().connectedWith).toBeNull();
+      await get().answer(true);
       expect(get()).toMatchObject({ role, connectedWith: 'friend' });
     });
+
+    it('takes an accepted ask whose reply was lost', async () => {
+      vi.mocked(requestChat).mockRejectedValue(new Error('offline'));
+      await get().ask('friend');
+      get().receiveResponse('friend', true);
+      expect(get()).toMatchObject({ role: 'caller', connectedWith: 'friend' });
+    });
+  });
+
+  it('tells the friend about leaving before the chat is connected', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().leaveUnconnected();
+    expect(cancelChat).toHaveBeenCalledWith('friend');
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('closes with the friend while connecting, but not a chat that is on', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('connected');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBe('friend');
+    get().setStatus('failed');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('shows a new ask from a friend after a failed chat', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('failed');
+    get().receiveRequest('friend');
+    expect(get()).toMatchObject({ connectedWith: null, incoming: 'friend' });
+  });
+
+  it('keeps a working chat when only the reply to the answer is lost', async () => {
+    let lose: (error: Error) => void = () => {};
+    vi.mocked(respondChat).mockReturnValue(new Promise((_resolve, reject) => (lose = reject)));
+    get().receiveRequest('friend');
+    const answering = get().answer(true);
+    get().setStatus('connected');
+    lose(new Error('offline'));
+    await answering;
+    expect(get().status).toBe('connected');
   });
 
   it('withdraws an ask to someone else when accepting', async () => {
