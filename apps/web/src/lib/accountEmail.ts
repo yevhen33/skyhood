@@ -22,24 +22,25 @@ interface Letter {
   why: string;
 }
 
-// Mail apps know neither our stylesheet nor its variables: the light theme's values, inline. Tables,
+// The look of the first screen: white on a picture of the sky (`on-sky`). Mail apps know neither our
+// stylesheet nor its variables, so the values are inline. The navy veil is part of the picture. Tables,
 // because Outlook ignores the padding and width of other elements.
 const FONT = 'font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
 const STYLE = {
   body: 'margin:0;padding:0;background:#eaf0ff',
   outside: 'padding:24px 12px;background:#eaf0ff',
-  card: 'max-width:560px;background:#ffffff;border-radius:24px;overflow:hidden',
-  // The same blue as behind the letters in public/email/logo.png.
-  header: 'padding:28px 32px;background:#c7d7ff',
-  logo: `display:block;border:0;${FONT};font-size:24px;font-weight:600;color:#0b1b4d`,
-  content: `padding:32px;${FONT};font-size:16px;line-height:1.5;color:#0b1b4d`,
-  title: 'margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:600',
+  // Navy where the picture isn't shown: white text stays readable.
+  card: 'max-width:560px;border-radius:24px;overflow:hidden;background-color:#0e1a42;background-position:center;background-size:cover',
+  header: 'padding:32px 32px 0',
+  logo: `display:block;border:0;${FONT};font-size:24px;font-weight:600;color:#ffffff`,
+  content: `padding:32px;${FONT};font-size:16px;line-height:1.5;color:#ffffff`,
+  title: 'margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:600;color:#ffffff',
   text: 'margin:0 0 16px',
-  buttonCell: 'border-radius:24px;background:#0b1b4d',
-  button: `display:inline-block;padding:12px 24px;${FONT};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none`,
-  buttonText: 'margin:8px 0 24px;color:#454e68',
-  link: 'color:#1f5bff',
-  footer: `padding:20px 32px 28px;border-top:1px solid #e2e4ea;${FONT};font-size:14px;line-height:1.5;color:#454e68`
+  buttonCell: 'border-radius:24px;background:#f1f3f8',
+  button: `display:inline-block;padding:12px 24px;${FONT};font-size:16px;font-weight:600;color:#0a1020;text-decoration:none`,
+  buttonText: 'margin:8px 0 24px',
+  link: 'color:#ffffff;text-decoration:underline',
+  footer: `padding:20px 32px 28px;border-top:1px solid #8f9bbd;${FONT};font-size:14px;line-height:1.5;color:#ffffff`
 };
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
 
@@ -53,6 +54,7 @@ function buttonHtml({ url, link, text }: EmailLink): string {
 function toEmail(letter: Letter, origin: string, language: Language): EmailContent {
   const { subject, title, paragraphs, action, links, why } = letter;
   const { privacy } = EMAIL_MESSAGES[language];
+  const sky = `${origin}/email/sky.jpg`;
   const privacyUrl = origin + localizedPath('/privacy', language);
   return {
     subject,
@@ -68,7 +70,7 @@ function toEmail(letter: Letter, origin: string, language: Language): EmailConte
     html: [
       `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${subject}</title></head>`,
       `<body style="${STYLE.body}"><table ${TABLE} width="100%"><tr><td align="center" style="${STYLE.outside}">`,
-      `<table ${TABLE} width="100%" style="${STYLE.card}">`,
+      `<table ${TABLE} width="100%" bgcolor="#0e1a42" background="${sky}" style="${STYLE.card};background-image:url(${sky})">`,
       `<tr><td style="${STYLE.header}"><img src="${origin}/email/logo.png" width="137" height="44" alt="${APP_NAME}" style="${STYLE.logo}"></td></tr>`,
       `<tr><td style="${STYLE.content}">`,
       `<h1 style="${STYLE.title}">${title}</h1>`,

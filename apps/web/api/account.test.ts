@@ -212,6 +212,7 @@ describe('emails about the account', () => {
       expect(body).toContain(`${SITE}/uk/privacy`);
       expect(body).toContain('попередження про погоду');
     }
+    expect(email?.html).toContain(`url(${SITE}/email/sky.jpg)`);
     expect(email?.html).toContain(`src="${SITE}/email/logo.png"`);
   });
 
