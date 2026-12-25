@@ -50,6 +50,8 @@ Accounts (#73) are in progress: `supabase/` holds the database. `skyhood-test`, 
 
 After a merge into `develop`, once CI is green, `.github/workflows/migrate.yml` applies new migrations to the test project. It needs a GitHub environment `test`, with the secret `SUPABASE_DB_URL`: the **Session pooler** address from **Connect** in Supabase, with the database password in it (GitHub's machines can't reach the direct address over IPv6). Limit the environment to the branch `develop` before adding the secret: GitHub creates a missing environment without limits, and then a workflow on any branch could read it. The test site is deployed a few minutes earlier than its database, so a migration must also work with the code before and after it: add first, remove in a later pull request. Never change a migration that has been merged; write a new one. When two open pull requests replace the same function, give the one merged last the later date, or the test project keeps the older version.
 
+Production gets its migrations by hand, after a release: **Actions → Migrate the production database → Run workflow** on `main`. It only lists what is new until **apply** is ticked. It needs a GitHub environment `production`, limited to the branch `main` before the secret is added, with its own `SUPABASE_DB_URL`.
+
 A free Supabase project pauses after 7 days without activity, so `.github/workflows/keep-awake.yml` queries each hosted one daily. A failed run means that a database doesn't answer: a paused one is resumed in the Supabase dashboard.
 
 - `profiles`: username, display name (at first the one from Google), avatar (a key of our own picture, empty for initials) and visibility. Created with the account, deleted with it. The email stays in Supabase Auth
@@ -63,13 +65,13 @@ A free Supabase project pauses after 7 days without activity, so `.github/workfl
 - A ban or suspension works at once for everything that goes through the database, also in open sessions; the session itself ends when its token expires (1 hour)
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
-To try accounts locally, at http://localhost:8008/account and `/account/friends` (from the button in the header, or the first row of the settings on phones; an invite link is `/account/friends?add=<username>`):
+To try accounts locally, at http://localhost:8008/account and `/account/friends` (from the button in the header; an invite link is `/account/friends?add=<username>`):
 
 1. In Google Cloud, create an OAuth client of type _Web application_ with the redirect URI `http://127.0.0.1:55321/auth/v1/callback`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`
 3. Copy `VITE_SUPABASE_URL` (API URL), `VITE_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` there from `npx supabase status`, and restart `npm run dev`
 
-Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it. It uses the secret key, as do `api/contact.ts` (stores messages) and `api/push-check.ts` (weather warnings); nothing else does. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write, but count rows, so run them while the project has no users.
+`VITE_ACCOUNTS_HIDDEN=true` hides the button in the header from everyone who isn't signed in, while `/account` works: for trying accounts on the live site first. Without the Supabase variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it. It uses the secret key, as do `api/contact.ts` (stores messages) and `api/push-check.ts` (weather warnings); nothing else does. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write, but count rows, so run them while the project has no users.
 
 Appoint the first admin by hand, in the SQL editor:
 
@@ -107,7 +109,7 @@ Two branches deploy:
 | `develop` (default) | test site: https://dev.skyhood.app, open but not indexed | every merged pull request                           |
 | `main`              | production: https://skyhood.app                          | releases: a pull request from `develop` into `main` |
 
-Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns `dev.skyhood.app` to the Git branch `develop`, and **Settings → Deployment Protection → Exceptions** opens it to people without a Vercel account. Vercel itself lets search engines index such an address, so `vercel.json` sends `X-Robots-Tag: noindex` there. The address is also in the redirect URLs of the test site's Supabase project. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
+Only these two branches are deployed (`git.deploymentEnabled` in each app's `vercel.json`): the free plan limits deployments per day, and every push used one for each app. Look at a pull request locally. To deploy another branch, allow it there in that branch. In Vercel, the production branch is `main`, and **Settings → Domains** assigns `dev.skyhood.app` to the Git branch `develop`, and **Settings → Deployment Protection → Exceptions** opens it to people without a Vercel account. Vercel itself lets search engines index such an address, so `vercel.json` sends `X-Robots-Tag: noindex` there. The address is also in the redirect URLs of the test site's Supabase project. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 
