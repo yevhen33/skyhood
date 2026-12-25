@@ -45,16 +45,29 @@ function defaultConnection(relayOnly: boolean): RTCPeerConnection {
   });
 }
 
-/** Resolves once ICE gathering has finished, so the local description carries every candidate. */
+/** Give up waiting for ICE after this long and send whatever candidates we have. */
+const ICE_GATHER_TIMEOUT_MS = 4000;
+
+/**
+ * Resolves once ICE gathering has finished, so the local description carries every candidate — or
+ * after a timeout, so a stalled gather (e.g. an unreachable relay) can't leave the offer unsent and
+ * the chat stuck on "connecting" forever.
+ */
 function iceComplete(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise(resolve => {
-    const check = (): void => {
-      if (pc.iceGatheringState === 'complete') {
-        pc.removeEventListener('icegatheringstatechange', check);
-        resolve();
-      }
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      pc.removeEventListener('icegatheringstatechange', check);
+      clearTimeout(timer);
+      resolve();
     };
+    const check = (): void => {
+      if (pc.iceGatheringState === 'complete') finish();
+    };
+    const timer = setTimeout(finish, ICE_GATHER_TIMEOUT_MS);
     pc.addEventListener('icegatheringstatechange', check);
   });
 }

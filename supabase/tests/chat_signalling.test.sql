@@ -29,6 +29,16 @@ set local role authenticated;
 select pg_temp.sign_in('a');
 select is(public.signal_peer(pg_temp.id('b'), '{"kind":"offer","sdp":"x"}'::jsonb), 'sent',
   'I can send connection setup to a friend');
+
+-- The server owns "from": a client cannot forge it by putting its own in the body.
+select public.signal_peer(pg_temp.id('b'), ('{"kind":"offer","sdp":"x","from":"' || pg_temp.id('9') || '"}')::jsonb);
+-- Read the stored broadcast as the session role: RLS hides realtime.messages from a signed-in user.
+reset role;
+select results_eq(
+  $$ select payload->>'from' from realtime.messages order by inserted_at desc limit 1 $$,
+  $$ values ('00000000-0000-0000-0000-00000000000a') $$,
+  'the signal is stamped from me, not the forged sender in the body');
+set local role authenticated;
 select is(public.signal_peer(pg_temp.id('9'), '{"kind":"offer","sdp":"x"}'::jsonb), 'unavailable',
   'but not to a stranger');
 select is(public.signal_peer(pg_temp.id('e'), '{"kind":"offer","sdp":"x"}'::jsonb), 'unavailable',

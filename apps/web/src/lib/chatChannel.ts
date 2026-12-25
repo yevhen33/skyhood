@@ -115,15 +115,18 @@ export function openChatChannel(
   // The side that receives the channel may get it already open, with no "open" event to come.
   if (channel.readyState === 'open') handlers.onOpen();
 
-  // Wait until the send buffer drains below the threshold, so a photo can't overflow it.
+  // Wait until the send buffer drains below the threshold, so a photo can't overflow it. Resolves
+  // on close too, so a peer leaving mid-transfer can't leave this (and the sending loop) hanging.
   const drained = (): Promise<void> =>
     new Promise(resolve => {
       channel.bufferedAmountLowThreshold = BUFFER_HIGH;
-      const onLow = (): void => {
-        channel.removeEventListener('bufferedamountlow', onLow);
+      const finish = (): void => {
+        channel.removeEventListener('bufferedamountlow', finish);
+        channel.removeEventListener('close', finish);
         resolve();
       };
-      channel.addEventListener('bufferedamountlow', onLow);
+      channel.addEventListener('bufferedamountlow', finish);
+      channel.addEventListener('close', finish);
     });
 
   return {
