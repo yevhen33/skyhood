@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
-import { watchChatInbox } from '../../api/chat';
+import { signalPeer, watchChatInbox } from '../../api/chat';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
 import { useT } from '../../i18n';
 import { personName } from '../../lib/peopleSchema';
+import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
 import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { ToastArea } from '../ToastArea/ToastArea';
 
@@ -28,9 +29,12 @@ export default function ChatInbox(): ReactElement | null {
   const incoming = useChatStore(state => state.incoming);
   const outgoing = useChatStore(state => state.outgoing);
   const connectedWith = useChatStore(state => state.connectedWith);
+  const role = useChatStore(state => state.role);
+  const status = useChatStore(state => state.status);
   const receiveRequest = useChatStore(state => state.receiveRequest);
   const receiveResponse = useChatStore(state => state.receiveResponse);
   const receiveCancel = useChatStore(state => state.receiveCancel);
+  const setStatus = useChatStore(state => state.setStatus);
   const answer = useChatStore(state => state.answer);
   const withdraw = useChatStore(state => state.withdraw);
   const expireOutgoing = useChatStore(state => state.expireOutgoing);
@@ -38,6 +42,8 @@ export default function ChatInbox(): ReactElement | null {
   const clearIncoming = useChatStore(state => state.clearIncoming);
   const closeConnected = useChatStore(state => state.closeConnected);
   const reset = useChatStore(state => state.reset);
+
+  const sessionRef = useRef<PeerSession | null>(null);
 
   // Listen on the inbox while signed in; forget everything when the user leaves.
   useEffect(() => {
@@ -48,9 +54,35 @@ export default function ChatInbox(): ReactElement | null {
     return watchChatInbox(me, {
       onRequest: receiveRequest,
       onResponse: receiveResponse,
-      onCancel: receiveCancel
+      onCancel: receiveCancel,
+      // Connection setup only reaches the session for the friend it is from.
+      onSignal: (from, signal) => {
+        if (useChatStore.getState().connectedWith === from) sessionRef.current?.deliver(signal);
+      }
     });
   }, [me, receiveRequest, receiveResponse, receiveCancel, reset]);
+
+  // Open the direct WebRTC connection once an ask is accepted (#317).
+  useEffect(() => {
+    if (connectedWith === null || role === null) return;
+    if (!peerConnectionSupported()) {
+      setStatus('failed');
+      return;
+    }
+    const friend = connectedWith;
+    const session = startPeerSession({
+      role,
+      send: signal => void signalPeer(friend, signal),
+      onStatus: setStatus,
+      // The open data channel is used by the text UI (#318).
+      onChannel: () => undefined
+    });
+    sessionRef.current = session;
+    return () => {
+      session.close();
+      sessionRef.current = null;
+    };
+  }, [connectedWith, role, setStatus]);
 
   // Names are fetched only while something is on screen; the cache is shared with the friends page.
   const active = incoming ?? outgoing?.to ?? connectedWith;
@@ -106,7 +138,7 @@ export default function ChatInbox(): ReactElement | null {
           onClose={closeConnected}
           title={t.connected.title(nameOf(connectedWith))}
           closeLabel={t.connected.close}>
-          <p className="text-text-secondary">{t.connected.soon}</p>
+          <p className="text-text-secondary">{t.connected[status]}</p>
         </Dialog>
       )}
 

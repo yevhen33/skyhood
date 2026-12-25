@@ -1,0 +1,114 @@
+import type { PeerSignal } from '../api/chat';
+
+/**
+ * One WebRTC connection between two friends (#317, part of #76). The caller (who asked) makes the
+ * offer and the data channel; the callee answers. ICE candidates are gathered fully and sent inside
+ * the offer and answer, so only two short messages cross the signalling channel. Once the direct
+ * channel is open, messages go browser to browser and never touch the server.
+ */
+
+export type PeerStatus = 'connecting' | 'connected' | 'failed' | 'closed';
+
+export interface PeerSessionOptions {
+  /** The caller asked for the chat; the callee accepted. Only the caller makes the offer. */
+  role: 'caller' | 'callee';
+  /** Sends one piece of setup to the other side (via signal_peer). */
+  send: (signal: PeerSignal) => void;
+  onStatus: (status: PeerStatus) => void;
+  /** The open data channel, for the text UI (#318). */
+  onChannel: (channel: RTCDataChannel) => void;
+  /** Injected in tests; defaults to a real connection with a public STUN server. */
+  createConnection?: () => RTCPeerConnection;
+}
+
+export interface PeerSession {
+  /** Feed in a piece of setup received from the other side. */
+  deliver: (signal: PeerSignal) => void;
+  close: () => void;
+}
+
+const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+/** Whether the browser can make a WebRTC connection at all. */
+export function peerConnectionSupported(): boolean {
+  return typeof RTCPeerConnection !== 'undefined';
+}
+
+function defaultConnection(): RTCPeerConnection {
+  return new RTCPeerConnection({ iceServers: ICE_SERVERS });
+}
+
+/** Resolves once ICE gathering has finished, so the local description carries every candidate. */
+function iceComplete(pc: RTCPeerConnection): Promise<void> {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(resolve => {
+    const check = (): void => {
+      if (pc.iceGatheringState === 'complete') {
+        pc.removeEventListener('icegatheringstatechange', check);
+        resolve();
+      }
+    };
+    pc.addEventListener('icegatheringstatechange', check);
+  });
+}
+
+export function startPeerSession({
+  role,
+  send,
+  onStatus,
+  onChannel,
+  createConnection = defaultConnection
+}: PeerSessionOptions): PeerSession {
+  const pc = createConnection();
+  let closed = false;
+
+  pc.onconnectionstatechange = () => {
+    if (closed) return;
+    switch (pc.connectionState) {
+      case 'connected':
+        onStatus('connected');
+        break;
+      case 'failed':
+        onStatus('failed');
+        break;
+      case 'disconnected':
+      case 'closed':
+        onStatus('closed');
+        break;
+    }
+  };
+
+  const sendLocal = async (kind: 'offer' | 'answer'): Promise<void> => {
+    await iceComplete(pc);
+    if (!closed && pc.localDescription) send({ kind, sdp: pc.localDescription.sdp });
+  };
+
+  if (role === 'caller') {
+    onChannel(pc.createDataChannel('chat'));
+    void (async () => {
+      await pc.setLocalDescription(await pc.createOffer());
+      await sendLocal('offer');
+    })().catch(() => onStatus('failed'));
+  } else {
+    pc.ondatachannel = event => onChannel(event.channel);
+  }
+
+  const deliver = async (signal: PeerSignal): Promise<void> => {
+    if (closed) return;
+    if (signal.kind === 'offer' && role === 'callee') {
+      await pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await sendLocal('answer');
+    } else if (signal.kind === 'answer' && role === 'caller') {
+      await pc.setRemoteDescription({ type: 'answer', sdp: signal.sdp });
+    }
+  };
+
+  return {
+    deliver: signal => void deliver(signal).catch(() => onStatus('failed')),
+    close: () => {
+      closed = true;
+      pc.close();
+    }
+  };
+}

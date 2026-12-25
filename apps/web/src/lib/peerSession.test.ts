@@ -1,0 +1,117 @@
+import type { PeerSignal } from '../api/chat';
+import { startPeerSession } from './peerSession';
+
+/** A WebRTC connection reduced to what peerSession uses. ICE is "complete" at once. */
+function fakeConnection() {
+  const pc = {
+    connectionState: 'new' as RTCPeerConnectionState,
+    iceGatheringState: 'complete' as RTCIceGatheringState,
+    localDescription: null as { sdp: string } | null,
+    remote: null as { type: string; sdp: string } | null,
+    onconnectionstatechange: null as (() => void) | null,
+    ondatachannel: null as ((event: { channel: unknown }) => void) | null,
+    createDataChannel: vi.fn((label: string) => ({ label })),
+    createOffer: vi.fn(() => Promise.resolve({ type: 'offer', sdp: 'local-offer' })),
+    createAnswer: vi.fn(() => Promise.resolve({ type: 'answer', sdp: 'local-answer' })),
+    setLocalDescription: vi.fn((desc: { sdp: string }) => {
+      pc.localDescription = { sdp: desc.sdp };
+      return Promise.resolve();
+    }),
+    setRemoteDescription: vi.fn((desc: { type: string; sdp: string }) => {
+      pc.remote = desc;
+      return Promise.resolve();
+    }),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    close: vi.fn(),
+    // Test helper: fire a connection-state change.
+    becomes: (state: RTCPeerConnectionState) => {
+      pc.connectionState = state;
+      pc.onconnectionstatechange?.();
+    }
+  };
+  return pc;
+}
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+describe('startPeerSession', () => {
+  it('as the caller, makes the data channel and sends an offer', async () => {
+    const pc = fakeConnection();
+    const send = vi.fn();
+    const onChannel = vi.fn();
+    const session = startPeerSession({
+      role: 'caller',
+      send,
+      onStatus: vi.fn(),
+      onChannel,
+      createConnection: () => pc as unknown as RTCPeerConnection
+    });
+    await flush();
+
+    expect(pc.createDataChannel).toHaveBeenCalledWith('chat');
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+    expect(send).toHaveBeenCalledWith({ kind: 'offer', sdp: 'local-offer' });
+
+    const answer: PeerSignal = { kind: 'answer', sdp: 'their-answer' };
+    session.deliver(answer);
+    await flush();
+    expect(pc.remote).toEqual({ type: 'answer', sdp: 'their-answer' });
+  });
+
+  it('as the callee, answers an offer and never makes its own offer', async () => {
+    const pc = fakeConnection();
+    const send = vi.fn();
+    const session = startPeerSession({
+      role: 'callee',
+      send,
+      onStatus: vi.fn(),
+      onChannel: vi.fn(),
+      createConnection: () => pc as unknown as RTCPeerConnection
+    });
+    await flush();
+    expect(send).not.toHaveBeenCalled();
+    expect(pc.createDataChannel).not.toHaveBeenCalled();
+
+    session.deliver({ kind: 'offer', sdp: 'their-offer' });
+    await flush();
+    expect(pc.remote).toEqual({ type: 'offer', sdp: 'their-offer' });
+    expect(send).toHaveBeenCalledWith({ kind: 'answer', sdp: 'local-answer' });
+  });
+
+  it('receives the data channel the caller opens', () => {
+    const pc = fakeConnection();
+    const onChannel = vi.fn();
+    startPeerSession({
+      role: 'callee',
+      send: vi.fn(),
+      onStatus: vi.fn(),
+      onChannel,
+      createConnection: () => pc as unknown as RTCPeerConnection
+    });
+    pc.ondatachannel?.({ channel: { label: 'chat' } });
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+  });
+
+  it('reports connection status', () => {
+    const pc = fakeConnection();
+    const onStatus = vi.fn();
+    const session = startPeerSession({
+      role: 'callee',
+      send: vi.fn(),
+      onStatus,
+      onChannel: vi.fn(),
+      createConnection: () => pc as unknown as RTCPeerConnection
+    });
+    pc.becomes('connected');
+    expect(onStatus).toHaveBeenCalledWith('connected');
+    pc.becomes('failed');
+    expect(onStatus).toHaveBeenCalledWith('failed');
+
+    session.close();
+    expect(pc.close).toHaveBeenCalled();
+    onStatus.mockClear();
+    pc.becomes('connected');
+    expect(onStatus).not.toHaveBeenCalled();
+  });
+});

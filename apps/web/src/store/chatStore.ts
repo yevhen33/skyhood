@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { cancelChat, requestChat, respondChat } from '../api/chat';
+import type { PeerStatus } from '../lib/peerSession';
 
 /**
  * The state of asking a friend for a chat (#316, part of #76). Kept only in memory and never
@@ -21,13 +22,18 @@ interface ChatState {
   incoming: string | null;
   /** The user's own ask to a friend, and how it stands. */
   outgoing: Outgoing | null;
-  /** A connected chat. A stub until the WebRTC data channel lands (#317). */
+  /** The friend the user is in a chat with, once an ask is accepted. */
   connectedWith: string | null;
+  /** Who makes the WebRTC offer: the caller asked, the callee accepted (#317). */
+  role: 'caller' | 'callee' | null;
+  /** How the direct connection to that friend stands. */
+  status: PeerStatus;
 
   // Driven by the inbox channel (ChatInbox).
   receiveRequest: (from: string) => void;
   receiveResponse: (from: string, accepted: boolean) => void;
   receiveCancel: (from: string) => void;
+  setStatus: (status: PeerStatus) => void;
 
   /** Ask a friend. Ignored while another ask is already waiting. */
   ask: (friend: string) => Promise<void>;
@@ -48,6 +54,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   incoming: null,
   outgoing: null,
   connectedWith: null,
+  role: null,
+  status: 'connecting',
 
   receiveRequest: from => {
     // One ask at a time, and never while connected: a busy user leaves the sender to time out.
@@ -57,11 +65,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
   receiveResponse: (from, accepted) => {
     const { outgoing } = get();
     if (outgoing?.to !== from || outgoing.status !== 'pending') return;
-    if (accepted) set({ outgoing: null, connectedWith: from });
+    // The user asked, so the user makes the offer: the caller.
+    if (accepted)
+      set({ outgoing: null, connectedWith: from, role: 'caller', status: 'connecting' });
     else set({ outgoing: { to: from, status: 'declined' } });
   },
   receiveCancel: from => {
     if (get().incoming === from) set({ incoming: null });
+  },
+  setStatus: status => {
+    if (get().connectedWith !== null) set({ status });
   },
 
   ask: async friend => {
@@ -88,7 +101,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   answer: async accept => {
     const from = get().incoming;
     if (from === null) return;
-    set({ incoming: null, connectedWith: accept ? from : get().connectedWith });
+    // The user accepted someone else's ask, so the user answers the offer: the callee.
+    if (accept) set({ incoming: null, connectedWith: from, role: 'callee', status: 'connecting' });
+    else set({ incoming: null });
     try {
       await respondChat(from, accept);
     } catch {
@@ -116,6 +131,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   clearOutgoing: () => set({ outgoing: null }),
   clearIncoming: () => set({ incoming: null }),
-  closeConnected: () => set({ connectedWith: null }),
-  reset: () => set({ incoming: null, outgoing: null, connectedWith: null })
+  closeConnected: () => set({ connectedWith: null, role: null, status: 'connecting' }),
+  reset: () =>
+    set({ incoming: null, outgoing: null, connectedWith: null, role: null, status: 'connecting' })
 }));

@@ -50,13 +50,27 @@ export async function cancelChat(friend: string): Promise<ChatOutcome> {
   return outcome(await supabase.rpc('cancel_chat', { friend }));
 }
 
+/** One piece of WebRTC connection setup (an offer or an answer) for a friend (#317). */
+export type PeerSignal = { kind: 'offer'; sdp: string } | { kind: 'answer'; sdp: string };
+
+export async function signalPeer(friend: string, signal: PeerSignal): Promise<ChatOutcome> {
+  const supabase = await getSupabase();
+  return outcome(await supabase.rpc('signal_peer', { friend, body: signal }));
+}
+
 const fromSchema = z.object({ from: z.string() });
 const responseSchema = z.object({ from: z.string(), accepted: z.boolean() });
+const signalSchema = z.object({
+  from: z.string(),
+  kind: z.enum(['offer', 'answer']),
+  sdp: z.string()
+});
 
 export interface ChatInboxHandlers {
   onRequest: (from: string) => void;
   onResponse: (from: string, accepted: boolean) => void;
   onCancel: (from: string) => void;
+  onSignal: (from: string, signal: PeerSignal) => void;
 }
 
 /**
@@ -85,6 +99,13 @@ export function watchChatInbox(me: string, handlers: ChatInboxHandlers): () => v
         .on('broadcast', { event: 'chat_cancelled' }, ({ payload }) => {
           const parsed = fromSchema.safeParse(payload);
           if (parsed.success) handlers.onCancel(parsed.data.from);
+        })
+        .on('broadcast', { event: 'chat_signal' }, ({ payload }) => {
+          const parsed = signalSchema.safeParse(payload);
+          if (parsed.success) {
+            const { from, kind, sdp } = parsed.data;
+            handlers.onSignal(from, { kind, sdp });
+          }
         })
         .subscribe();
     })
