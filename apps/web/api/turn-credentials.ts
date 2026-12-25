@@ -35,6 +35,9 @@ export function buildIceServers(env: TurnConfig, nowSeconds: number): IceServer[
   const secret = env.TURN_SECRET;
   if (urls && urls.length > 0 && secret) {
     const username = String(nowSeconds + TTL_SECONDS);
+    // HMAC-SHA1 is fixed by the TURN REST scheme (draft-uberti-behave-turn-rest) that coturn
+    // implements, so it must stay SHA1 to interoperate. It is a keyed MAC over a public expiry
+    // timestamp, not a hash of anything secret, so SHA1 here is not a weakness.
     const credential = createHmac('sha1', secret).update(username).digest('base64');
     servers.push({ urls, username, credential });
   }
