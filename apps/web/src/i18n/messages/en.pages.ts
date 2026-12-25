@@ -572,7 +572,7 @@ export const enPages = {
       emailsAfter:
         ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted. We remember the language you first signed in with, to write in it.',
       newsletter:
-        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. If our staff delete your account, we keep your address for up to a day, to tell you.',
+        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. Only the random key of your unsubscribe link stays until the account is deleted, so that the links in old emails keep working. If our staff delete your account, we keep your address for up to a day, to tell you.',
       storageBefore: 'The data is kept in a database at ',
       storageAfter: ', which processes it on our behalf.',
       session: (key: string) =>

@@ -47,7 +47,6 @@ create table public.newsletters (
   -- {"en": {"subject": "…", "body": "…"}, "uk": …, "ru": …}, checked by save_newsletter().
   texts jsonb not null,
   created_by uuid references public.profiles (id) on delete set null,
-  updated_at timestamptz not null default now(),
   started_at timestamptz,
   recipients integer not null default 0,
   sent integer not null default 0
@@ -78,10 +77,29 @@ create index newsletter_deliveries_waiting_idx on private.newsletter_deliveries 
 create index newsletter_deliveries_claimed_idx on private.newsletter_deliveries (claimed_at);
 alter table private.newsletter_deliveries enable row level security;
 
--- For unsubscribing without signing in. A new consent gets a new one.
-alter table public.newsletter_consents add column token uuid not null unique default gen_random_uuid();
-revoke select on public.newsletter_consents from authenticated;
-grant select (user_id, language, agreed_at) on public.newsletter_consents to authenticated;
+-- For unsubscribing without signing in. Outlives the consent: after a new one, the links in old emails
+-- must still work.
+create table private.unsubscribe_keys (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  token uuid not null unique default gen_random_uuid()
+);
+alter table private.unsubscribe_keys enable row level security;
+
+-- Whoever left before their email went out is no recipient: the progress can reach the end.
+create function private.uncount_recipient()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.newsletters set recipients = recipients - 1 where id = old.newsletter_id;
+  return old;
+end;
+$$;
+create trigger uncount_recipient after delete on private.newsletter_deliveries
+  for each row when (old.sent_at is null and not old.is_test)
+  execute function private.uncount_recipient();
 
 create function private.forget_newsletter_deliveries()
 returns trigger
@@ -103,7 +121,8 @@ language sql
 security definer
 set search_path = ''
 as $$
-  delete from public.newsletter_consents c where c.token = unsubscribe_newsletter.token;
+  delete from public.newsletter_consents c using private.unsubscribe_keys k
+  where k.token = unsubscribe_newsletter.token and c.user_id = k.user_id;
 $$;
 
 -- The queue
@@ -120,14 +139,16 @@ as $$
   where not is_test and claimed_at > now() - interval '24 hours';
 $$;
 
--- An email whose sender stopped is free again after 15 minutes, five times at most.
+-- An email that wasn't confirmed is free again after 15 minutes, then 1, 4 and 16 hours. So the tries
+-- outlast a used up daily limit, but not the 24 hours in which Resend recognises a repeated email.
 create function private.can_claim(claimed_at timestamptz, attempts integer)
 returns boolean
 language sql
 stable
 set search_path = ''
 as $$
-  select attempts < 5 and (claimed_at is null or claimed_at < now() - interval '15 minutes');
+  select claimed_at is null
+    or (attempts < 5 and claimed_at < now() - interval '15 minutes' * power(4, attempts - 1));
 $$;
 
 -- What can be sent now: tests, and news to people who still agree and aren't restricted.
@@ -147,6 +168,16 @@ as $$
     ));
 $$;
 
+-- The privacy page promises a day at most. Doesn't depend on whether emails can be sent.
+create function private.drop_old_notices()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from private.account_notices where created_at < now() - interval '23 hours';
+$$;
+
 -- Returns up to `batch` emails and claims them, notices first.
 create function private.claim_emails(batch integer)
 returns jsonb
@@ -161,15 +192,15 @@ begin
   -- Two senders at once would both see the same quota.
   perform pg_advisory_xact_lock(hashtext('claim_emails'));
 
-  -- Lifted, run out or changed in the meantime, or a day old.
+  perform private.drop_old_notices();
+  -- Lifted, run out or changed in the meantime.
   delete from private.account_notices n
-  where n.created_at < now() - interval '1 day'
-    or (n.kind <> 'removed' and not exists (
-      select 1 from public.user_access a
-      where a.user_id = n.user_id and a.status = n.kind
-        and a.suspended_until is not distinct from n.suspended_until
-        and (a.suspended_until is null or a.suspended_until > now())
-    ));
+  where n.kind <> 'removed' and not exists (
+    select 1 from public.user_access a
+    where a.user_id = n.user_id and a.status = n.kind
+      and a.suspended_until is not distinct from n.suspended_until
+      and (a.suspended_until is null or a.suspended_until > now())
+  );
 
   with picked as (
     select id from private.account_notices
@@ -187,27 +218,39 @@ begin
   from claimed c left join auth.users u on u.id = c.user_id;
 
   with waiting as (
-    select w.id, w.is_test, row_number() over (partition by w.is_test order by w.newsletter_id, w.id) as place
+    -- A second try is in the quota already, and waiting for a new one could bring the email twice.
+    select w.id, w.is_test or w.claimed_at is not null as is_free,
+      row_number() over (
+        partition by w.is_test or w.claimed_at is not null order by w.newsletter_id, w.id
+      ) as place
     from private.waiting_deliveries() w
   ), picked as (
     select id from waiting
-    where is_test or place <= private.newsletter_quota_left()
-    order by is_test desc, place
+    where is_free or place <= private.newsletter_quota_left()
+    order by is_free desc, place
     limit greatest(0, batch - jsonb_array_length(notices))
   ), claimed as (
     update private.newsletter_deliveries d set claimed_at = now(), attempts = d.attempts + 1
     from picked where d.id = picked.id
     returning d.*
+  ), new_keys as (
+    insert into private.unsubscribe_keys (user_id) select user_id from claimed
+    on conflict (user_id) do nothing
+    returning user_id, token
+  ), keys as (
+    select user_id, token from new_keys
+    union
+    select user_id, token from private.unsubscribe_keys
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', c.id, 'kind', 'news', 'email', u.email, 'language', c.language,
     'subject', n.texts -> c.language ->> 'subject', 'body', n.texts -> c.language ->> 'body',
-    'token', case when not c.is_test then consent.token end
+    'token', case when not c.is_test then k.token end
   )), '[]') into news
   from claimed c
   join auth.users u on u.id = c.user_id
   join public.newsletters n on n.id = c.newsletter_id
-  left join public.newsletter_consents consent on consent.user_id = c.user_id;
+  join keys k on k.user_id = c.user_id;
 
   return notices || news;
 end;
@@ -221,7 +264,7 @@ set search_path = ''
 as $$
   delete from private.account_notices where id = any (sent_ids);
   with done as (
-    update private.newsletter_deliveries set sent_at = clock_timestamp()
+    update private.newsletter_deliveries set sent_at = now()
     where id = any (sent_ids) and sent_at is null
     returning newsletter_id, is_test
   )
@@ -242,29 +285,32 @@ declare
   check_url text;
   check_secret text;
 begin
-  select decrypted_secret into check_url from vault.decrypted_secrets where name = 'push_check_url';
-  select decrypted_secret into check_secret
-  from vault.decrypted_secrets where name = 'push_check_secret';
-  if check_url is null or check_secret is null then
-    return;
-  end if;
-  if not exists (select 1 from private.account_notices n where private.can_claim(n.claimed_at, n.attempts))
-    and not exists (
-      select 1 from private.waiting_deliveries() w
-      where w.is_test or private.newsletter_quota_left() > 0
-    ) then
-    return;
-  end if;
-  perform net.http_post(
-    url := regexp_replace(check_url, '/api/push-check/?$', '/api/send-emails'),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json', 'Authorization', 'Bearer ' || check_secret
-    ),
-    timeout_milliseconds := 60000
-  );
-exception when others then
-  -- An email is never a reason to undo a decision; the schedule tries again.
-  raise warning 'Requesting emails failed: %', sqlerrm;
+  perform private.drop_old_notices();
+  begin
+    select decrypted_secret into check_url from vault.decrypted_secrets where name = 'push_check_url';
+    select decrypted_secret into check_secret
+    from vault.decrypted_secrets where name = 'push_check_secret';
+    if check_url is null or check_secret is null then
+      return;
+    end if;
+    if not exists (select 1 from private.account_notices n where private.can_claim(n.claimed_at, n.attempts))
+      and not exists (
+        select 1 from private.waiting_deliveries() w
+        where w.is_test or w.claimed_at is not null or private.newsletter_quota_left() > 0
+      ) then
+      return;
+    end if;
+    perform net.http_post(
+      url := regexp_replace(check_url, '/api/push-check/?$', '/api/send-emails'),
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json', 'Authorization', 'Bearer ' || check_secret
+      ),
+      timeout_milliseconds := 60000
+    );
+  exception when others then
+    -- An email is never a reason to undo a decision; the schedule tries again.
+    raise warning 'Requesting emails failed: %', sqlerrm;
+  end;
 end;
 $$;
 
@@ -349,7 +395,7 @@ begin
 end;
 $$;
 
--- Saves the draft. The time changes only with the texts: a test sent before still counts.
+-- Saves the draft. A test counts only for the texts it was sent with.
 create function private.save_newsletter(texts jsonb)
 returns bigint
 language plpgsql
@@ -358,15 +404,18 @@ set search_path = ''
 as $$
 declare
   clean jsonb;
+  before jsonb;
   draft bigint;
 begin
   perform private.require_admin();
   clean := private.check_newsletter_texts(texts);
+  select n.texts into before from public.newsletters n where n.started_at is null for update;
   insert into public.newsletters as n (texts, created_by) values (clean, auth.uid())
-  on conflict ((true)) where started_at is null do update set
-    texts = excluded.texts,
-    updated_at = case when n.texts = excluded.texts then n.updated_at else clock_timestamp() end
+  on conflict ((true)) where started_at is null do update set texts = excluded.texts
   returning id into draft;
+  if before is distinct from clean then
+    delete from private.newsletter_deliveries where newsletter_id = draft and is_test;
+  end if;
   return draft;
 end;
 $$;
@@ -400,9 +449,8 @@ declare
 begin
   perform 1 from public.newsletters where id = draft and started_at is null for update;
   if not found or (
-    select count(*) from private.newsletter_deliveries d
-    join public.newsletters n on n.id = d.newsletter_id
-    where n.id = draft and d.is_test and d.sent_at >= n.updated_at
+    select count(*) from private.newsletter_deliveries
+    where newsletter_id = draft and is_test and sent_at is not null
   ) < 3 then
     raise exception using errcode = 'PT409', message = 'test_first';
   end if;

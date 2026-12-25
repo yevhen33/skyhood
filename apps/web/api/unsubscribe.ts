@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!response.ok) throw new Error(`The database answered with status ${response.status}`);
-    // The same for a token that is gone: the person gets no news either way.
+    // The same for an unknown key: its account is deleted, or its news were off already.
     return new Response(null, { status: 204, headers: NO_STORE });
   } catch (error) {
     console.error('Unsubscribing failed', error);

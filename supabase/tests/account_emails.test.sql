@@ -22,11 +22,11 @@ insert into public.newsletter_consents (user_id, language) values (pg_temp.id('c
 update public.user_access set status = 'banned' where user_id in (pg_temp.id('c'), pg_temp.id('d'));
 
 set local role anon;
-select throws_ok('select user_id from newsletter_consents', '42501', null, 'guests see no consents');
+select throws_ok('select * from newsletter_consents', '42501', null, 'guests see no consents');
 
 set local role authenticated;
 select pg_temp.sign_in('a');
-select is_empty('select user_id from newsletter_consents', 'nobody has agreed by default');
+select is_empty('select * from newsletter_consents', 'nobody has agreed by default');
 select lives_ok($$ insert into newsletter_consents (language) values ('ru') $$, 'a agrees');
 select results_eq('select user_id, language, agreed_at from newsletter_consents',
   $$ values (pg_temp.id('a'), 'ru', now()) $$, 'and sees only their own consent, with its date');
@@ -52,10 +52,10 @@ select throws_ok($$ insert into newsletter_consents (language) values ('en') $$,
   'a banned person cannot agree');
 select pg_temp.sign_in('c');
 delete from newsletter_consents;
-select is_empty('select user_id from newsletter_consents', 'but can withdraw');
+select is_empty('select * from newsletter_consents', 'but can withdraw');
 
 select pg_temp.sign_in('a');
-select isnt_empty('select user_id from newsletter_consents', 'others cannot withdraw it');
+select isnt_empty('select * from newsletter_consents', 'others cannot withdraw it');
 
 set local role service_role;
 select lives_ok($$ insert into welcome_emails (user_id) values (pg_temp.id('a')) $$, 'the server claims');
@@ -65,7 +65,7 @@ select lives_ok($$ delete from welcome_emails where user_id = pg_temp.id('a') $$
 
 set local role postgres;
 delete from auth.users where id = pg_temp.id('a');
-select is_empty('select user_id from newsletter_consents', 'the consent goes with the account');
+select is_empty('select * from newsletter_consents', 'the consent goes with the account');
 
 select * from finish();
 rollback;

@@ -48,7 +48,7 @@ select throws_ok($$ select public.unsubscribe_newsletter(gen_random_uuid()) $$, 
   'and unsubscribes by token');
 select throws_ok($$ select public.save_newsletter(pg_temp.texts('x')) $$, 'PT403', 'not_staff',
   'a user writes no news');
-select throws_ok('select token from public.newsletter_consents', '42501', null, 'nobody reads tokens');
+select throws_ok('select * from private.unsubscribe_keys', '42501', null, 'nobody reads the keys');
 select throws_ok('select * from private.account_notices', '42501', null, 'or the queue');
 select pg_temp.sign_in('m');
 select throws_ok($$ select public.start_newsletter(pg_temp.texts('x')) $$, 'PT403', 'not_allowed',
@@ -76,6 +76,15 @@ set local role postgres;
 update private.account_notices set claimed_at = now() - interval '16 minutes';
 set local role service_role;
 select is(pg_temp.claim(10), 2, 'free again when the sender stopped');
+select is(pg_temp.claim(10), 0, 'not at once');
+set local role postgres;
+update private.account_notices set claimed_at = now() - interval '16 minutes';
+set local role service_role;
+select is(pg_temp.claim(10), 0, 'and later after a second failure');
+set local role postgres;
+update private.account_notices set claimed_at = now() - interval '61 minutes';
+set local role service_role;
+select is(pg_temp.claim(10), 2, 'in an hour');
 select pg_temp.finish();
 set local role postgres;
 select is_empty('select * from private.account_notices', 'sent ones are deleted');
@@ -99,11 +108,9 @@ select is(pg_temp.claim(10), 1, 'a deleted account is announced');
 select results_eq($$ select item ->> 'kind', item ->> 'email' from claimed $$,
   $$ values ('removed', 'v@example.com') $$, 'to its last address');
 set local role postgres;
-update private.account_notices set created_at = now() - interval '25 hours';
-set local role service_role;
-select is(pg_temp.claim(10), 0, 'which is forgotten');
-set local role postgres;
-select is_empty('select * from private.account_notices', 'after a day at most');
+update private.account_notices set created_at = now() - interval '25 hours', attempts = 5;
+select private.request_emails();
+select is_empty('select * from private.account_notices', 'which is forgotten after a day, even when nothing can be sent');
 
 -- News
 set local role authenticated;
@@ -125,6 +132,25 @@ select pg_temp.finish();
 set local role authenticated;
 select throws_ok($$ select public.start_newsletter(pg_temp.texts('Other')) $$, 'PT409', 'test_first',
   'other texts need another test');
+select public.save_newsletter(pg_temp.texts('Other'));
+select public.save_newsletter(pg_temp.texts('News'));
+select throws_ok($$ select public.start_newsletter(pg_temp.texts('News')) $$, 'PT409', 'test_first',
+  'also after a change that was undone');
+select public.test_newsletter(pg_temp.texts('News'));
+set local role service_role;
+select pg_temp.claim(10);
+set local role authenticated;
+select public.save_newsletter(pg_temp.texts('Other'));
+set local role service_role;
+select pg_temp.finish();
+set local role authenticated;
+select throws_ok($$ select public.start_newsletter(pg_temp.texts('Other')) $$, 'PT409', 'test_first',
+  'a change while the test is on its way needs a new one');
+select public.test_newsletter(pg_temp.texts('News'));
+set local role service_role;
+select pg_temp.claim(10);
+select pg_temp.finish();
+set local role authenticated;
 select throws_ok($$ select public.start_newsletter(pg_temp.texts('News')) $$, 'PT409', 'no_subscribers',
   'without subscribers nothing starts');
 
@@ -151,10 +177,12 @@ select pg_temp.finish();
 select pg_temp.finish();
 set local role postgres;
 select results_eq('select recipients, sent from public.newsletters where started_at is not null',
-  $$ values (3, 1) $$, 'counted once');
+  $$ values (2, 1) $$, 'counted once, without the one who left');
+delete from public.newsletter_consents where user_id = pg_temp.id('u');
+insert into public.newsletter_consents (user_id, language) values (pg_temp.id('u'), 'uk');
 select public.unsubscribe_newsletter((select (item ->> 'token')::uuid from claimed));
 select is_empty(format('select * from public.newsletter_consents where user_id = %L', pg_temp.id('u')),
-  'the token of the email unsubscribes');
+  'the key of an email unsubscribes, also from a consent given later');
 
 -- The daily limit
 insert into auth.users (id, email)
@@ -169,6 +197,11 @@ set local role service_role;
 -- One of the 50 went to u, whose row is gone with the consent.
 select is(pg_temp.claim(100), 50, 'at most 50 a day');
 select is(pg_temp.claim(100), 0, 'the rest wait for tomorrow');
+set local role postgres;
+update private.newsletter_deliveries set claimed_at = now() - interval '16 minutes' where sent_at is null
+  and claimed_at is not null;
+set local role service_role;
+select is(pg_temp.claim(100), 50, 'but unconfirmed ones are tried again the same day');
 
 select * from finish();
 rollback;

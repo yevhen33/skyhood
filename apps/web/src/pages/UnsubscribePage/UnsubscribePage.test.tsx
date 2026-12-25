@@ -27,6 +27,7 @@ it('unsubscribes only after a click, and can try again', async () => {
   const button = await screen.findByRole('button', { name: 'Unsubscribe' });
   const calls = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/unsubscribe'));
   expect(calls()).toHaveLength(0);
+  await userEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
 
   await userEvent.click(button);
   expect(await screen.findByText(/That didn't work/)).toBeVisible();
