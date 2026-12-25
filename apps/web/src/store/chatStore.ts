@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { cancelChat, requestChat, respondChat } from '../api/chat';
+import { cleanMessage, type ChatChannel } from '../lib/chatChannel';
 import type { PeerStatus } from '../lib/peerSession';
 
 /**
- * The state of asking a friend for a chat (#316, part of #76). Kept only in memory and never
- * persisted: closing the tab forgets everything. Messages themselves will travel peer-to-peer over
- * WebRTC in a later slice (#317); this store only tracks the ask, the answer and the cancel.
+ * The state of a chat with a friend (#76). Kept only in memory and never persisted: closing the tab
+ * forgets everything, messages included. It tracks the ask and its answer, the direct WebRTC
+ * connection, and the text going back and forth over that connection (which never touches a server).
  */
 
 /** How the user's own ask stands. */
@@ -16,6 +17,16 @@ export interface Outgoing {
   to: string;
   status: OutgoingStatus;
 }
+
+/** One line in the conversation, kept only while the chat is open. */
+export interface ChatMessage {
+  id: number;
+  /** True for the user's own lines, false for the friend's. */
+  mine: boolean;
+  text: string;
+}
+
+let nextMessageId = 0;
 
 interface ChatState {
   /** A friend asking the user to chat, waiting for an answer. One at a time. */
@@ -28,12 +39,30 @@ interface ChatState {
   role: 'caller' | 'callee' | null;
   /** How the direct connection to that friend stands. */
   status: PeerStatus;
+  /** The conversation so far, newest last. Emptied when the chat closes. */
+  messages: ChatMessage[];
+  /** True while the friend is typing; cleared by a message or a short pause. */
+  peerTyping: boolean;
+  /** Bumped on every typing hint from the friend, so the UI can restart its hide timer. */
+  typingTick: number;
+  /** The open text channel to the friend, or null before it opens (#318). */
+  channel: ChatChannel | null;
 
   // Driven by the inbox channel (ChatInbox).
   receiveRequest: (from: string) => void;
   receiveResponse: (from: string, accepted: boolean) => void;
   receiveCancel: (from: string) => void;
   setStatus: (status: PeerStatus) => void;
+
+  // The direct text channel (ChatInbox wires it to the connection).
+  attachChannel: (channel: ChatChannel) => void;
+  sendMessage: (text: string) => void;
+  notifyTyping: () => void;
+  receiveMessage: (text: string) => void;
+  markPeerTyping: () => void;
+  clearPeerTyping: () => void;
+  /** End the chat: tell the friend, then close it here. */
+  endChat: () => void;
 
   /** Ask a friend. Ignored while another ask is already waiting. */
   ask: (friend: string) => Promise<void>;
@@ -56,6 +85,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   connectedWith: null,
   role: null,
   status: 'connecting',
+  messages: [],
+  peerTyping: false,
+  typingTick: 0,
+  channel: null,
 
   receiveRequest: from => {
     // One ask at a time, and never while connected: a busy user leaves the sender to time out.
@@ -75,6 +108,33 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   setStatus: status => {
     if (get().connectedWith !== null) set({ status });
+  },
+
+  attachChannel: channel => set({ channel }),
+  sendMessage: text => {
+    const clean = cleanMessage(text);
+    if (!clean) return;
+    const { channel } = get();
+    if (!channel) return;
+    channel.sendText(clean);
+    set(state => ({
+      messages: [...state.messages, { id: nextMessageId++, mine: true, text: clean }]
+    }));
+  },
+  notifyTyping: () => get().channel?.sendTyping(),
+  receiveMessage: text => {
+    const clean = cleanMessage(text);
+    if (!clean) return;
+    set(state => ({
+      messages: [...state.messages, { id: nextMessageId++, mine: false, text: clean }],
+      peerTyping: false
+    }));
+  },
+  markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
+  clearPeerTyping: () => set({ peerTyping: false }),
+  endChat: () => {
+    get().channel?.end();
+    get().closeConnected();
   },
 
   ask: async friend => {
@@ -131,7 +191,28 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   clearOutgoing: () => set({ outgoing: null }),
   clearIncoming: () => set({ incoming: null }),
-  closeConnected: () => set({ connectedWith: null, role: null, status: 'connecting' }),
-  reset: () =>
-    set({ incoming: null, outgoing: null, connectedWith: null, role: null, status: 'connecting' })
+  closeConnected: () => {
+    get().channel?.close();
+    set({
+      connectedWith: null,
+      role: null,
+      status: 'connecting',
+      messages: [],
+      peerTyping: false,
+      channel: null
+    });
+  },
+  reset: () => {
+    get().channel?.close();
+    set({
+      incoming: null,
+      outgoing: null,
+      connectedWith: null,
+      role: null,
+      status: 'connecting',
+      messages: [],
+      peerTyping: false,
+      channel: null
+    });
+  }
 }));

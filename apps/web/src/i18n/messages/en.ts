@@ -77,6 +77,14 @@ export const en = {
       failed: 'Could not connect. Try again later.',
       closed: 'The connection ended.',
       close: 'Close'
+    },
+    window: {
+      log: (name: string) => `Chat with ${name}`,
+      empty: 'Say hello. Messages are not saved anywhere.',
+      typing: (name: string) => `${name} is typing…`,
+      placeholder: 'Write a message',
+      send: 'Send',
+      end: 'End'
     }
   },
 
