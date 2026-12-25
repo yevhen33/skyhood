@@ -1,5 +1,12 @@
 import { getSupabase } from './supabase';
-import { cancelChat, requestChat, respondChat, watchChatInbox, ChatError } from './chat';
+import {
+  cancelChat,
+  requestChat,
+  respondChat,
+  signalPeer,
+  watchChatInbox,
+  ChatError
+} from './chat';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
 
@@ -79,12 +86,23 @@ describe('chat', () => {
     expect(client.rpc).toHaveBeenCalledWith('cancel_chat', { friend: 'friend-1' });
   });
 
+  it('sends WebRTC connection setup to a friend', async () => {
+    const client = fakeClient();
+    client.rpc.mockResolvedValue({ data: 'sent', error: null, status: 200 });
+    await signalPeer('friend-1', { kind: 'offer', sdp: 'local-offer' });
+    expect(client.rpc).toHaveBeenCalledWith('signal_peer', {
+      friend: 'friend-1',
+      body: { kind: 'offer', sdp: 'local-offer' }
+    });
+  });
+
   it('listens on the user own private channel and dispatches events', async () => {
     const client = fakeClient();
     const onRequest = vi.fn();
     const onResponse = vi.fn();
     const onCancel = vi.fn();
-    const stop = watchChatInbox('me-1', { onRequest, onResponse, onCancel });
+    const onSignal = vi.fn();
+    const stop = watchChatInbox('me-1', { onRequest, onResponse, onCancel, onSignal });
     await flush();
 
     const channel = client.channels.at(0);
@@ -98,6 +116,8 @@ describe('chat', () => {
     expect(onResponse).toHaveBeenCalledWith('friend-1', true);
     channel.emit('chat_cancelled', { from: 'friend-1' });
     expect(onCancel).toHaveBeenCalledWith('friend-1');
+    channel.emit('chat_signal', { from: 'friend-1', kind: 'offer', sdp: 'their-offer' });
+    expect(onSignal).toHaveBeenCalledWith('friend-1', { kind: 'offer', sdp: 'their-offer' });
 
     stop();
     await flush();
@@ -107,7 +127,12 @@ describe('chat', () => {
   it('ignores a malformed payload', async () => {
     const client = fakeClient();
     const onRequest = vi.fn();
-    watchChatInbox('me-1', { onRequest, onResponse: vi.fn(), onCancel: vi.fn() });
+    watchChatInbox('me-1', {
+      onRequest,
+      onResponse: vi.fn(),
+      onCancel: vi.fn(),
+      onSignal: vi.fn()
+    });
     await flush();
     const channel = client.channels.at(0);
     if (!channel) throw new Error('the inbox channel was not created');

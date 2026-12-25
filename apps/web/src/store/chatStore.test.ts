@@ -54,6 +54,8 @@ describe('chatStore', () => {
     useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
     get().receiveResponse('friend-1', true);
     expect(get().connectedWith).toBe('friend-1');
+    expect(get().role).toBe('caller');
+    expect(get().status).toBe('connecting');
     expect(get().outgoing).toBeNull();
 
     get().reset();
@@ -90,6 +92,7 @@ describe('chatStore', () => {
     await get().answer(true);
     expect(get().incoming).toBeNull();
     expect(get().connectedWith).toBe('friend-1');
+    expect(get().role).toBe('callee');
     expect(respondChat).toHaveBeenCalledWith('friend-1', true);
   });
 

@@ -72,7 +72,10 @@ export const en = {
     },
     connected: {
       title: (name: string) => `Chat with ${name}`,
-      soon: 'You are connected. Sending messages is coming soon.',
+      connecting: 'Connecting…',
+      connected: 'You are connected. Sending messages is coming soon.',
+      failed: 'Could not connect. Try again later.',
+      closed: 'The connection ended.',
       close: 'Close'
     }
   },
