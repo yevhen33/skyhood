@@ -23,8 +23,8 @@ interface DialogProps {
   /** Text of the button that closes the dialog. Not shown when dismissible is false. */
   closeLabel?: string;
   /**
-   * Whether a click on the backdrop, a pull-down, or the header button closes it (default true).
-   * False for a dialog that needs an explicit choice; Escape still closes it, for the keyboard.
+   * Whether the backdrop, a pull-down, the header button or Escape close it (default true). False
+   * for a dialog that needs an explicit choice, so none of those dismiss it; close it with `open`.
    */
   dismissible?: boolean;
   /**
@@ -213,7 +213,9 @@ export function Dialog({
     // A cancelled file picker inside the dialog bubbles the same event.
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
-    onClose();
+    // A non-dismissible dialog needs an explicit choice: Escape must not trigger onClose, which here
+    // could be a destructive action (declining a chat request).
+    if (dismissible) onClose();
   };
 
   // Browsers may close the dialog without asking, for example on a second Escape.

@@ -84,7 +84,7 @@ describe('Dialog', () => {
     expect(screen.getByText('Units')).toBeInTheDocument();
   });
 
-  it('when not dismissible, ignores the backdrop and shows no close button', async () => {
+  it('when not dismissible, ignores the backdrop and Escape and shows no close button', async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(
@@ -95,6 +95,8 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Request' });
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     await user.click(dialog);
+    // Escape must not close it either: a non-dismissible dialog needs an explicit choice.
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText('Units')).toBeInTheDocument();
   });

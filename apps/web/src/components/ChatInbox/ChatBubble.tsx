@@ -27,6 +27,7 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   const [preview, setPreview] = useState<string | null>(null);
   // Don't pop up for messages that were already there when the chat was minimized.
   const shownId = useRef<number | undefined>(lastIncoming?.id);
+  const bubbleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!lastIncoming || lastIncoming.id === shownId.current) return;
@@ -36,8 +37,14 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
     return () => clearTimeout(timer);
   }, [lastIncoming, t.window.photo]);
 
+  // Minimizing moves focus here, so a keyboard user doesn't lose their place.
+  useEffect(() => {
+    bubbleRef.current?.focus();
+  }, []);
+
   return (
-    <div className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+    // A live region, so a message arriving while minimized is announced, not only shown.
+    <div aria-live="polite" className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
       {preview && (
         <button
           type="button"
@@ -47,10 +54,11 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
         </button>
       )}
       <button
+        ref={bubbleRef}
         type="button"
         onClick={restore}
         aria-label={t.bubble.open(friendName)}
-        className={`grid size-14 cursor-pointer place-items-center rounded-full bg-primary text-on-primary shadow-popover transition-transform duration-fast ease-out active:scale-95 ${FOCUS_RING}`}>
+        className={`grid size-14 cursor-pointer place-items-center rounded-full bg-primary text-on-primary shadow-popover transition-transform ease-out active:scale-95 ${FOCUS_RING}`}>
         <Icon name="chat" size={26} />
       </button>
     </div>
