@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { Button, classNames } from '@skyhood/ui';
+import { Button, classNames, FOCUS_RING, Popover, usePopoverClose } from '@skyhood/ui';
 import { useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { useChatStore } from '../../store/chatStore';
+import { Icon } from '../Icon/Icon';
 
 /** The friend's "typing" fades after this long with nothing more from them. */
 const TYPING_HIDE_MS = 4000;
@@ -11,11 +12,50 @@ const TYPING_SEND_EVERY_MS = 1500;
 
 interface ChatWindowProps {
   friendName: string;
+  /** A code both people can compare to be sure no one is in the middle, or null. */
+  safetyCode: string | null;
+  /** The connection dropped and is trying to come back; sending is paused. */
+  reconnecting: boolean;
+  onReport: () => void;
+  onBlock: () => void;
 }
 
-/** The open conversation over the direct channel (#318). Nothing here is stored. */
-export function ChatWindow({ friendName }: ChatWindowProps): ReactElement {
-  const t = useT().chat.window;
+function MenuAction({
+  label,
+  danger,
+  onSelect
+}: {
+  label: string;
+  danger?: boolean;
+  onSelect: () => void;
+}): ReactElement {
+  const close = usePopoverClose();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        close();
+        onSelect();
+      }}
+      className={classNames(
+        'flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 text-left text-sm hover:bg-sunken',
+        FOCUS_RING,
+        danger && 'text-danger'
+      )}>
+      {label}
+    </button>
+  );
+}
+
+/** The open conversation over the direct channel (#318, #319). Nothing here is stored. */
+export function ChatWindow({
+  friendName,
+  safetyCode,
+  reconnecting,
+  onReport,
+  onBlock
+}: ChatWindowProps): ReactElement {
+  const t = useT().chat;
   const messages = useChatStore(state => state.messages);
   const peerTyping = useChatStore(state => state.peerTyping);
   const typingTick = useChatStore(state => state.typingTick);
@@ -57,11 +97,43 @@ export function ChatWindow({ friendName }: ChatWindowProps): ReactElement {
 
   return (
     <div className="grid gap-3">
+      <div className="flex items-start justify-between gap-2">
+        {safetyCode ? (
+          <details className="min-w-0 text-xs text-text-secondary">
+            <summary className="cursor-pointer">{t.safety.label}</summary>
+            <p className="mt-1">{t.safety.hint}</p>
+            <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+          </details>
+        ) : (
+          <span />
+        )}
+        <Popover
+          variant="icon"
+          align="end"
+          label={t.menu.more(friendName)}
+          trigger={<Icon name="more" />}>
+          <ul className="grid">
+            <li>
+              <MenuAction label={t.menu.report} onSelect={onReport} />
+            </li>
+            <li>
+              <MenuAction label={t.menu.block} danger onSelect={onBlock} />
+            </li>
+          </ul>
+        </Popover>
+      </div>
+
+      {reconnecting && (
+        <p role="status" className="rounded-md bg-sunken px-3 py-2 text-sm text-text-secondary">
+          {t.connected.reconnecting}
+        </p>
+      )}
+
       <ul
         ref={listRef}
-        aria-label={t.log(friendName)}
+        aria-label={t.window.log(friendName)}
         className="grid max-h-[50vh] min-h-40 content-start gap-2 overflow-y-auto">
-        {messages.length === 0 && <li className="text-sm text-text-secondary">{t.empty}</li>}
+        {messages.length === 0 && <li className="text-sm text-text-secondary">{t.window.empty}</li>}
         {messages.map(message => (
           <li
             key={message.id}
@@ -76,20 +148,21 @@ export function ChatWindow({ friendName }: ChatWindowProps): ReactElement {
         ))}
       </ul>
       <p className="h-4 text-xs text-text-secondary" aria-live="polite">
-        {peerTyping ? t.typing(friendName) : ''}
+        {peerTyping ? t.window.typing(friendName) : ''}
       </p>
       <form onSubmit={onSubmit} className="flex items-center gap-2">
         <input
           type="text"
           value={draft}
           maxLength={MAX_MESSAGE_LENGTH}
+          disabled={reconnecting}
           onChange={event => onChange(event.target.value)}
-          aria-label={t.placeholder}
-          placeholder={t.placeholder}
-          className="min-w-0 flex-1 rounded-md border border-border-strong bg-card px-4 py-3 text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text"
+          aria-label={t.window.placeholder}
+          placeholder={t.window.placeholder}
+          className="min-w-0 flex-1 rounded-md border border-border-strong bg-card px-4 py-3 text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:opacity-40"
         />
-        <Button type="submit" disabled={draft.trim() === ''}>
-          {t.send}
+        <Button type="submit" disabled={reconnecting || draft.trim() === ''}>
+          {t.window.send}
         </Button>
       </form>
     </div>

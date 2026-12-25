@@ -74,9 +74,19 @@ export const en = {
       title: (name: string) => `Chat with ${name}`,
       connecting: 'Connecting…',
       connected: 'You are connected. Sending messages is coming soon.',
+      reconnecting: 'Connection lost. Trying to reconnect…',
       failed: 'Could not connect. Try again later.',
       closed: 'The connection ended.',
       close: 'Close'
+    },
+    safety: {
+      label: 'Safety code',
+      hint: 'Read it out to each other. If the codes match, no one is in the middle.'
+    },
+    menu: {
+      more: (name: string) => `More for ${name}`,
+      report: 'Report',
+      block: 'Block'
     },
     window: {
       log: (name: string) => `Chat with ${name}`,

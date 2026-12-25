@@ -4,12 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox } from '../../api/chat';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
-import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
-import { useT } from '../../i18n';
-import { personName } from '../../lib/peopleSchema';
+import { PEOPLE_QUERY_KEY, useChangeConnection } from '../../hooks/usePeople';
+import { loadPageMessages, useLanguage, useT } from '../../i18n';
+import { personName, type Person } from '../../lib/peopleSchema';
 import { openChatChannel } from '../../lib/chatChannel';
 import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
 import { useChatStore, type Outgoing } from '../../store/chatStore';
+import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatWindow } from './ChatWindow';
 
@@ -17,6 +18,8 @@ import { ChatWindow } from './ChatWindow';
 const WAIT_MS = 30_000;
 /** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
 const RESOLVED_MS = 6_000;
+/** A dropped connection has this long to come back before the chat ends. */
+const RECONNECT_MS = 20_000;
 
 /**
  * Listens for chat asks on the user's own private channel and shows them, and tracks the user's own
@@ -33,10 +36,12 @@ export default function ChatInbox(): ReactElement | null {
   const connectedWith = useChatStore(state => state.connectedWith);
   const role = useChatStore(state => state.role);
   const status = useChatStore(state => state.status);
+  const safetyCode = useChatStore(state => state.safetyCode);
   const receiveRequest = useChatStore(state => state.receiveRequest);
   const receiveResponse = useChatStore(state => state.receiveResponse);
   const receiveCancel = useChatStore(state => state.receiveCancel);
   const setStatus = useChatStore(state => state.setStatus);
+  const setSafetyCode = useChatStore(state => state.setSafetyCode);
   const attachChannel = useChatStore(state => state.attachChannel);
   const receiveMessage = useChatStore(state => state.receiveMessage);
   const markPeerTyping = useChatStore(state => state.markPeerTyping);
@@ -49,6 +54,9 @@ export default function ChatInbox(): ReactElement | null {
   const endChat = useChatStore(state => state.endChat);
   const reset = useChatStore(state => state.reset);
 
+  const language = useLanguage();
+  const change = useChangeConnection(me ?? '');
+  const [reportFriend, setReportFriend] = useState<Person>();
   const sessionRef = useRef<PeerSession | null>(null);
 
   // Listen on the inbox while signed in; forget everything when the user leaves.
@@ -80,6 +88,7 @@ export default function ChatInbox(): ReactElement | null {
       role,
       send: signal => void signalPeer(friend, signal),
       onStatus: setStatus,
+      onSafetyCode: setSafetyCode,
       // Wire the open data channel to the conversation (#318).
       onChannel: channel =>
         attachChannel(
@@ -101,11 +110,24 @@ export default function ChatInbox(): ReactElement | null {
     connectedWith,
     role,
     setStatus,
+    setSafetyCode,
     attachChannel,
     receiveMessage,
     markPeerTyping,
     closeConnected
   ]);
+
+  // A dropped connection ends the chat if it doesn't come back in time (#319).
+  useEffect(() => {
+    if (status !== 'reconnecting') return;
+    const timer = setTimeout(closeConnected, RECONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [status, closeConnected]);
+
+  // The report dialog reuses the friends-page texts, so make sure they're loaded for this language.
+  useEffect(() => {
+    if (connectedWith !== null) void loadPageMessages(language);
+  }, [connectedWith, language]);
 
   // Names are fetched only while something is on screen; the cache is shared with the friends page.
   const active = incoming ?? outgoing?.to ?? connectedWith;
@@ -114,9 +136,20 @@ export default function ChatInbox(): ReactElement | null {
     queryFn: loadConnections,
     enabled: me !== null && active !== null
   });
+  const personOf = (id: string): Person | undefined =>
+    connections.data?.find(friend => friend.id === id);
   const nameOf = (id: string): string => {
-    const person = connections.data?.find(friend => friend.id === id);
+    const person = personOf(id);
     return person ? personName(person) : t.someone;
+  };
+
+  // Report and block from the chat reuse the existing friends functions (#319).
+  const onReport = (): void => {
+    if (connectedWith) setReportFriend(personOf(connectedWith));
+  };
+  const onBlock = (): void => {
+    if (connectedWith) change.mutate({ action: 'block', person: connectedWith });
+    endChat();
   };
 
   // The user's own ask runs out of time.
@@ -161,13 +194,26 @@ export default function ChatInbox(): ReactElement | null {
           onClose={endChat}
           title={t.connected.title(nameOf(connectedWith))}
           closeLabel={t.window.end}>
-          {status === 'connected' ? (
-            <ChatWindow friendName={nameOf(connectedWith)} />
+          {status === 'connected' || status === 'reconnecting' ? (
+            <ChatWindow
+              friendName={nameOf(connectedWith)}
+              safetyCode={safetyCode}
+              reconnecting={status === 'reconnecting'}
+              onReport={onReport}
+              onBlock={onBlock}
+            />
           ) : (
             <p className="text-text-secondary">{t.connected[status]}</p>
           )}
         </Dialog>
       )}
+
+      <ReportDialog
+        me={me ?? ''}
+        person={reportFriend}
+        isBlocked={false}
+        onClose={() => setReportFriend(undefined)}
+      />
 
       <ToastArea>
         <div role="status">

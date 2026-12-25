@@ -7,6 +7,7 @@ function fakeConnection() {
     connectionState: 'new' as RTCPeerConnectionState,
     iceGatheringState: 'complete' as RTCIceGatheringState,
     localDescription: null as { sdp: string } | null,
+    remoteDescription: null as { type: string; sdp: string } | null,
     remote: null as { type: string; sdp: string } | null,
     onconnectionstatechange: null as (() => void) | null,
     ondatachannel: null as ((event: { channel: unknown }) => void) | null,
@@ -19,6 +20,7 @@ function fakeConnection() {
     }),
     setRemoteDescription: vi.fn((desc: { type: string; sdp: string }) => {
       pc.remote = desc;
+      pc.remoteDescription = desc;
       return Promise.resolve();
     }),
     addEventListener: vi.fn(),
@@ -105,6 +107,8 @@ describe('startPeerSession', () => {
     });
     pc.becomes('connected');
     expect(onStatus).toHaveBeenCalledWith('connected');
+    pc.becomes('disconnected');
+    expect(onStatus).toHaveBeenCalledWith('reconnecting');
     pc.becomes('failed');
     expect(onStatus).toHaveBeenCalledWith('failed');
 
@@ -113,5 +117,28 @@ describe('startPeerSession', () => {
     onStatus.mockClear();
     pc.becomes('connected');
     expect(onStatus).not.toHaveBeenCalled();
+  });
+
+  it('reports a safety code once connected, from both fingerprints', async () => {
+    const pc = fakeConnection();
+    pc.createOffer = vi.fn(() =>
+      Promise.resolve({ type: 'offer', sdp: 'a=fingerprint:sha-256 AA:BB' })
+    );
+    const onSafetyCode = vi.fn();
+    const session = startPeerSession({
+      role: 'caller',
+      send: vi.fn(),
+      onStatus: vi.fn(),
+      onChannel: vi.fn(),
+      onSafetyCode,
+      createConnection: () => pc as unknown as RTCPeerConnection
+    });
+    await flush();
+    session.deliver({ kind: 'answer', sdp: 'a=fingerprint:sha-256 CC:DD' });
+    await flush();
+    pc.becomes('connected');
+    await flush();
+    expect(onSafetyCode).toHaveBeenCalledTimes(1);
+    expect(onSafetyCode.mock.calls[0]?.[0]).toMatch(/^\d{5} \d{5} \d{5}$/);
   });
 });

@@ -12,6 +12,14 @@ beforeEach(() => {
   useChatStore.getState().reset();
 });
 
+const props = {
+  friendName: 'Ann',
+  safetyCode: null,
+  reconnecting: false,
+  onReport: vi.fn(),
+  onBlock: vi.fn()
+};
+
 it('shows the conversation and sends a new line', async () => {
   const channel = fakeChannel();
   useChatStore.getState().attachChannel(channel);
@@ -20,7 +28,7 @@ it('shows the conversation and sends a new line', async () => {
     status: 'connected',
     messages: [{ id: 1, mine: false, text: 'hi there' }]
   });
-  renderWithProviders(<ChatWindow friendName="Ann" />);
+  renderWithProviders(<ChatWindow {...props} />);
 
   expect(screen.getByText('hi there')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Write a message'), 'hello');
@@ -32,11 +40,27 @@ it('shows the conversation and sends a new line', async () => {
 
 it('shows a typing hint from the friend', () => {
   useChatStore.setState({ connectedWith: 'f1', status: 'connected', peerTyping: true });
-  renderWithProviders(<ChatWindow friendName="Ann" />);
+  renderWithProviders(<ChatWindow {...props} />);
   expect(screen.getByText('Ann is typing…')).toBeInTheDocument();
 });
 
 it('shows an empty-state hint before anyone writes', () => {
-  renderWithProviders(<ChatWindow friendName="Ann" />);
+  renderWithProviders(<ChatWindow {...props} />);
   expect(screen.getByText('Say hello. Messages are not saved anywhere.')).toBeInTheDocument();
+});
+
+it('shows the safety code and pauses sending while reconnecting', () => {
+  renderWithProviders(<ChatWindow {...props} safetyCode="12345 67890 13579" reconnecting />);
+  expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
+  expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
+  expect(screen.getByLabelText('Write a message')).toBeDisabled();
+});
+
+it('reports and blocks from the menu', async () => {
+  const onReport = vi.fn();
+  const onBlock = vi.fn();
+  renderWithProviders(<ChatWindow {...props} onReport={onReport} onBlock={onBlock} />);
+  await userEvent.click(screen.getByRole('button', { name: 'More for Ann' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+  expect(onBlock).toHaveBeenCalled();
 });
