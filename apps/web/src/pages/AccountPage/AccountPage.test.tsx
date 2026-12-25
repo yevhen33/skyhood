@@ -128,6 +128,14 @@ describe('account page', () => {
     expect(news).toBeChecked();
   });
 
+  it('says when the consent to news did not load', async () => {
+    open();
+    vi.mocked(newsletterApi.loadNewsletterConsent).mockRejectedValue(new Error('broken'));
+    const card = await screen.findByRole('region', { name: 'News by email' });
+    expect(await within(card).findByText(/That didn't work/)).toBeVisible();
+    expect(within(card).queryByRole('switch')).not.toBeInTheDocument();
+  });
+
   it.each([true, false])('lets a blocked person only withdraw (agreed: %s)', async hasConsent => {
     open({ ...account, access: { status: 'banned', suspended_until: null } }, { hasConsent });
     const news = await screen.findByRole('switch', { name: /Send me Skyhood news/ });

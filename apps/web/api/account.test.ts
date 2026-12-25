@@ -237,15 +237,17 @@ describe('emails about the account', () => {
     expect(emails()).toEqual([]);
   });
 
-  it('lets the next sign-in try again when sending fails', async () => {
+  it('lets the next start try again when sending fails', async () => {
     const { claims } = mockServices({ email: 500 });
     expect((await call('POST')).status).toBe(502);
     expect(claims()).toEqual(['POST', 'DELETE']);
   });
 
   it('sends nothing when claiming fails', async () => {
-    const { emails } = mockServices({ claim: 500 });
+    const { emails, claims } = mockServices({ claim: 500 });
     expect((await call('POST')).status).toBe(502);
+    // The row may be there although the answer was a failure.
+    expect(claims()).toEqual(['POST', 'DELETE']);
     expect(emails()).toEqual([]);
   });
 
@@ -264,6 +266,17 @@ describe('emails about the account', () => {
     expect(emails()).toMatchObject([
       { to: [EMAIL], subject: 'Ваш аккаунт Skyhood удалён', key: `deleted/${USER_ID}` }
     ]);
+  });
+
+  it('answers a deletion without waiting for the email', async () => {
+    const { fetchMock } = mockServices();
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url, init) =>
+      url.startsWith('https://api.resend.com/')
+        ? new Promise(() => {})
+        : (answer?.(url, init) ?? Promise.reject(new Error('no answer')))
+    );
+    expect((await call('DELETE')).status).toBe(204);
   });
 
   it('confirms nothing when the deletion failed', async () => {

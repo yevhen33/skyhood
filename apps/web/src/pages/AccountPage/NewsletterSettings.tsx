@@ -17,8 +17,8 @@ export function NewsletterSettings({ me, canAgree }: NewsletterSettingsProps): R
   const titleId = useId();
   const consent = useNewsletterConsent(me);
   const save = useSaveNewsletterConsent(me);
-  // Until it loads, or if it can't, the card waits: a wrong "off" would hide a consent.
-  if (consent.data === undefined) return null;
+  // Until it loads, the card waits: a wrong "off" would hide a consent.
+  if (consent.data === undefined && !consent.isError) return null;
   const isAgreed = save.isPending ? save.variables : consent.data;
 
   return (
@@ -26,20 +26,26 @@ export function NewsletterSettings({ me, canAgree }: NewsletterSettingsProps): R
       <h2 id={titleId} className="text-lg font-medium">
         {text.newsletter.title}
       </h2>
-      <ul>
-        <SwitchRow
-          title={text.newsletter.agree}
-          hint={text.newsletter.hint}
-          checked={isAgreed}
-          disabled={!isAgreed && !canAgree}
-          onChange={isOn => {
-            if (save.isPending) return;
-            save.mutate(isOn, {
-              onError: error => reportError('Failed to save the consent to news', error)
-            });
-          }}
-        />
-      </ul>
+      {isAgreed === undefined ? (
+        <p role="status" className="text-sm text-danger">
+          {text.failed}
+        </p>
+      ) : (
+        <ul>
+          <SwitchRow
+            title={text.newsletter.agree}
+            hint={text.newsletter.hint}
+            checked={isAgreed}
+            disabled={!isAgreed && !canAgree}
+            onChange={isOn => {
+              if (save.isPending) return;
+              save.mutate(isOn, {
+                onError: error => reportError('Failed to save the consent to news', error)
+              });
+            }}
+          />
+        </ul>
+      )}
       <p role="status" className="text-sm empty:sr-only">
         {save.isPending && text.saving}
         {save.isSuccess && text.saved}

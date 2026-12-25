@@ -19,7 +19,10 @@ const PROFILE = {
   visibility: 'friends'
 };
 const ACCESS = { status: 'active', suspended_until: null };
-const SESSION = { access_token: 'token', user: { id: 'user-1', email: 'ann@example.com' } };
+const SESSION = {
+  access_token: 'token',
+  user: { id: 'user-1', email: 'ann@example.com', created_at: '2020-01-01T00:00:00Z' }
+};
 
 type Answer = { data: unknown; error: { code?: string } | null; status: number };
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
@@ -78,17 +81,20 @@ describe('loading the account', () => {
     });
   });
 
-  it('asks for the welcome email only after coming back from Google', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
-      throw new TypeError('offline');
-    });
+  it('asks for the welcome email while the account is new, until the server has answered', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 204 })
+    );
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
     vi.stubGlobal('fetch', fetchMock);
     useLanguageStore.setState({ language: 'uk' });
     mockClient();
     await loadAccount();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    window.history.replaceState(null, '', '/account?code=abc');
+    const user = { ...SESSION.user, created_at: new Date().toISOString() };
+    mockClient({ session: { ...SESSION, user } });
     // A failure doesn't disturb the sign-in.
     expect(await loadAccount()).toMatchObject({ signedIn: true });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
@@ -96,9 +102,9 @@ describe('loading the account', () => {
     expect(init?.method).toBe('POST');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
 
-    // The code is gone from the address: a reload asks for nothing.
-    await loadAccount();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Offline, then a failure of the server, then done.
+    for (let load = 0; load < 4; load += 1) await loadAccount();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('knows when nobody is signed in', async () => {

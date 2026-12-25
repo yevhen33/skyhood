@@ -15,6 +15,10 @@ export function useSaveNewsletterConsent(me: string) {
   const language = useLanguage();
   return useMutation({
     mutationFn: (isAgreed: boolean) => saveNewsletterConsent(me, isAgreed, language),
-    onSuccess: (_result, isAgreed) => queryClient.setQueryData(newsletterKey(me), isAgreed)
+    onSuccess: async (_result, isAgreed) => {
+      // One that started before the change would bring the old answer back.
+      await queryClient.cancelQueries({ queryKey: newsletterKey(me) });
+      queryClient.setQueryData(newsletterKey(me), isAgreed);
+    }
   });
 }

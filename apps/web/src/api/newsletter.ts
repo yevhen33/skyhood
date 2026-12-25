@@ -4,6 +4,13 @@ import { getSupabase } from './supabase';
 
 const UNIQUE_VIOLATION = '23505';
 
+export class NewsletterError extends HttpError {
+  constructor(status: number, message: string) {
+    super(status, message);
+    this.name = 'NewsletterError';
+  }
+}
+
 /** Whether the person has agreed to get news by email. */
 export async function loadNewsletterConsent(me: string): Promise<boolean> {
   const supabase = await getSupabase();
@@ -12,7 +19,7 @@ export async function loadNewsletterConsent(me: string): Promise<boolean> {
     .select('user_id')
     .eq('user_id', me)
     .maybeSingle();
-  if (error) throw new HttpError(status, 'The consent to news did not load');
+  if (error) throw new NewsletterError(status, 'The consent to news did not load');
   return data !== null;
 }
 
@@ -29,6 +36,6 @@ export async function saveNewsletterConsent(
     : await consents.delete().eq('user_id', me);
   // Already given on another device.
   if (error && error.code !== UNIQUE_VIOLATION) {
-    throw new HttpError(status, 'The consent to news was not saved');
+    throw new NewsletterError(status, 'The consent to news was not saved');
   }
 }

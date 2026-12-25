@@ -15,7 +15,13 @@ function isPermanentFailure(error: Error): boolean {
 
 /** No connection, a rate limit, or the database is down or paused (540). */
 const EXPECTED_STATUSES = new Set([0, 429, 502, 503, 504, 540]);
-const DATABASE_ERRORS = new Set(['AccountError', 'PeopleError', 'AlertsError', 'PresenceError']);
+const DATABASE_ERRORS = new Set([
+  'AccountError',
+  'PeopleError',
+  'AlertsError',
+  'PresenceError',
+  'NewsletterError'
+]);
 
 /**
  * Worth a report: the API changed shape (InvalidResponseError), the database gave an answer we
