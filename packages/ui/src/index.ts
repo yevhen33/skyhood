@@ -13,12 +13,13 @@ export { Avatar, AvatarSwatch, CloudAvatar } from './components/Avatar.tsx';
 export { Button } from './components/Button.tsx';
 export {
   buttonClassName,
+  CARD,
   classNames,
   FOCUS_RING,
   ICON_BUTTON,
   TEXT_LINK
 } from './components/classNames.ts';
-export { Card, CARD } from './components/Card.tsx';
+export { Card } from './components/Card.tsx';
 export { Checkbox } from './components/Checkbox.tsx';
 export { Dialog } from './components/Dialog.tsx';
 export { IconButton } from './components/IconButton.tsx';

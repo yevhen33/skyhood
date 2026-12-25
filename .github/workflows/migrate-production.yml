@@ -1,0 +1,51 @@
+name: Migrate the production database
+
+# By hand, after a release. The first run without "apply" only lists what is new.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the new migrations (otherwise only list them)
+        type: boolean
+        default: false
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: ${{ inputs.apply && 'Apply' || 'List' }} new migrations
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the secret. Its branch rule, set by hand, is what keeps the secret to main (README).
+    environment: production
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ${{ inputs.apply && 'Apply' || 'List' }} new migrations
+        env:
+          # The address of this one database, not an access token: that would open every project.
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MODE: ${{ inputs.apply && '--yes' || '--dry-run' }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is missing in the environment 'production' (README, Database)"
+            exit 1
+          fi
+          npx supabase db push --remote="$DB_URL" --include-all "$MODE"

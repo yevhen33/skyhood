@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { getSupabase } from './supabase';
 
 /**
  * The ICE servers for a chat connection (#320, part of #76), fetched from /api/turn-credentials and
@@ -22,16 +23,25 @@ const schema = z.object({
 });
 
 let cache: { at: number; servers: RTCIceServer[] } | undefined;
+/** Outlives the cache: the credentials expire, the server stays. */
+let isRelayKnown = false;
 let inFlight: Promise<void> | undefined;
 
 /** Fetches the ICE servers once and caches them. Safe to call again; errors are swallowed. */
 export function loadIceServers(): Promise<void> {
   if (cache && Date.now() - cache.at < CACHE_MS) return Promise.resolve();
-  inFlight ??= fetch('/api/turn-credentials', { headers: { Accept: 'application/json' } })
+  inFlight ??= getSupabase()
+    .then(supabase => supabase.auth.getSession())
+    .then(({ data }) =>
+      fetch('/api/turn-credentials', {
+        headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` }
+      })
+    )
     .then(async response => {
       if (!response.ok) throw new Error('turn credentials unavailable');
       const data = schema.parse(await response.json());
       cache = { at: Date.now(), servers: data.iceServers as RTCIceServer[] };
+      isRelayKnown = canRelay();
     })
     .catch(() => {
       // Keep STUN-only; a relay just isn't available this time.
@@ -46,3 +56,10 @@ export function loadIceServers(): Promise<void> {
 export function currentIceServers(): RTCIceServer[] {
   return cache && Date.now() - cache.at < CACHE_MS ? cache.servers : STUN_FALLBACK;
 }
+
+/** Whether a connection made now could go through a relay. */
+export const canRelay = (): boolean =>
+  currentIceServers().some(({ urls }) => [urls].flat().some(url => /^turns?:/.test(url)));
+
+/** Whether the site has a relay at all, also while its credentials are being renewed. */
+export const hasRelay = (): boolean => isRelayKnown;

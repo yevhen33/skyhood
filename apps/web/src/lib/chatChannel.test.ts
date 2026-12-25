@@ -154,4 +154,40 @@ describe('openChatChannel', () => {
     dc.receive(new Uint8Array([1]).buffer);
     expect(h.onPhoto).not.toHaveBeenCalled();
   });
+
+  it('sends photos one after another, never mixed', async () => {
+    const dc = fakeDataChannel();
+    dc.bufferedAmount = 2 * 1024 * 1024;
+    const waiting: (() => void)[] = [];
+    dc.addEventListener.mockImplementation((name: string, listener: () => void) => {
+      if (name === 'bufferedamountlow') waiting.push(listener);
+    });
+    const channel = openChatChannel(dc as unknown as RTCDataChannel, handlers());
+    const first = channel.sendPhoto(new Blob([new Uint8Array(20_000)], { type: 'image/jpeg' }));
+    const second = channel.sendPhoto(new Blob([new Uint8Array(5)], { type: 'image/png' }));
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    expect(dc.sent).toHaveLength(1);
+    dc.bufferedAmount = 0;
+    waiting[0]?.();
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    const order = dc.sent.map(item =>
+      item instanceof ArrayBuffer ? item.byteLength : (item as { mime: string }).mime
+    );
+    expect(order).toEqual(['image/jpeg', 16_384, 3616, 'image/png', 5]);
+  });
+
+  it('reports a photo that was not sent, and drops one bigger than announced', async () => {
+    const closed = openChatChannel(
+      fakeDataChannel('closed') as unknown as RTCDataChannel,
+      handlers()
+    );
+    expect(await closed.sendPhoto(new Blob(['x']))).toBe(false);
+
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'photo', mime: 'image/png', size: 2, chunks: 1 });
+    dc.receive(new ArrayBuffer(3));
+    expect(h.onPhoto).not.toHaveBeenCalled();
+  });
 });

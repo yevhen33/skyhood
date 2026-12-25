@@ -38,7 +38,8 @@ export interface ChatChannel {
   sendText: (text: string) => void;
   sendTyping: () => void;
   sendSeen: () => void;
-  sendPhoto: (photo: Blob) => Promise<void>;
+  /** Whether all of it was sent. */
+  sendPhoto: (photo: Blob) => Promise<boolean>;
   end: () => void;
   close: () => void;
 }
@@ -50,7 +51,9 @@ export function cleanMessage(text: string): string {
 
 interface IncomingPhoto {
   mime: string;
+  size: number;
   chunks: number;
+  received: number;
   parts: ArrayBuffer[];
 }
 
@@ -95,7 +98,8 @@ export function openChatChannel(
           message.data.chunks > 0 &&
           message.data.chunks <= Math.ceil(MAX_PHOTO_BYTES / CHUNK_BYTES)
         ) {
-          incoming = { mime: message.data.mime, chunks: message.data.chunks, parts: [] };
+          const { mime, size, chunks } = message.data;
+          incoming = { mime, size, chunks, received: 0, parts: [] };
         } else {
           incoming = null;
         }
@@ -106,6 +110,12 @@ export function openChatChannel(
   const handleChunk = (data: ArrayBuffer): void => {
     if (!incoming) return;
     incoming.parts.push(data);
+    incoming.received += data.byteLength;
+    // More than announced: not our app on the other side.
+    if (incoming.received > incoming.size) {
+      incoming = null;
+      return;
+    }
     if (incoming.parts.length < incoming.chunks) return;
     const photo = new Blob(incoming.parts, { type: incoming.mime });
     incoming = null;
@@ -135,6 +145,21 @@ export function openChatChannel(
       channel.addEventListener('close', finish);
     });
 
+  const transferPhoto = async (photo: Blob): Promise<boolean> => {
+    if (channel.readyState !== 'open') return false;
+    const buffer = await photo.arrayBuffer();
+    const chunks = Math.max(1, Math.ceil(buffer.byteLength / CHUNK_BYTES));
+    sendJson({ t: 'photo', mime: photo.type, size: buffer.byteLength, chunks });
+    for (let i = 0; i < chunks; i++) {
+      if (channel.bufferedAmount > BUFFER_HIGH) await drained();
+      if (channel.readyState !== 'open') return false;
+      channel.send(buffer.slice(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES));
+    }
+    return true;
+  };
+  // One after another: the chunks don't say which photo they belong to.
+  let lastPhoto: Promise<unknown> = Promise.resolve();
+
   return {
     sendText: text => {
       const clean = cleanMessage(text);
@@ -142,16 +167,10 @@ export function openChatChannel(
     },
     sendTyping: () => sendJson({ t: 'typing' }),
     sendSeen: () => sendJson({ t: 'seen' }),
-    sendPhoto: async photo => {
-      if (channel.readyState !== 'open') return;
-      const buffer = await photo.arrayBuffer();
-      const chunks = Math.max(1, Math.ceil(buffer.byteLength / CHUNK_BYTES));
-      sendJson({ t: 'photo', mime: photo.type, size: buffer.byteLength, chunks });
-      for (let i = 0; i < chunks; i++) {
-        if (channel.readyState !== 'open') return;
-        if (channel.bufferedAmount > BUFFER_HIGH) await drained();
-        channel.send(buffer.slice(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES));
-      }
+    sendPhoto: photo => {
+      const sent = lastPhoto.then(() => transferPhoto(photo));
+      lastPhoto = sent.catch(() => undefined);
+      return sent;
     },
     end: () => sendJson({ t: 'bye' }),
     close: () => {

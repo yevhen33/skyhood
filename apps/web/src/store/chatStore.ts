@@ -33,6 +33,16 @@ export interface ChatMessage {
 
 let nextMessageId = 0;
 
+/** The user's last answer to an ask, until the server has it. */
+let lastResponse: Promise<unknown> = Promise.resolve();
+
+/** An accepted ask counts this long, about as long as the friend waits for the connection. */
+const LATE_ACCEPT_MS = 30_000;
+
+/** Who makes the offer when both have accepted: the same answer on both sides. */
+const roleOfBoth = (me: string | null, friend: string): 'caller' | 'callee' =>
+  me !== null && me < friend ? 'caller' : 'callee';
+
 /** Frees the object URLs of any photos, so closing a chat leaves nothing behind in memory. */
 function revokePhotos(messages: ChatMessage[]): void {
   for (const message of messages) {
@@ -49,6 +59,12 @@ interface ChatState {
   connectedWith: string | null;
   /** Who makes the WebRTC offer: the caller asked, the callee accepted (#317). */
   role: 'caller' | 'callee' | null;
+  /** The user's own id: when both have accepted, the ids decide who makes the offer. */
+  me: string | null;
+  /** The last accepted ask that came too late or unexpectedly, in case the user accepts too. */
+  lateAccept: { from: string; at: number } | null;
+  /** Counts the chats, so that an answer to an earlier one can't touch the next. */
+  attempt: number;
   /** How the direct connection to that friend stands. */
   status: PeerStatus;
   /** A code both people can compare to be sure no one is in the middle (#319). */
@@ -105,6 +121,8 @@ interface ChatState {
   clearOutgoing: () => void;
   clearIncoming: () => void;
   closeConnected: () => void;
+  /** Close a chat that isn't connected: no channel tells the friend, so the server does. */
+  leaveUnconnected: () => void;
   /** Sign-out or leaving the experiment clears everything. */
   reset: () => void;
 }
@@ -114,6 +132,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   outgoing: null,
   connectedWith: null,
   role: null,
+  me: null,
+  lateAccept: null,
+  attempt: 0,
   status: 'connecting',
   safetyCode: null,
   messages: [],
@@ -126,19 +147,52 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   receiveRequest: from => {
     // One ask at a time, and never while connected: a busy user leaves the sender to time out.
-    const { incoming, connectedWith } = get();
+    const { incoming, connectedWith, status, lateAccept } = get();
+    // Whoever asks again isn't waiting in the earlier chat any more.
+    if (lateAccept?.from === from) set({ lateAccept: null });
+    // The friend tries again after a chat that never came about or is over.
+    if (connectedWith === from && (status === 'failed' || status === 'closed')) {
+      get().closeConnected();
+      set({ incoming: from });
+      return;
+    }
     if (incoming === null && connectedWith === null) set({ incoming: from });
   },
   receiveResponse: (from, accepted) => {
-    const { outgoing } = get();
-    if (outgoing?.to !== from || outgoing.status !== 'pending') return;
+    const { outgoing, connectedWith, role, me, attempt, status } = get();
+    if (accepted && connectedWith === from) {
+      // Both asked and both accepted, so both wait for an offer. Never in a chat that is on already.
+      if (role === 'callee' && status === 'connecting') set({ role: roleOfBoth(me, from) });
+      return;
+    }
+    // "unavailable" can also mean that only the reply was lost: the answer proves that the ask arrived.
+    const isAnswer =
+      outgoing?.to === from && (outgoing.status === 'pending' || outgoing.status === 'unavailable');
+    if (!isAnswer || connectedWith !== null) {
+      if (accepted) set({ lateAccept: { from, at: Date.now() } });
+      return;
+    }
     // The user asked, so the user makes the offer: the caller.
-    if (accepted)
-      set({ outgoing: null, connectedWith: from, role: 'caller', status: 'connecting' });
-    else set({ outgoing: { to: from, status: 'declined' } });
+    if (accepted) {
+      set({
+        incoming: null,
+        outgoing: null,
+        connectedWith: from,
+        role: 'caller',
+        lateAccept: null,
+        attempt: attempt + 1,
+        status: 'connecting'
+      });
+    } else set({ outgoing: { to: from, status: 'declined' } });
   },
   receiveCancel: from => {
-    if (get().incoming === from) set({ incoming: null });
+    const { incoming, connectedWith, status, lateAccept } = get();
+    if (incoming === from) set({ incoming: null });
+    if (lateAccept?.from === from) set({ lateAccept: null });
+    // The friend left before the chat was connected. A failure stays: it has something to say.
+    if (connectedWith === from && status === 'connecting') {
+      get().closeConnected();
+    }
   },
   setStatus: status => {
     if (get().connectedWith !== null) set({ status });
@@ -169,7 +223,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ photoError: null });
     try {
       const photo = await preparePhoto(file);
-      await channel.sendPhoto(photo);
+      const isSent = await channel.sendPhoto(photo);
+      // The chat may have ended meanwhile, and the next one be with somebody else.
+      if (get().channel !== channel) return;
+      if (!isSent) {
+        set({ photoError: 'failed' });
+        return;
+      }
       const photoUrl = URL.createObjectURL(photo);
       set(state => ({
         messages: [
@@ -179,6 +239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         peerSeen: false
       }));
     } catch (error) {
+      if (get().channel !== channel) return;
       set({ photoError: error instanceof PhotoRejected ? error.reason : 'failed' });
     }
   },
@@ -246,15 +307,39 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
   answer: async accept => {
-    const from = get().incoming;
+    const { incoming: from, outgoing, lateAccept, me } = get();
     if (from === null) return;
+    const asked = outgoing?.status === 'pending' ? outgoing.to : null;
     // The user accepted someone else's ask, so the user answers the offer: the callee.
-    if (accept) set({ incoming: null, connectedWith: from, role: 'callee', status: 'connecting' });
-    else set({ incoming: null });
-    try {
-      await respondChat(from, accept);
-    } catch {
-      // The friend simply doesn't hear back and times out; nothing to show the user.
+    const attempt = get().attempt + 1;
+    // The friend has accepted the user's own ask before: then both are waiting for an offer.
+    const isAccepted = lateAccept?.from === from && Date.now() - lateAccept.at < LATE_ACCEPT_MS;
+    if (accept) {
+      set({
+        incoming: null,
+        outgoing: null,
+        connectedWith: from,
+        role: isAccepted ? roleOfBoth(me, from) : 'callee',
+        lateAccept: null,
+        attempt,
+        status: 'connecting'
+      });
+      if (asked !== null && asked !== from) {
+        void cancelChat(asked).catch(() => {
+          // Their prompt times out on its own.
+        });
+      }
+    } else set({ incoming: null });
+    // Without the answer the friend never connects. After a refusal they just time out.
+    const response = respondChat(from, accept).then(
+      outcome => outcome === 'sent',
+      () => false
+    );
+    lastResponse = response;
+    const isHeard = await response;
+    const current = get();
+    if (accept && !isHeard && current.attempt === attempt && current.status === 'connecting') {
+      get().setStatus('failed');
     }
   },
   withdraw: async () => {
@@ -284,6 +369,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({
       connectedWith: null,
       role: null,
+      lateAccept: null,
       status: 'connecting',
       safetyCode: null,
       messages: [],
@@ -294,6 +380,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
       channel: null
     });
   },
+  leaveUnconnected: () => {
+    const { connectedWith, status } = get();
+    if (connectedWith !== null && status !== 'closed') {
+      // After the answer, if that is still on its way: a cancellation that overtakes it does nothing.
+      void lastResponse
+        .then(() => cancelChat(connectedWith))
+        .catch(() => {
+          // The friend's side gives up on its own.
+        });
+    }
+    get().closeConnected();
+  },
   reset: () => {
     get().channel?.close();
     revokePhotos(get().messages);
@@ -302,6 +400,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       outgoing: null,
       connectedWith: null,
       role: null,
+      lateAccept: null,
       status: 'connecting',
       safetyCode: null,
       messages: [],

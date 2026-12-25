@@ -5,7 +5,7 @@ description: Deploy this app to Vercel. Use when the user asks to deploy, publis
 
 # Deploy to Vercel
 
-Deployments go through Git: the repository is connected to a Vercel project, pull requests get a preview, `develop` is the test site, https://dev.skyhood.app, and `main` is production on our domain. Settings live in `vercel.json`; what to configure is described in the README ("Deployment") and issue #66.
+Deployments go through Git: the repository is connected to a Vercel project, and only two branches are deployed: `develop` is the test site, https://dev.skyhood.app, and `main` is production on our domain. Settings live in `vercel.json`; what to configure is described in the README ("Deployment") and issue #66.
 
 ## Before a deployment
 
@@ -32,7 +32,7 @@ With the CLI, if the user prefers it: `vercel login` (the user does this), then 
 
 ## Deploying
 
-- **Preview** (default): push the branch and open a pull request. The link is in its checks.
+- **Other branches** aren't deployed, to stay within the free plan's daily limit (`git.deploymentEnabled` in `vercel.json`). Look at them locally
 - **Test site**: merge into `develop`. In Vercel, **Settings → Domains** assigns `dev.skyhood.app` to the Git branch `develop`. Environment variables for it are **Preview** ones, limited to the `develop` branch
 - **Production**: a release pull request from `develop` into `main`, only after the user explicitly agrees. **Settings → Git → Production Branch** stays `main`; the custom domain is assigned to production
 - Don't upload the project through "no account" or "claimable" deployment services.

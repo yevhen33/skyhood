@@ -40,3 +40,6 @@ export function buttonClassName(variant: ButtonVariant, className?: string): str
     className
   );
 }
+
+/** The surface of a card, for elements that aren't a titled section. */
+export const CARD = 'rounded-lg border border-border bg-card font-sans text-text';

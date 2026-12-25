@@ -5,7 +5,7 @@ import { prefetchRoute } from '../../app/routeModules';
 import { APP_NAME } from '../../config/pageHead';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
-import { isAccountsEnabled } from '../../lib/accounts';
+import { hasAccountEntry } from '../../lib/accounts';
 import { AccountButton } from '../AccountEntry/AccountEntry';
 import { Icon } from '../Icon/Icon';
 import { SearchBox } from '../SearchBox/SearchBox';
@@ -70,7 +70,7 @@ export function Header(): ReactElement {
                 </Link>
               )}
           <SettingsMenu />
-          {isAccountsEnabled() && <AccountButton />}
+          {hasAccountEntry() && <AccountButton />}
         </div>
       </div>
     </header>

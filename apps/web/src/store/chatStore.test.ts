@@ -32,7 +32,7 @@ function fakeChannel() {
   return {
     sendText: vi.fn(),
     sendTyping: vi.fn(),
-    sendPhoto: vi.fn(() => Promise.resolve()),
+    sendPhoto: vi.fn(() => Promise.resolve(true)),
     sendSeen: vi.fn(),
     end: vi.fn(),
     close: vi.fn()
@@ -274,5 +274,158 @@ describe('chatStore', () => {
     get().restore();
     expect(get().minimized).toBe(false);
     expect(channel.sendSeen).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when both ask each other', () => {
+    const cross = async () => {
+      await get().ask('friend');
+      get().receiveRequest('friend');
+    };
+
+    it('leaves one role when only the friend accepts', async () => {
+      await cross();
+      get().receiveResponse('friend', true);
+      expect(get()).toMatchObject({ role: 'caller', incoming: null, outgoing: null });
+    });
+
+    it.each([
+      ['a', 'caller'],
+      ['z', 'callee']
+    ])('lets the ids decide when both accept, in any order (%s)', async (me, role) => {
+      useChatStore.setState({ me });
+      await cross();
+      await get().answer(true);
+      expect(get()).toMatchObject({ role: 'callee', outgoing: null });
+      get().receiveResponse('friend', true);
+      expect(get()).toMatchObject({ role, connectedWith: 'friend' });
+
+      get().closeConnected();
+      get().receiveRequest('friend');
+      // The own ask is gone already when the friend's answer comes.
+      get().receiveResponse('friend', true);
+      expect(get().connectedWith).toBeNull();
+      await get().answer(true);
+      expect(get()).toMatchObject({ role, connectedWith: 'friend' });
+    });
+
+    it('takes an accepted ask whose reply was lost', async () => {
+      vi.mocked(requestChat).mockRejectedValue(new Error('offline'));
+      await get().ask('friend');
+      get().receiveResponse('friend', true);
+      expect(get()).toMatchObject({ role: 'caller', connectedWith: 'friend' });
+    });
+  });
+
+  it('tells the friend about leaving before the chat is connected', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().leaveUnconnected();
+    expect(get().connectedWith).toBeNull();
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend'));
+  });
+
+  it('cancels only after its answer has arrived', async () => {
+    let arrive: (outcome: 'sent') => void = () => {};
+    vi.mocked(respondChat).mockReturnValue(new Promise(resolve => (arrive = resolve)));
+    get().receiveRequest('friend');
+    const answering = get().answer(true);
+    get().leaveUnconnected();
+    await Promise.resolve();
+    expect(cancelChat).not.toHaveBeenCalled();
+    arrive('sent');
+    await answering;
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend'));
+  });
+
+  it('forgets an old acceptance when the friend asks anew', async () => {
+    useChatStore.setState({ me: 'a' });
+    get().receiveResponse('friend', true);
+    get().receiveRequest('friend');
+    await get().answer(true);
+    expect(get().role).toBe('callee');
+  });
+
+  it('keeps the role of a chat that is on', async () => {
+    useChatStore.setState({ me: 'a' });
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('connected');
+    get().receiveResponse('friend', true);
+    expect(get().role).toBe('callee');
+  });
+
+  it('closes with the friend while connecting, but not a chat that is on', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('connected');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBe('friend');
+    get().setStatus('failed');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBe('friend');
+    get().setStatus('connecting');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('shows a new ask from a friend after a failed chat', async () => {
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('failed');
+    get().receiveRequest('friend');
+    expect(get()).toMatchObject({ connectedWith: null, incoming: 'friend' });
+  });
+
+  it('keeps a working chat when only the reply to the answer is lost', async () => {
+    let lose: (error: Error) => void = () => {};
+    vi.mocked(respondChat).mockReturnValue(new Promise((_resolve, reject) => (lose = reject)));
+    get().receiveRequest('friend');
+    const answering = get().answer(true);
+    get().setStatus('connected');
+    lose(new Error('offline'));
+    await answering;
+    expect(get().status).toBe('connected');
+  });
+
+  it('withdraws an ask to someone else when accepting', async () => {
+    await get().ask('other');
+    get().receiveRequest('friend');
+    await get().answer(true);
+    expect(cancelChat).toHaveBeenCalledWith('other');
+    expect(get()).toMatchObject({ connectedWith: 'friend', outgoing: null });
+  });
+
+  it('fails at once when the friend cannot hear the answer', async () => {
+    vi.mocked(respondChat).mockResolvedValue('unavailable');
+    get().receiveRequest('friend');
+    await get().answer(true);
+    expect(get()).toMatchObject({ connectedWith: 'friend', status: 'failed' });
+  });
+
+  it('never shows a photo in the next chat', async () => {
+    let finish: (isSent: boolean) => void = () => {};
+    const first = fakeChannel();
+    first.sendPhoto.mockReturnValue(new Promise<boolean>(resolve => (finish = resolve)));
+    vi.mocked(preparePhoto).mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }));
+    useChatStore.setState({ connectedWith: 'ann' });
+    get().attachChannel(first);
+    const sending = get().sendPhoto(new File(['x'], 'x.jpg'));
+    await vi.waitFor(() => expect(first.sendPhoto).toHaveBeenCalled());
+    get().closeConnected();
+    useChatStore.setState({ connectedWith: 'bob' });
+    get().attachChannel(fakeChannel());
+    finish(true);
+    await sending;
+    expect(get()).toMatchObject({ messages: [], photoError: null });
+  });
+
+  it('says when a photo was not sent', async () => {
+    const channel = fakeChannel();
+    channel.sendPhoto.mockResolvedValue(false);
+    vi.mocked(preparePhoto).mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }));
+    useChatStore.setState({ connectedWith: 'ann' });
+    get().attachChannel(channel);
+    await get().sendPhoto(new File(['x'], 'x.jpg'));
+    expect(get()).toMatchObject({ messages: [], photoError: 'failed' });
   });
 });
