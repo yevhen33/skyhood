@@ -172,6 +172,9 @@ export const ACTION_ERRORS = [
   'no_decision',
   'message_not_found',
   'invalid_status',
+  'invalid_newsletter',
+  'test_first',
+  'no_subscribers',
   'failed'
 ] as const;
 export type ActionError = (typeof ACTION_ERRORS)[number];

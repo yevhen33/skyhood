@@ -115,11 +115,16 @@ async function emailCaller(
 }
 
 /** False when it was claimed before: the email has been sent, or another tab is sending it. */
-async function claimWelcome(url: string, secretKey: string, id: string): Promise<boolean> {
+async function claimWelcome(
+  url: string,
+  secretKey: string,
+  id: string,
+  language: Language
+): Promise<boolean> {
   const response = await fetch(`${url}/rest/v1/welcome_emails`, {
     method: 'POST',
     headers: { apikey: secretKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ user_id: id }),
+    body: JSON.stringify({ user_id: id, language }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
   if (response.status === 409) return false;
@@ -175,7 +180,7 @@ export async function POST(request: Request): Promise<Response> {
     const isNew = age < WELCOME_WITHIN_MS;
     if (!caller.email || !isNew) return done();
     claimingId = caller.id;
-    if (!(await claimWelcome(url, secretKey, caller.id))) return done();
+    if (!(await claimWelcome(url, secretKey, caller.id, languageOf(request)))) return done();
 
     const email = composeWelcome(new URL(request.url).origin, languageOf(request), !!vapidKey);
     if (await emailCaller(caller, 'welcome', email)) return done();

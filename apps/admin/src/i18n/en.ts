@@ -10,6 +10,7 @@ export const en = {
     users: 'Users',
     news: 'News',
     messages: 'Messages',
+    newsletter: 'Newsletter',
     log: 'Action log'
   },
   roles: { moderator: 'Moderator', admin: 'Admin' },
@@ -299,6 +300,30 @@ export const en = {
     allOfPerson: 'The whole log about this person',
     loadFailed: 'The log did not load. Reload the page in a minute.'
   },
+  newsletter: {
+    lead: 'News by email for people who turned it on on their account page. Written in three languages; everyone gets theirs.',
+    adminsOnly: 'Only admins can write newsletters.',
+    loadFailed: 'The newsletters did not load. Reload the page.',
+    subscribers: (count: number) =>
+      count === 1 ? '1 person gets the news now.' : `${count} people get the news now.`,
+    startEffect: (count: number) =>
+      `It goes to everyone who agreed (now: ${count}), up to 50 a day. This can’t be stopped or taken back.`,
+    sentTitle: 'Sent',
+    progress: (sent: number, recipients: number) => `sent ${sent} of ${recipients}`,
+    form: {
+      title: 'Draft',
+      languages: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },
+      subject: 'Subject',
+      body: 'Text',
+      bodyHint: 'An empty line starts a new paragraph. Addresses with https:// become links.',
+      intents: { save: 'Save draft', test: 'Save and send me a test', start: 'Send to everyone' },
+      done: {
+        save: 'The draft is saved.',
+        test: 'Three emails, one per language, are on their way to you.'
+      },
+      startTitle: 'Send to everyone?'
+    }
+  },
   actionErrors: {
     not_staff: 'Your session no longer has staff access. Sign in again.',
     second_factor_required: 'Sign in again with your authenticator app.',
@@ -322,6 +347,9 @@ export const en = {
     no_decision: 'This decision is already gone. Reload the page.',
     message_not_found: 'This message is already gone. Reload the page.',
     invalid_status: 'That did not work. Reload the page.',
+    invalid_newsletter: 'Fill in the subject and the text in every language.',
+    test_first: 'First send yourself a test of exactly these texts and wait for all three emails.',
+    no_subscribers: 'Nobody has turned the news on yet.',
     failed: 'That did not work. Try again in a minute.'
   }
 };
