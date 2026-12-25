@@ -1,4 +1,5 @@
 import type { PeerSignal } from '../api/chat';
+import { computeSafetyCode } from './safetyCode';
 
 /**
  * One WebRTC connection between two friends (#317, part of #76). The caller (who asked) makes the
@@ -7,7 +8,7 @@ import type { PeerSignal } from '../api/chat';
  * channel is open, messages go browser to browser and never touch the server.
  */
 
-export type PeerStatus = 'connecting' | 'connected' | 'failed' | 'closed';
+export type PeerStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'closed';
 
 export interface PeerSessionOptions {
   /** The caller asked for the chat; the callee accepted. Only the caller makes the offer. */
@@ -17,6 +18,8 @@ export interface PeerSessionOptions {
   onStatus: (status: PeerStatus) => void;
   /** The open data channel, for the text UI (#318). */
   onChannel: (channel: RTCDataChannel) => void;
+  /** The safety code to compare, once the connection is up (#319). Null if it can't be read. */
+  onSafetyCode?: (code: string | null) => void;
   /** Injected in tests; defaults to a real connection with a public STUN server. */
   createConnection?: () => RTCPeerConnection;
 }
@@ -57,21 +60,42 @@ export function startPeerSession({
   send,
   onStatus,
   onChannel,
+  onSafetyCode,
   createConnection = defaultConnection
 }: PeerSessionOptions): PeerSession {
   const pc = createConnection();
   let closed = false;
+  let codeDone = false;
+
+  const reportSafetyCode = (): void => {
+    if (codeDone || !onSafetyCode) return;
+    const local = pc.localDescription?.sdp;
+    const remote = pc.remoteDescription?.sdp;
+    if (!local || !remote) return;
+    codeDone = true;
+    void computeSafetyCode(local, remote)
+      .then(code => {
+        if (!closed) onSafetyCode(code);
+      })
+      .catch(() => {
+        if (!closed) onSafetyCode(null);
+      });
+  };
 
   pc.onconnectionstatechange = () => {
     if (closed) return;
     switch (pc.connectionState) {
       case 'connected':
         onStatus('connected');
+        reportSafetyCode();
         break;
       case 'failed':
         onStatus('failed');
         break;
+      // A brief drop may recover on its own; the caller decides how long to wait.
       case 'disconnected':
+        onStatus('reconnecting');
+        break;
       case 'closed':
         onStatus('closed');
         break;

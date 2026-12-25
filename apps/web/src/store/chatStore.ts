@@ -39,6 +39,8 @@ interface ChatState {
   role: 'caller' | 'callee' | null;
   /** How the direct connection to that friend stands. */
   status: PeerStatus;
+  /** A code both people can compare to be sure no one is in the middle (#319). */
+  safetyCode: string | null;
   /** The conversation so far, newest last. Emptied when the chat closes. */
   messages: ChatMessage[];
   /** True while the friend is typing; cleared by a message or a short pause. */
@@ -53,6 +55,7 @@ interface ChatState {
   receiveResponse: (from: string, accepted: boolean) => void;
   receiveCancel: (from: string) => void;
   setStatus: (status: PeerStatus) => void;
+  setSafetyCode: (code: string | null) => void;
 
   // The direct text channel (ChatInbox wires it to the connection).
   attachChannel: (channel: ChatChannel) => void;
@@ -85,6 +88,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   connectedWith: null,
   role: null,
   status: 'connecting',
+  safetyCode: null,
   messages: [],
   peerTyping: false,
   typingTick: 0,
@@ -108,6 +112,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   setStatus: status => {
     if (get().connectedWith !== null) set({ status });
+  },
+  setSafetyCode: code => {
+    if (get().connectedWith !== null) set({ safetyCode: code });
   },
 
   attachChannel: channel => set({ channel }),
@@ -197,6 +204,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       connectedWith: null,
       role: null,
       status: 'connecting',
+      safetyCode: null,
       messages: [],
       peerTyping: false,
       channel: null
@@ -210,6 +218,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       connectedWith: null,
       role: null,
       status: 'connecting',
+      safetyCode: null,
       messages: [],
       peerTyping: false,
       channel: null
