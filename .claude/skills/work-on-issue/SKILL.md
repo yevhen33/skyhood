@@ -47,6 +47,12 @@ npm run e2e
 
 Then read your whole diff once as a reviewer. Fix what belongs to the issue, including anything your change broke. For the rest, see "Problems outside the issue".
 
+Then run a code review on the branch and act on it, before merging — never merge a branch that hasn't been reviewed:
+
+- `/code-review high <base>..HEAD`, where `<base>` is the commit the branch started from (usually the merge base with `develop`). Wait for it to finish.
+- Treat its findings together with your own read: fix every real one (at least everything `important`), and note why you're leaving any you don't. Re-run `npm run check` after the fixes.
+- Verify UI changes in a browser at 320 px and on desktop, in both themes and every language (step 3); say so if you couldn't.
+
 ## 5. Pull request
 
 1. Stage files by name, never `git add -A`. Never commit `.env*` files except `.env.example`.
