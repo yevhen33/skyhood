@@ -54,6 +54,29 @@ export const en = {
     open: (name: string) => `Account: ${name}`
   },
 
+  chat: {
+    someone: 'A friend',
+    request: {
+      title: (name: string) => `${name} wants to chat`,
+      text: 'Only the two of you see this chat, and nothing is saved.',
+      accept: 'Accept',
+      decline: 'Decline'
+    },
+    outgoing: {
+      waiting: (name: string) => `Waiting for ${name} to answer…`,
+      cancel: 'Cancel',
+      declined: (name: string) => `${name} declined.`,
+      timeout: (name: string) => `${name} did not answer.`,
+      unavailable: (name: string) => `${name} is not available right now.`,
+      tooMany: 'Too many requests. Try again in a minute.'
+    },
+    connected: {
+      title: (name: string) => `Chat with ${name}`,
+      soon: 'You are connected. Sending messages is coming soon.',
+      close: 'Close'
+    }
+  },
+
   settings: {
     title: 'Settings',
     open: (summary: string) => `Settings: ${summary}`

@@ -13,13 +13,13 @@ import type { PeopleAction } from '../../api/people';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
 
-/** Everything a row can offer: a change, or a report, which asks for details first. */
-export type RowAction = PeopleAction | 'report';
+/** Everything a row can offer: a change, a report (asks for details first), or a chat (#76). */
+export type RowAction = PeopleAction | 'report' | 'write';
 
 export type ActOn = (action: RowAction, person: Person) => void;
 
 /** The main step for a person stands out; the rest are plain. */
-const PRIMARY = new Set<RowAction>(['accept', 'ask']);
+const PRIMARY = new Set<RowAction>(['accept', 'ask', 'write']);
 
 const NO_ACTIONS: readonly RowAction[] = [];
 

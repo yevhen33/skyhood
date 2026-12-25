@@ -32,8 +32,9 @@ insert into public.presence_chosen (owner_id, friend_id) values (pg_temp.id('c')
 update public.user_access set status = 'banned' where user_id = pg_temp.id('e');
 insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('f'), pg_temp.id('a'));
 
-select policies_are('realtime', 'messages', array['listen to allowed presence', 'track own presence'],
-  'Realtime has only the presence policies');
+select policies_are('realtime', 'messages',
+  array['listen to allowed presence', 'track own presence', 'receive own chat'],
+  'Realtime has the presence policies, alongside the chat one');
 select is(private.presence_topic_owner(pg_temp.topic('a')), pg_temp.id('a'), 'the current topic');
 select is(private.presence_topic_owner(pg_temp.topic('a') || 'x'), null,
   'a topic with anything after it belongs to nobody');

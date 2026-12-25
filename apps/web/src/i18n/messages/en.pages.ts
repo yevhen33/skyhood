@@ -400,7 +400,8 @@ export const enPages = {
       unhide: 'Show my profile',
       block: 'Block',
       unblock: 'Unblock',
-      report: 'Report'
+      report: 'Report',
+      write: 'Message'
     },
     inviteTitle: 'Your invite link',
     inviteLabel: 'Send it to a friend: it opens your profile in their search',
