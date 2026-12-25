@@ -320,8 +320,38 @@ describe('chatStore', () => {
     get().receiveRequest('friend');
     await get().answer(true);
     get().leaveUnconnected();
-    expect(cancelChat).toHaveBeenCalledWith('friend');
     expect(get().connectedWith).toBeNull();
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend'));
+  });
+
+  it('cancels only after its answer has arrived', async () => {
+    let arrive: (outcome: 'sent') => void = () => {};
+    vi.mocked(respondChat).mockReturnValue(new Promise(resolve => (arrive = resolve)));
+    get().receiveRequest('friend');
+    const answering = get().answer(true);
+    get().leaveUnconnected();
+    await Promise.resolve();
+    expect(cancelChat).not.toHaveBeenCalled();
+    arrive('sent');
+    await answering;
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend'));
+  });
+
+  it('forgets an old acceptance when the friend asks anew', async () => {
+    useChatStore.setState({ me: 'a' });
+    get().receiveResponse('friend', true);
+    get().receiveRequest('friend');
+    await get().answer(true);
+    expect(get().role).toBe('callee');
+  });
+
+  it('keeps the role of a chat that is on', async () => {
+    useChatStore.setState({ me: 'a' });
+    get().receiveRequest('friend');
+    await get().answer(true);
+    get().setStatus('connected');
+    get().receiveResponse('friend', true);
+    expect(get().role).toBe('callee');
   });
 
   it('closes with the friend while connecting, but not a chat that is on', async () => {
@@ -331,6 +361,9 @@ describe('chatStore', () => {
     get().receiveCancel('friend');
     expect(get().connectedWith).toBe('friend');
     get().setStatus('failed');
+    get().receiveCancel('friend');
+    expect(get().connectedWith).toBe('friend');
+    get().setStatus('connecting');
     get().receiveCancel('friend');
     expect(get().connectedWith).toBeNull();
   });

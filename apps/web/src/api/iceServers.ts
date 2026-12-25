@@ -41,9 +41,7 @@ export function loadIceServers(): Promise<void> {
       if (!response.ok) throw new Error('turn credentials unavailable');
       const data = schema.parse(await response.json());
       cache = { at: Date.now(), servers: data.iceServers as RTCIceServer[] };
-      isRelayKnown = data.iceServers.some(({ urls }) =>
-        [urls].flat().some(url => /^turns?:/.test(url))
-      );
+      isRelayKnown = canRelay();
     })
     .catch(() => {
       // Keep STUN-only; a relay just isn't available this time.
@@ -59,5 +57,9 @@ export function currentIceServers(): RTCIceServer[] {
   return cache && Date.now() - cache.at < CACHE_MS ? cache.servers : STUN_FALLBACK;
 }
 
-/** Whether a relay is there: without one, a connection that hides the IP address can't be made. */
+/** Whether a connection made now could go through a relay. */
+export const canRelay = (): boolean =>
+  currentIceServers().some(({ urls }) => [urls].flat().some(url => /^turns?:/.test(url)));
+
+/** Whether the site has a relay at all, also while its credentials are being renewed. */
 export const hasRelay = (): boolean => isRelayKnown;

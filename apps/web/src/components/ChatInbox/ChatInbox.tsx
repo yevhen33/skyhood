@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
-import { hasRelay, loadIceServers } from '../../api/iceServers';
+import { canRelay, loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { PEOPLE_QUERY_KEY, useChangeConnection } from '../../hooks/usePeople';
@@ -115,7 +115,7 @@ export default function ChatInbox(): ReactElement | null {
       if (cancelled) return;
       const { relayOnly } = useChatPrefsStore.getState();
       // Never directly instead: that would show the address the user wanted to hide.
-      if (relayOnly && !hasRelay()) {
+      if (relayOnly && !canRelay()) {
         setStatus('failed');
         return;
       }

@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
-import { hasRelay } from '../../api/iceServers';
+import { canRelay } from '../../api/iceServers';
 import { useT } from '../../i18n';
 import type { PeerStatus } from '../../lib/peerSession';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
@@ -21,7 +21,7 @@ export function ChatConnection({ status, onClose }: ChatConnectionProps): ReactE
   return (
     <>
       <p role="status" className="text-text-secondary">
-        {hasFailedHidden && !hasRelay() ? t.relay.missing : t.connected[status]}
+        {hasFailedHidden && !canRelay() ? t.relay.missing : t.connected[status]}
       </p>
       {hasFailedHidden && <RelaySwitch />}
       <Button variant="secondary" onClick={onClose}>
