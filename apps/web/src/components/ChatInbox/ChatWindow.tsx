@@ -28,6 +28,7 @@ interface ChatWindowProps {
   reconnecting: boolean;
   onReport: () => void;
   onBlock: () => void;
+  onEnd: () => void;
 }
 
 function MenuAction({
@@ -63,7 +64,8 @@ export function ChatWindow({
   safetyCode,
   reconnecting,
   onReport,
-  onBlock
+  onBlock,
+  onEnd
 }: ChatWindowProps): ReactElement {
   const t = useT().chat;
   const language = useLanguage();
@@ -156,6 +158,9 @@ export function ChatWindow({
           label={t.menu.more(friendName)}
           trigger={<Icon name="more" />}>
           <ul className="grid">
+            <li>
+              <MenuAction label={t.window.end} onSelect={onEnd} />
+            </li>
             <li>
               <MenuAction label={t.menu.report} onSelect={onReport} />
             </li>

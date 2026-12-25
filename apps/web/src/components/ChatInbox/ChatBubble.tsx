@@ -1,0 +1,58 @@
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { FOCUS_RING } from '@skyhood/ui';
+import { useT } from '../../i18n';
+import { useChatStore } from '../../store/chatStore';
+import { Icon } from '../Icon/Icon';
+
+/** How long a message that arrives while minimized shows next to the bubble. */
+const PREVIEW_MS = 5000;
+
+/**
+ * The minimized chat: a bubble in the corner (#76). A message that arrives while minimized pops up
+ * beside it for a moment; tapping the bubble or the popup opens the chat again.
+ */
+export function ChatBubble({ friendName }: { friendName: string }): ReactElement {
+  const t = useT().chat;
+  const messages = useChatStore(state => state.messages);
+  const restore = useChatStore(state => state.restore);
+
+  const lastIncoming = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i];
+      if (message && !message.mine) return message;
+    }
+    return undefined;
+  }, [messages]);
+
+  const [preview, setPreview] = useState<string | null>(null);
+  // Don't pop up for messages that were already there when the chat was minimized.
+  const shownId = useRef<number | undefined>(lastIncoming?.id);
+
+  useEffect(() => {
+    if (!lastIncoming || lastIncoming.id === shownId.current) return;
+    shownId.current = lastIncoming.id;
+    setPreview(lastIncoming.text ?? t.window.photo);
+    const timer = setTimeout(() => setPreview(null), PREVIEW_MS);
+    return () => clearTimeout(timer);
+  }, [lastIncoming, t.window.photo]);
+
+  return (
+    <div className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+      {preview && (
+        <button
+          type="button"
+          onClick={restore}
+          className="max-w-64 cursor-pointer truncate rounded-lg border border-border bg-card px-3 py-2 text-left text-sm text-text shadow-popover">
+          {preview}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={restore}
+        aria-label={t.bubble.open(friendName)}
+        className={`grid size-14 cursor-pointer place-items-center rounded-full bg-primary text-on-primary shadow-popover transition-transform duration-fast ease-out active:scale-95 ${FOCUS_RING}`}>
+        <Icon name="chat" size={26} />
+      </button>
+    </div>
+  );
+}

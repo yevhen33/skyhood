@@ -262,4 +262,17 @@ describe('chatStore', () => {
     get().receiveMessage('hi');
     expect(channel.sendSeen).toHaveBeenCalled();
   });
+
+  it('does not mark incoming messages seen while minimized', () => {
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().minimize();
+    get().receiveMessage('hi while away');
+    expect(channel.sendSeen).not.toHaveBeenCalled();
+    // Opening the chat again reports the backlog as seen.
+    get().restore();
+    expect(get().minimized).toBe(false);
+    expect(channel.sendSeen).toHaveBeenCalledTimes(1);
+  });
 });

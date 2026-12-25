@@ -100,7 +100,11 @@ export const en = {
       send: 'Send',
       end: 'End',
       photo: 'Photo',
-      seen: 'Seen'
+      seen: 'Seen',
+      minimize: 'Minimize'
+    },
+    bubble: {
+      open: (name: string) => `Open the chat with ${name}`
     },
     photo: {
       attach: 'Send a photo',

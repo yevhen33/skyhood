@@ -20,8 +20,13 @@ interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  /** Text of the button that closes the dialog. */
-  closeLabel: string;
+  /** Text of the button that closes the dialog. Not shown when dismissible is false. */
+  closeLabel?: string;
+  /**
+   * Whether a click on the backdrop, a pull-down, or the header button closes it (default true).
+   * False for a dialog that needs an explicit choice; Escape still closes it, for the keyboard.
+   */
+  dismissible?: boolean;
   /**
    * For a field with results under it: on phones the sheet keeps one height, down to the keyboard,
    * whatever it holds. Otherwise its size would change with every letter.
@@ -145,6 +150,7 @@ export function Dialog({
   onClose,
   title,
   closeLabel,
+  dismissible = true,
   hasSearch = false,
   children
 }: DialogProps): ReactElement {
@@ -222,14 +228,15 @@ export function Dialog({
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     const pressedBackdrop = pressedBackdropRef.current;
     pressedBackdropRef.current = false;
-    if (pressedBackdrop && isOnBackdrop(event)) onClose();
+    if (dismissible && pressedBackdrop && isOnBackdrop(event)) onClose();
   };
 
   // Dragging the top of the sheet: it follows the finger 1:1, without the CSS transition.
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const dialog = ref.current;
     // Only touch and pen: a mouse uses the button, and from `sm` up it's a window, not a sheet.
-    if (!dialog || event.pointerType === 'mouse' || 'offscreen' in dialog.dataset) return;
+    if (!dialog || !dismissible || event.pointerType === 'mouse' || 'offscreen' in dialog.dataset)
+      return;
     if (window.matchMedia(WINDOW_QUERY).matches) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -296,11 +303,13 @@ export function Dialog({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}>
-            {/* The grabber: a hint that the sheet can be pulled down. */}
-            <div
-              aria-hidden="true"
-              className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
-            />
+            {/* The grabber: a hint that the sheet can be pulled down. Only when it can. */}
+            {dismissible && (
+              <div
+                aria-hidden="true"
+                className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
+              />
+            )}
             <div className="flex items-center justify-between gap-4">
               <h2
                 ref={titleRef}
@@ -309,9 +318,11 @@ export function Dialog({
                 className="line-clamp-3 font-sans text-lg font-medium outline-none">
                 {title}
               </h2>
-              <Button variant="text" onClick={onClose}>
-                {closeLabel}
-              </Button>
+              {closeLabel && (
+                <Button variant="text" onClick={onClose}>
+                  {closeLabel}
+                </Button>
+              )}
             </div>
           </div>
           {children}
