@@ -7,9 +7,11 @@ import { watchSignedInUser } from '../../api/presence';
 import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
 import { useT } from '../../i18n';
 import { personName } from '../../lib/peopleSchema';
+import { openChatChannel } from '../../lib/chatChannel';
 import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
 import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { ToastArea } from '../ToastArea/ToastArea';
+import { ChatWindow } from './ChatWindow';
 
 /** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
 const WAIT_MS = 30_000;
@@ -35,12 +37,16 @@ export default function ChatInbox(): ReactElement | null {
   const receiveResponse = useChatStore(state => state.receiveResponse);
   const receiveCancel = useChatStore(state => state.receiveCancel);
   const setStatus = useChatStore(state => state.setStatus);
+  const attachChannel = useChatStore(state => state.attachChannel);
+  const receiveMessage = useChatStore(state => state.receiveMessage);
+  const markPeerTyping = useChatStore(state => state.markPeerTyping);
   const answer = useChatStore(state => state.answer);
   const withdraw = useChatStore(state => state.withdraw);
   const expireOutgoing = useChatStore(state => state.expireOutgoing);
   const clearOutgoing = useChatStore(state => state.clearOutgoing);
   const clearIncoming = useChatStore(state => state.clearIncoming);
   const closeConnected = useChatStore(state => state.closeConnected);
+  const endChat = useChatStore(state => state.endChat);
   const reset = useChatStore(state => state.reset);
 
   const sessionRef = useRef<PeerSession | null>(null);
@@ -74,15 +80,32 @@ export default function ChatInbox(): ReactElement | null {
       role,
       send: signal => void signalPeer(friend, signal),
       onStatus: setStatus,
-      // The open data channel is used by the text UI (#318).
-      onChannel: () => undefined
+      // Wire the open data channel to the conversation (#318).
+      onChannel: channel =>
+        attachChannel(
+          openChatChannel(channel, {
+            onOpen: () => setStatus('connected'),
+            onText: receiveMessage,
+            onTyping: markPeerTyping,
+            onEnd: closeConnected,
+            onClose: () => setStatus('closed')
+          })
+        )
     });
     sessionRef.current = session;
     return () => {
       session.close();
       sessionRef.current = null;
     };
-  }, [connectedWith, role, setStatus]);
+  }, [
+    connectedWith,
+    role,
+    setStatus,
+    attachChannel,
+    receiveMessage,
+    markPeerTyping,
+    closeConnected
+  ]);
 
   // Names are fetched only while something is on screen; the cache is shared with the friends page.
   const active = incoming ?? outgoing?.to ?? connectedWith;
@@ -135,10 +158,14 @@ export default function ChatInbox(): ReactElement | null {
       {connectedWith && (
         <Dialog
           open
-          onClose={closeConnected}
+          onClose={endChat}
           title={t.connected.title(nameOf(connectedWith))}
-          closeLabel={t.connected.close}>
-          <p className="text-text-secondary">{t.connected[status]}</p>
+          closeLabel={t.window.end}>
+          {status === 'connected' ? (
+            <ChatWindow friendName={nameOf(connectedWith)} />
+          ) : (
+            <p className="text-text-secondary">{t.connected[status]}</p>
+          )}
         </Dialog>
       )}
 

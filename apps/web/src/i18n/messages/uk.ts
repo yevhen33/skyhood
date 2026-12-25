@@ -86,6 +86,14 @@ export const uk: Messages = {
       failed: 'Не вдалося з’єднатися. Спробуйте пізніше.',
       closed: 'З’єднання завершено.',
       close: 'Закрити'
+    },
+    window: {
+      log: (name: string) => `Чат з ${name}`,
+      empty: 'Привітайтеся. Повідомлення ніде не зберігаються.',
+      typing: (name: string) => `${name} пише…`,
+      placeholder: 'Напишіть повідомлення',
+      send: 'Надіслати',
+      end: 'Завершити'
     }
   },
 

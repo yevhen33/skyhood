@@ -86,6 +86,14 @@ export const ru: Messages = {
       failed: 'Не удалось соединиться. Попробуйте позже.',
       closed: 'Соединение завершено.',
       close: 'Закрыть'
+    },
+    window: {
+      log: (name: string) => `Чат с ${name}`,
+      empty: 'Поздоровайтесь. Сообщения нигде не сохраняются.',
+      typing: (name: string) => `${name} печатает…`,
+      placeholder: 'Напишите сообщение',
+      send: 'Отправить',
+      end: 'Завершить'
     }
   },
 

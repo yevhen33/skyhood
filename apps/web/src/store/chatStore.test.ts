@@ -16,6 +16,15 @@ vi.mock('../api/chat', () => ({
 
 const get = () => useChatStore.getState();
 
+function fakeChannel() {
+  return {
+    sendText: vi.fn(),
+    sendTyping: vi.fn(),
+    end: vi.fn(),
+    close: vi.fn()
+  };
+}
+
 describe('chatStore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -122,5 +131,59 @@ describe('chatStore', () => {
     useChatStore.setState({ connectedWith: 'friend-1' });
     await get().ask('friend-2');
     expect(requestChat).not.toHaveBeenCalled();
+  });
+
+  it('sends a message over the channel and keeps a local copy', () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().sendMessage('  hello  ');
+    expect(channel.sendText).toHaveBeenCalledWith('hello');
+    expect(get().messages).toEqual([{ id: expect.any(Number), mine: true, text: 'hello' }]);
+  });
+
+  it('ignores an empty message and sends nothing', () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().sendMessage('   ');
+    expect(channel.sendText).not.toHaveBeenCalled();
+    expect(get().messages).toHaveLength(0);
+  });
+
+  it('adds a received message and clears the typing hint', () => {
+    get().markPeerTyping();
+    get().receiveMessage('hi there');
+    expect(get().messages).toEqual([{ id: expect.any(Number), mine: false, text: 'hi there' }]);
+    expect(get().peerTyping).toBe(false);
+  });
+
+  it('tracks the typing hint with a tick so the UI can restart its timer', () => {
+    get().markPeerTyping();
+    expect(get().peerTyping).toBe(true);
+    const tick = get().typingTick;
+    get().markPeerTyping();
+    expect(get().typingTick).toBe(tick + 1);
+    get().clearPeerTyping();
+    expect(get().peerTyping).toBe(false);
+  });
+
+  it('ends the chat: tells the friend, closes the channel and clears everything', () => {
+    const channel = fakeChannel();
+    useChatStore.setState({ connectedWith: 'friend-1', role: 'caller', status: 'connected' });
+    get().attachChannel(channel);
+    get().receiveMessage('hi');
+    get().endChat();
+    expect(channel.end).toHaveBeenCalled();
+    expect(channel.close).toHaveBeenCalled();
+    expect(get().connectedWith).toBeNull();
+    expect(get().messages).toHaveLength(0);
+    expect(get().channel).toBeNull();
+  });
+
+  it('closes the channel on reset', () => {
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().reset();
+    expect(channel.close).toHaveBeenCalled();
+    expect(get().channel).toBeNull();
   });
 });
