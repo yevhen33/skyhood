@@ -1,11 +1,12 @@
 // Vercel Function: sends push warnings about dangerous weather (#74). The database calls it every hour
 // (private.request_alert_check). Its log has only counts and statuses, nothing about people.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { sendNotification, WebPushError } from 'web-push';
 import * as z from 'zod/mini';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { composeNotification, type AlertNotification } from '../src/lib/alertMessage.js';
+import { hasJobSecret } from './_jobSecret.js';
 import {
   ALERT_KINDS,
   chooseAlerts,
@@ -88,14 +89,6 @@ interface Message {
 
 /** `busy`: surely not taken, so another try can't bring it twice. */
 type Delivery = 'sent' | 'gone' | 'busy' | 'failed';
-
-function isAuthorized(request: Request, secret: string): boolean {
-  const hash = (text: string) => createHash('sha256').update(text).digest();
-  return timingSafeEqual(
-    hash(request.headers.get('Authorization') ?? ''),
-    hash(`Bearer ${secret}`)
-  );
-}
 
 function chunks<T>(list: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(list.length / size) }, (_, index) =>
@@ -386,7 +379,7 @@ export async function POST(request: Request): Promise<Response> {
     );
     return Response.json({ error: 'not_configured' }, { status: 503, headers: NO_STORE });
   }
-  if (!isAuthorized(request, checkSecret)) {
+  if (!hasJobSecret(request, checkSecret)) {
     return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
   }
 

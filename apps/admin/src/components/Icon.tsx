@@ -37,6 +37,12 @@ const PATHS = {
       <path d="m3.5 6.5 8.5 7 8.5-7" />
     </>
   ),
+  newsletter: (
+    <>
+      <path d="M21 3 10.5 13.5" />
+      <path d="m21 3-6.5 18-4-7.5L3 9.5z" />
+    </>
+  ),
   log: (
     <>
       <path d="M8 6h12M8 12h12M8 18h12" />

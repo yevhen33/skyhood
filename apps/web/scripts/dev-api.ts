@@ -24,7 +24,9 @@ const FUNCTIONS = [
   'push-check',
   'rain-map',
   'rain-tile',
-  'space-weather'
+  'send-emails',
+  'space-weather',
+  'unsubscribe'
 ];
 
 /** Runs the functions the app calls under `npm run dev`, where there's no Vercel to serve them. */

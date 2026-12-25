@@ -7,6 +7,7 @@ export interface EmailContent {
   text: string;
   html?: string;
   reply_to?: string;
+  headers?: Record<string, string>;
 }
 
 interface EmailDelivery {

@@ -22,6 +22,7 @@ describe('visitUrl', () => {
     ['/?latitude=50.45&longitude=30.52', '/'],
     ['/about#feedback', '/about'],
     ['/account?code=secret', '/account'],
+    ['/uk/unsubscribe#key', '/unsubscribe'],
     ['/account/friends?add=ann', '/account'],
     ['/uk', '/'],
     ['/uk/search/703448', '/search/[id]'],

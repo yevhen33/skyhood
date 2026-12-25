@@ -505,6 +505,22 @@ export const enPages = {
     contactAfter: '.'
   },
 
+  unsubscribe: {
+    meta: {
+      title: 'Unsubscribe from news',
+      description:
+        'You will get no more news from Skyhood by email. Emails about your account itself, such as its deletion, still come.'
+    },
+    title: 'Unsubscribe from news',
+    lead: 'You will get no more news from Skyhood by email. Emails about your account itself, such as its deletion, still come.',
+    noToken:
+      'This link has no unsubscribe key: open it from the email again, or turn the news off on the account page.',
+    confirm: 'Unsubscribe',
+    done: 'Done: no more news will come.',
+    failed: "That didn't work. Check your connection and try again in a few minutes.",
+    accountLink: 'Account page'
+  },
+
   privacy: {
     meta: page(STATIC_PAGES['/privacy']),
     title: 'Privacy',
@@ -552,11 +568,11 @@ export const enPages = {
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:
-        'We email you when you create an account and when you delete it. The emails are sent by ',
+        'We email you when you create an account, when you delete it, and when our staff suspend, block or delete it. The emails are sent by ',
       emailsAfter:
-        ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted.',
+        ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted. We remember the language you first signed in with, to write in it.',
       newsletter:
-        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, and in which language. Turning it off deletes this, and no more news is sent.',
+        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. If our staff delete your account, we keep your address for up to a day, to tell you.',
       storageBefore: 'The data is kept in a database at ',
       storageAfter: ', which processes it on our behalf.',
       session: (key: string) =>

@@ -14,6 +14,7 @@ const PrivacyPage = lazyModule(routeModules.privacy);
 const TermsPage = lazyModule(routeModules.terms);
 const AccountPage = lazyModule(routeModules.account);
 const FriendsPage = lazyModule(routeModules.friends);
+const UnsubscribePage = lazyModule(routeModules.unsubscribe);
 const NotFoundPage = lazyModule(routeModules.notFound);
 
 export function AppRoutes(): ReactElement {
@@ -35,6 +36,7 @@ export function AppRoutes(): ReactElement {
             <Route path="friends" element={<FriendsPage />} />
           </Route>
         )}
+        {isAccountsEnabled() && <Route path="unsubscribe" element={<UnsubscribePage />} />}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

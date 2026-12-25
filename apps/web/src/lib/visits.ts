@@ -33,6 +33,7 @@ export function visitUrl(url: string): string {
   const { origin, pathname } = new URL(url);
   const path = withoutLanguage(pathname).replace(/\/+$/, '') || '/';
   if (path.startsWith('/search/')) return `${origin}/search/[id]`;
+  if (path === '/unsubscribe') return `${origin}/unsubscribe`;
   if (path === '/account' || path.startsWith('/account/')) return `${origin}/account`;
   return origin + (Object.hasOwn(STATIC_PAGES, path) ? path : '/404');
 }

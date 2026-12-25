@@ -25,6 +25,7 @@ const SECTIONS = [
   { href: '/users', key: 'users' },
   { href: '/news', key: 'news' },
   { href: '/messages', key: 'messages' },
+  { href: '/newsletter', key: 'newsletter' },
   { href: '/log', key: 'log' }
 ] as const satisfies readonly { href: string; key: IconName }[];
 
@@ -41,6 +42,8 @@ interface SidebarProps {
   counts: Partial<Record<'reports' | 'messages', number>>;
   theme: Theme;
 }
+
+const ADMIN_SECTIONS: readonly IconName[] = ['messages', 'newsletter'];
 
 const isCurrent = (path: string, href: string): boolean =>
   href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
@@ -72,46 +75,46 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
 
       <nav aria-label={text.sections} className="flex-1">
         <ul className="grid gap-1">
-          {SECTIONS.filter(section => section.key !== 'messages' || staff.role === 'admin').map(
-            section => {
-              const counted = section.key === 'reports' || section.key === 'messages';
-              const count = counted ? (counts[section.key] ?? 0) : 0;
-              const badge = counted ? text.badges[section.key] : undefined;
-              return (
-                <li key={section.href}>
-                  <Link
-                    href={section.href}
-                    aria-current={isCurrent(path, section.href) ? 'page' : undefined}
-                    className={classNames(
-                      'group relative flex min-h-11 items-center justify-center gap-3 rounded-md text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text lg:justify-start lg:px-3',
-                      FOCUS_RING
-                    )}>
-                    <span className="relative">
-                      <Icon name={section.key} />
-                      {count > 0 && (
-                        // A dot while the label and its number are hidden on the collapsed rail.
-                        <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-accent lg:hidden" />
-                      )}
-                    </span>
-                    <span className="sr-only lg:not-sr-only">{text.nav[section.key]}</span>
-                    {count > 0 && <span className="sr-only">{badge}</span>}
+          {SECTIONS.filter(
+            section => !ADMIN_SECTIONS.includes(section.key) || staff.role === 'admin'
+          ).map(section => {
+            const counted = section.key === 'reports' || section.key === 'messages';
+            const count = counted ? (counts[section.key] ?? 0) : 0;
+            const badge = counted ? text.badges[section.key] : undefined;
+            return (
+              <li key={section.href}>
+                <Link
+                  href={section.href}
+                  aria-current={isCurrent(path, section.href) ? 'page' : undefined}
+                  className={classNames(
+                    'group relative flex min-h-11 items-center justify-center gap-3 rounded-md text-sm text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text lg:justify-start lg:px-3',
+                    FOCUS_RING
+                  )}>
+                  <span className="relative">
+                    <Icon name={section.key} />
                     {count > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto hidden min-w-5 rounded-full bg-accent px-1.5 text-center text-xs text-on-primary lg:block">
-                        {count}
-                      </span>
+                      // A dot while the label and its number are hidden on the collapsed rail.
+                      <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-accent lg:hidden" />
                     )}
-                    {/* The name as a tooltip while the rail is collapsed (pointer devices only). */}
-                    <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-2 -translate-y-1/2 rounded-md border border-border bg-card px-2 py-1 text-xs whitespace-nowrap text-text opacity-0 shadow-popover transition group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none lg:hidden">
-                      {text.nav[section.key]}
-                      {count > 0 && ` · ${count}`}
+                  </span>
+                  <span className="sr-only lg:not-sr-only">{text.nav[section.key]}</span>
+                  {count > 0 && <span className="sr-only">{badge}</span>}
+                  {count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="ml-auto hidden min-w-5 rounded-full bg-accent px-1.5 text-center text-xs text-on-primary lg:block">
+                      {count}
                     </span>
-                  </Link>
-                </li>
-              );
-            }
-          )}
+                  )}
+                  {/* The name as a tooltip while the rail is collapsed (pointer devices only). */}
+                  <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-2 -translate-y-1/2 rounded-md border border-border bg-card px-2 py-1 text-xs whitespace-nowrap text-text opacity-0 shadow-popover transition group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none lg:hidden">
+                    {text.nav[section.key]}
+                    {count > 0 && ` · ${count}`}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
