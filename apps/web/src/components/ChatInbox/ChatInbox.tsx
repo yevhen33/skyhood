@@ -1,0 +1,147 @@
+import { useEffect, useState, type ReactElement } from 'react';
+import { Button, Dialog } from '@skyhood/ui';
+import { useQuery } from '@tanstack/react-query';
+import { watchChatInbox } from '../../api/chat';
+import { loadConnections } from '../../api/people';
+import { watchSignedInUser } from '../../api/presence';
+import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
+import { useT } from '../../i18n';
+import { personName } from '../../lib/peopleSchema';
+import { useChatStore, type Outgoing } from '../../store/chatStore';
+import { ToastArea } from '../ToastArea/ToastArea';
+
+/** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
+const WAIT_MS = 30_000;
+/** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
+const RESOLVED_MS = 6_000;
+
+/**
+ * Listens for chat asks on the user's own private channel and shows them, and tracks the user's own
+ * ask to a friend (#316, part of #76). Loaded by the layout only when signed in and the chat
+ * experiment is on. Nothing here is stored: everything lives in memory and is gone when the tab is.
+ */
+export default function ChatInbox(): ReactElement | null {
+  const t = useT().chat;
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => watchSignedInUser(setMe), []);
+
+  const incoming = useChatStore(state => state.incoming);
+  const outgoing = useChatStore(state => state.outgoing);
+  const connectedWith = useChatStore(state => state.connectedWith);
+  const receiveRequest = useChatStore(state => state.receiveRequest);
+  const receiveResponse = useChatStore(state => state.receiveResponse);
+  const receiveCancel = useChatStore(state => state.receiveCancel);
+  const answer = useChatStore(state => state.answer);
+  const withdraw = useChatStore(state => state.withdraw);
+  const expireOutgoing = useChatStore(state => state.expireOutgoing);
+  const clearOutgoing = useChatStore(state => state.clearOutgoing);
+  const clearIncoming = useChatStore(state => state.clearIncoming);
+  const closeConnected = useChatStore(state => state.closeConnected);
+  const reset = useChatStore(state => state.reset);
+
+  // Listen on the inbox while signed in; forget everything when the user leaves.
+  useEffect(() => {
+    if (me === null) {
+      reset();
+      return;
+    }
+    return watchChatInbox(me, {
+      onRequest: receiveRequest,
+      onResponse: receiveResponse,
+      onCancel: receiveCancel
+    });
+  }, [me, receiveRequest, receiveResponse, receiveCancel, reset]);
+
+  // Names are fetched only while something is on screen; the cache is shared with the friends page.
+  const active = incoming ?? outgoing?.to ?? connectedWith;
+  const connections = useQuery({
+    queryKey: [...PEOPLE_QUERY_KEY, me],
+    queryFn: loadConnections,
+    enabled: me !== null && active !== null
+  });
+  const nameOf = (id: string): string => {
+    const person = connections.data?.find(friend => friend.id === id);
+    return person ? personName(person) : t.someone;
+  };
+
+  // The user's own ask runs out of time.
+  useEffect(() => {
+    if (outgoing?.status !== 'pending') return;
+    const timer = setTimeout(expireOutgoing, WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [outgoing, expireOutgoing]);
+
+  // A resolved ask clears itself after a moment.
+  useEffect(() => {
+    if (!outgoing || outgoing.status === 'pending') return;
+    const timer = setTimeout(clearOutgoing, RESOLVED_MS);
+    return () => clearTimeout(timer);
+  }, [outgoing, clearOutgoing]);
+
+  // An unanswered incoming ask disappears.
+  useEffect(() => {
+    if (incoming === null) return;
+    const timer = setTimeout(clearIncoming, WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [incoming, clearIncoming]);
+
+  return (
+    <>
+      <Dialog
+        open={incoming !== null}
+        onClose={() => void answer(false)}
+        title={incoming ? t.request.title(nameOf(incoming)) : ''}
+        closeLabel={t.request.decline}>
+        {incoming && (
+          <>
+            <p className="text-text-secondary">{t.request.text}</p>
+            <Button onClick={() => void answer(true)}>{t.request.accept}</Button>
+          </>
+        )}
+      </Dialog>
+
+      {connectedWith && (
+        <Dialog
+          open
+          onClose={closeConnected}
+          title={t.connected.title(nameOf(connectedWith))}
+          closeLabel={t.connected.close}>
+          <p className="text-text-secondary">{t.connected.soon}</p>
+        </Dialog>
+      )}
+
+      <ToastArea>
+        <div role="status">
+          {outgoing && (
+            <div className="pointer-events-auto mt-2 flex items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-sm text-text shadow-popover">
+              <p>{outgoingText(outgoing, nameOf, t)}</p>
+              {outgoing.status === 'pending' && (
+                <Button variant="text" onClick={() => void withdraw()}>
+                  {t.outgoing.cancel}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </ToastArea>
+    </>
+  );
+}
+
+type ChatText = ReturnType<typeof useT>['chat'];
+
+function outgoingText(outgoing: Outgoing, nameOf: (id: string) => string, t: ChatText): string {
+  const name = nameOf(outgoing.to);
+  switch (outgoing.status) {
+    case 'pending':
+      return t.outgoing.waiting(name);
+    case 'declined':
+      return t.outgoing.declined(name);
+    case 'timeout':
+      return t.outgoing.timeout(name);
+    case 'unavailable':
+      return t.outgoing.unavailable(name);
+    case 'too_many':
+      return t.outgoing.tooMany;
+  }
+}

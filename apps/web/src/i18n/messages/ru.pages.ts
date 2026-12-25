@@ -411,7 +411,8 @@ export const ruPages: PageMessages = {
       unhide: 'Показать мой профиль',
       block: 'Заблокировать',
       unblock: 'Разблокировать',
-      report: 'Пожаловаться'
+      report: 'Пожаловаться',
+      write: 'Написать'
     },
     inviteTitle: 'Ваша ссылка-приглашение',
     inviteLabel: 'Отправьте её другу: она откроет ваш профиль в его поиске',

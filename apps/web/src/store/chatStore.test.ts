@@ -1,0 +1,123 @@
+import { cancelChat, requestChat, respondChat, ChatError } from '../api/chat';
+import { useChatStore } from './chatStore';
+
+vi.mock('../api/chat', () => ({
+  requestChat: vi.fn(),
+  respondChat: vi.fn(),
+  cancelChat: vi.fn(),
+  ChatError: class ChatError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  }
+}));
+
+const get = () => useChatStore.getState();
+
+describe('chatStore', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    get().reset();
+    vi.mocked(requestChat).mockResolvedValue('sent');
+    vi.mocked(respondChat).mockResolvedValue('sent');
+    vi.mocked(cancelChat).mockResolvedValue('sent');
+  });
+
+  it('asks a friend and keeps the ask pending', async () => {
+    await get().ask('friend-1');
+    expect(requestChat).toHaveBeenCalledWith('friend-1');
+    expect(get().outgoing).toEqual({ to: 'friend-1', status: 'pending' });
+  });
+
+  it('marks the ask unavailable when the friend cannot be reached', async () => {
+    vi.mocked(requestChat).mockResolvedValue('unavailable');
+    await get().ask('friend-1');
+    expect(get().outgoing).toEqual({ to: 'friend-1', status: 'unavailable' });
+  });
+
+  it('marks the ask too_many when the rate limit refuses it', async () => {
+    vi.mocked(requestChat).mockRejectedValue(new ChatError(429, 'too_many_requests'));
+    await get().ask('friend-1');
+    expect(get().outgoing).toEqual({ to: 'friend-1', status: 'too_many' });
+  });
+
+  it('does not start a second ask while one is pending', async () => {
+    await get().ask('friend-1');
+    await get().ask('friend-2');
+    expect(requestChat).toHaveBeenCalledTimes(1);
+    expect(get().outgoing?.to).toBe('friend-1');
+  });
+
+  it('connects when the friend accepts, and keeps the decline otherwise', () => {
+    useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
+    get().receiveResponse('friend-1', true);
+    expect(get().connectedWith).toBe('friend-1');
+    expect(get().outgoing).toBeNull();
+
+    get().reset();
+    useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
+    get().receiveResponse('friend-1', false);
+    expect(get().connectedWith).toBeNull();
+    expect(get().outgoing).toEqual({ to: 'friend-1', status: 'declined' });
+  });
+
+  it('ignores a response for someone other than the pending ask', () => {
+    useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
+    get().receiveResponse('friend-2', true);
+    expect(get().connectedWith).toBeNull();
+    expect(get().outgoing?.to).toBe('friend-1');
+  });
+
+  it('shows one incoming ask and refuses a second while busy', () => {
+    get().receiveRequest('friend-1');
+    expect(get().incoming).toBe('friend-1');
+    get().receiveRequest('friend-2');
+    expect(get().incoming).toBe('friend-1');
+  });
+
+  it('clears an incoming ask only when the right friend cancels', () => {
+    get().receiveRequest('friend-1');
+    get().receiveCancel('friend-2');
+    expect(get().incoming).toBe('friend-1');
+    get().receiveCancel('friend-1');
+    expect(get().incoming).toBeNull();
+  });
+
+  it('accepts an incoming ask: connects and tells the friend', async () => {
+    get().receiveRequest('friend-1');
+    await get().answer(true);
+    expect(get().incoming).toBeNull();
+    expect(get().connectedWith).toBe('friend-1');
+    expect(respondChat).toHaveBeenCalledWith('friend-1', true);
+  });
+
+  it('declines an incoming ask without connecting', async () => {
+    get().receiveRequest('friend-1');
+    await get().answer(false);
+    expect(get().incoming).toBeNull();
+    expect(get().connectedWith).toBeNull();
+    expect(respondChat).toHaveBeenCalledWith('friend-1', false);
+  });
+
+  it('withdraws a pending ask and tells the friend', async () => {
+    useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
+    await get().withdraw();
+    expect(get().outgoing).toBeNull();
+    expect(cancelChat).toHaveBeenCalledWith('friend-1');
+  });
+
+  it('times out a pending ask and tells the friend', () => {
+    useChatStore.setState({ outgoing: { to: 'friend-1', status: 'pending' } });
+    get().expireOutgoing();
+    expect(get().outgoing).toEqual({ to: 'friend-1', status: 'timeout' });
+    expect(cancelChat).toHaveBeenCalledWith('friend-1');
+  });
+
+  it('does not ask while already connected', async () => {
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    await get().ask('friend-2');
+    expect(requestChat).not.toHaveBeenCalled();
+  });
+});

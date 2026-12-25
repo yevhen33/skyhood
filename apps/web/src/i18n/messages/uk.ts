@@ -63,6 +63,29 @@ export const uk: Messages = {
     open: (name: string) => `Акаунт: ${name}`
   },
 
+  chat: {
+    someone: 'Друг',
+    request: {
+      title: (name: string) => `${name} хоче поспілкуватися`,
+      text: 'Цей чат бачите лише ви двоє, і нічого не зберігається.',
+      accept: 'Прийняти',
+      decline: 'Відхилити'
+    },
+    outgoing: {
+      waiting: (name: string) => `Очікуємо на відповідь ${name}…`,
+      cancel: 'Скасувати',
+      declined: (name: string) => `${name} відхилив запит.`,
+      timeout: (name: string) => `${name} не відповів.`,
+      unavailable: (name: string) => `${name} зараз недоступний.`,
+      tooMany: 'Забагато запитів. Спробуйте за хвилину.'
+    },
+    connected: {
+      title: (name: string) => `Чат з ${name}`,
+      soon: 'Вас з’єднано. Надсилання повідомлень скоро з’явиться.',
+      close: 'Закрити'
+    }
+  },
+
   settings: {
     title: 'Налаштування',
     open: (summary: string) => `Налаштування: ${summary}`

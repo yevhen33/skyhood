@@ -10,6 +10,7 @@ import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
 import { needsReload, resetFailedModules } from '../../lib/lazyModule';
+import { experimentsEnabled } from '../../lib/experiments';
 import { dropLeftoverPush } from '../../lib/push';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
@@ -18,6 +19,10 @@ import { Header } from './Header';
 
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
 const PresenceTracker = lazy(() => import('../PresenceTracker/PresenceTracker'));
+const ChatInbox = lazy(() => import('../ChatInbox/ChatInbox'));
+
+// The chat (#76) is still being built: loaded only where the experiment flag is set.
+const chatEnabled = experimentsEnabled();
 
 export function Layout(): ReactElement {
   const t = useT();
@@ -122,6 +127,7 @@ export function Layout(): ReactElement {
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             <PresenceTracker />
+            {chatEnabled && <ChatInbox />}
           </Suspense>
         </ErrorBoundary>
       )}

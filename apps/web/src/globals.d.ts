@@ -13,4 +13,6 @@ interface ImportMetaEnv {
   /** Supabase project. Unset: there are no accounts and the account page doesn't exist. */
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  /** 'true' or '1' shows features still in progress (the chat, #76). Set locally and on dev only. */
+  readonly VITE_EXPERIMENTS?: string;
 }

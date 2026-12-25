@@ -63,6 +63,29 @@ export const ru: Messages = {
     open: (name: string) => `Аккаунт: ${name}`
   },
 
+  chat: {
+    someone: 'Друг',
+    request: {
+      title: (name: string) => `${name} хочет пообщаться`,
+      text: 'Этот чат видите только вы двое, и ничего не сохраняется.',
+      accept: 'Принять',
+      decline: 'Отклонить'
+    },
+    outgoing: {
+      waiting: (name: string) => `Ждём ответа от ${name}…`,
+      cancel: 'Отменить',
+      declined: (name: string) => `${name} отклонил запрос.`,
+      timeout: (name: string) => `${name} не ответил.`,
+      unavailable: (name: string) => `${name} сейчас недоступен.`,
+      tooMany: 'Слишком много запросов. Попробуйте через минуту.'
+    },
+    connected: {
+      title: (name: string) => `Чат с ${name}`,
+      soon: 'Вы на связи. Отправка сообщений скоро появится.',
+      close: 'Закрыть'
+    }
+  },
+
   settings: {
     title: 'Настройки',
     open: (summary: string) => `Настройки: ${summary}`
