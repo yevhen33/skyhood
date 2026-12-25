@@ -109,7 +109,11 @@ export const ru: Messages = {
       send: 'Отправить',
       end: 'Завершить',
       photo: 'Фото',
-      seen: 'Просмотрено'
+      seen: 'Просмотрено',
+      minimize: 'Свернуть'
+    },
+    bubble: {
+      open: (name: string) => `Открыть чат с ${name}`
     },
     photo: {
       attach: 'Отправить фото',

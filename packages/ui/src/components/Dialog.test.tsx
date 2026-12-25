@@ -84,6 +84,21 @@ describe('Dialog', () => {
     expect(screen.getByText('Units')).toBeInTheDocument();
   });
 
+  it('when not dismissible, ignores the backdrop and shows no close button', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Dialog open onClose={onClose} title="Request" dismissible={false}>
+        <p>Units</p>
+      </Dialog>
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Request' });
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    await user.click(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Units')).toBeInTheDocument();
+  });
+
   describe('dragged down by a finger', () => {
     HTMLElement.prototype.setPointerCapture ??= () => {};
 

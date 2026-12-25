@@ -24,7 +24,8 @@ const props = {
   safetyCode: null,
   reconnecting: false,
   onReport: vi.fn(),
-  onBlock: vi.fn()
+  onBlock: vi.fn(),
+  onEnd: vi.fn()
 };
 
 it('shows the conversation and sends a new line', async () => {

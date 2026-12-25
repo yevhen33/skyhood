@@ -14,6 +14,7 @@ import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
 import { ToastArea } from '../ToastArea/ToastArea';
+import { ChatBubble } from './ChatBubble';
 import { ChatWindow } from './ChatWindow';
 
 /** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
@@ -49,6 +50,8 @@ export default function ChatInbox(): ReactElement | null {
   const receivePhoto = useChatStore(state => state.receivePhoto);
   const markPeerTyping = useChatStore(state => state.markPeerTyping);
   const markSeen = useChatStore(state => state.markSeen);
+  const minimized = useChatStore(state => state.minimized);
+  const minimize = useChatStore(state => state.minimize);
   const answer = useChatStore(state => state.answer);
   const withdraw = useChatStore(state => state.withdraw);
   const expireOutgoing = useChatStore(state => state.expireOutgoing);
@@ -208,25 +211,35 @@ export default function ChatInbox(): ReactElement | null {
 
   return (
     <>
+      {/* An ask needs an explicit choice: the overlay can't decline it (#76). */}
       <Dialog
         open={incoming !== null}
         onClose={() => void answer(false)}
-        title={incoming ? t.request.title(nameOf(incoming)) : ''}
-        closeLabel={t.request.decline}>
+        dismissible={false}
+        title={incoming ? t.request.title(nameOf(incoming)) : ''}>
         {incoming && (
           <>
             <p className="text-text-secondary">{t.request.text}</p>
-            <Button onClick={() => void answer(true)}>{t.request.accept}</Button>
+            <div className="flex gap-3">
+              <Button variant="secondary" className="flex-1" onClick={() => void answer(false)}>
+                {t.request.decline}
+              </Button>
+              <Button className="flex-1" onClick={() => void answer(true)}>
+                {t.request.accept}
+              </Button>
+            </div>
           </>
         )}
       </Dialog>
 
       {connectedWith && (
+        // The overlay can't close a chat; the header button minimizes it, ending is in the menu.
         <Dialog
-          open
-          onClose={endChat}
+          open={!minimized}
+          onClose={minimize}
+          dismissible={false}
           title={t.connected.title(nameOf(connectedWith))}
-          closeLabel={t.window.end}>
+          closeLabel={t.window.minimize}>
           {status === 'connected' || status === 'reconnecting' ? (
             <ChatWindow
               friendName={nameOf(connectedWith)}
@@ -234,12 +247,15 @@ export default function ChatInbox(): ReactElement | null {
               reconnecting={status === 'reconnecting'}
               onReport={onReport}
               onBlock={onBlock}
+              onEnd={endChat}
             />
           ) : (
             <p className="text-text-secondary">{t.connected[status]}</p>
           )}
         </Dialog>
       )}
+
+      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
 
       <ReportDialog
         me={me ?? ''}

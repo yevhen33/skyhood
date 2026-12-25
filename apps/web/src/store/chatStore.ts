@@ -63,6 +63,8 @@ interface ChatState {
   photoError: PhotoError | null;
   /** True once the friend has seen the user's latest message (read receipt). */
   peerSeen: boolean;
+  /** The chat is collapsed to the corner bubble; the conversation stays connected. */
+  minimized: boolean;
   /** The open text channel to the friend, or null before it opens (#318). */
   channel: ChatChannel | null;
 
@@ -85,6 +87,10 @@ interface ChatState {
   clearPeerTyping: () => void;
   /** The friend reported seeing the user's messages. */
   markSeen: () => void;
+  /** Collapse the chat to the corner bubble, keeping the connection. */
+  minimize: () => void;
+  /** Bring the chat window back and tell the friend their messages are now seen. */
+  restore: () => void;
   /** End the chat: tell the friend, then close it here. */
   endChat: () => void;
 
@@ -115,6 +121,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   typingTick: 0,
   photoError: null,
   peerSeen: false,
+  minimized: false,
   channel: null,
 
   receiveRequest: from => {
@@ -186,8 +193,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ],
       peerTyping: false
     }));
-    // The chat is on screen while connected, so a received message counts as seen.
-    get().channel?.sendSeen();
+    // Seen only when the window is actually open, not while minimized to the corner.
+    if (!get().minimized) get().channel?.sendSeen();
   },
   receivePhoto: photo => {
     const photoUrl = URL.createObjectURL(photo);
@@ -195,13 +202,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [...state.messages, { id: nextMessageId++, mine: false, at: Date.now(), photoUrl }],
       peerTyping: false
     }));
-    get().channel?.sendSeen();
+    if (!get().minimized) get().channel?.sendSeen();
   },
   clearPhotoError: () => set({ photoError: null }),
   markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
   clearPeerTyping: () => set({ peerTyping: false }),
   markSeen: () => {
     if (get().connectedWith !== null) set({ peerSeen: true });
+  },
+  minimize: () => {
+    if (get().connectedWith !== null) set({ minimized: true });
+  },
+  restore: () => {
+    if (get().connectedWith === null) return;
+    set({ minimized: false });
+    // The messages that arrived while minimized are seen now.
+    get().channel?.sendSeen();
   },
   endChat: () => {
     get().channel?.end();
@@ -274,6 +290,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       peerTyping: false,
       photoError: null,
       peerSeen: false,
+      minimized: false,
       channel: null
     });
   },
@@ -291,6 +308,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       peerTyping: false,
       photoError: null,
       peerSeen: false,
+      minimized: false,
       channel: null
     });
   }

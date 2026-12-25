@@ -109,7 +109,11 @@ export const uk: Messages = {
       send: 'Надіслати',
       end: 'Завершити',
       photo: 'Фото',
-      seen: 'Переглянуто'
+      seen: 'Переглянуто',
+      minimize: 'Згорнути'
+    },
+    bubble: {
+      open: (name: string) => `Відкрити чат з ${name}`
     },
     photo: {
       attach: 'Надіслати фото',
