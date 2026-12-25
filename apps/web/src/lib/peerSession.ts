@@ -1,4 +1,5 @@
 import type { PeerSignal } from '../api/chat';
+import { currentIceServers } from '../api/iceServers';
 import { computeSafetyCode } from './safetyCode';
 
 /**
@@ -20,7 +21,9 @@ export interface PeerSessionOptions {
   onChannel: (channel: RTCDataChannel) => void;
   /** The safety code to compare, once the connection is up (#319). Null if it can't be read. */
   onSafetyCode?: (code: string | null) => void;
-  /** Injected in tests; defaults to a real connection with a public STUN server. */
+  /** Only connect through a relay, which hides the user's IP from the other person (#320). */
+  relayOnly?: boolean;
+  /** Injected in tests; defaults to a real connection with the loaded ICE servers. */
   createConnection?: () => RTCPeerConnection;
 }
 
@@ -30,15 +33,16 @@ export interface PeerSession {
   close: () => void;
 }
 
-const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
-
 /** Whether the browser can make a WebRTC connection at all. */
 export function peerConnectionSupported(): boolean {
   return typeof RTCPeerConnection !== 'undefined';
 }
 
-function defaultConnection(): RTCPeerConnection {
-  return new RTCPeerConnection({ iceServers: ICE_SERVERS });
+function defaultConnection(relayOnly: boolean): RTCPeerConnection {
+  return new RTCPeerConnection({
+    iceServers: currentIceServers(),
+    iceTransportPolicy: relayOnly ? 'relay' : 'all'
+  });
 }
 
 /** Resolves once ICE gathering has finished, so the local description carries every candidate. */
@@ -61,9 +65,10 @@ export function startPeerSession({
   onStatus,
   onChannel,
   onSafetyCode,
-  createConnection = defaultConnection
+  relayOnly = false,
+  createConnection
 }: PeerSessionOptions): PeerSession {
-  const pc = createConnection();
+  const pc = (createConnection ?? (() => defaultConnection(relayOnly)))();
   let closed = false;
   let codeDone = false;
 

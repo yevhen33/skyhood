@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox } from '../../api/chat';
+import { loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { PEOPLE_QUERY_KEY, useChangeConnection } from '../../hooks/usePeople';
@@ -10,6 +11,7 @@ import { personName, type Person } from '../../lib/peopleSchema';
 import { openChatChannel } from '../../lib/chatChannel';
 import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
 import { useChatStore, type Outgoing } from '../../store/chatStore';
+import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatWindow } from './ChatWindow';
@@ -56,8 +58,14 @@ export default function ChatInbox(): ReactElement | null {
 
   const language = useLanguage();
   const change = useChangeConnection(me ?? '');
+  const relayOnly = useChatPrefsStore(state => state.relayOnly);
   const [reportFriend, setReportFriend] = useState<Person>();
   const sessionRef = useRef<PeerSession | null>(null);
+
+  // Warm the ICE-server cache so a connection can read it without waiting (#320).
+  useEffect(() => {
+    void loadIceServers();
+  }, []);
 
   // Listen on the inbox while signed in; forget everything when the user leaves.
   useEffect(() => {
@@ -87,6 +95,7 @@ export default function ChatInbox(): ReactElement | null {
     const session = startPeerSession({
       role,
       send: signal => void signalPeer(friend, signal),
+      relayOnly,
       onStatus: setStatus,
       onSafetyCode: setSafetyCode,
       // Wire the open data channel to the conversation (#318).
@@ -109,6 +118,7 @@ export default function ChatInbox(): ReactElement | null {
   }, [
     connectedWith,
     role,
+    relayOnly,
     setStatus,
     setSafetyCode,
     attachChannel,

@@ -83,6 +83,10 @@ export const en = {
       label: 'Safety code',
       hint: 'Read it out to each other. If the codes match, no one is in the middle.'
     },
+    relay: {
+      label: 'Hide my IP address',
+      hint: 'Connect only through a relay, so the other person never sees your address. Applies to your next chat.'
+    },
     menu: {
       more: (name: string) => `More for ${name}`,
       report: 'Report',
