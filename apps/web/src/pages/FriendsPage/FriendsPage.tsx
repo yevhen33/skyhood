@@ -61,7 +61,8 @@ function Friends({ me }: { me: string }): ReactElement {
           {...list}
         />
       </div>
-      <div className="grid content-start gap-6 lg:col-start-1 lg:row-start-1">
+      {/* On a phone the friends come first; on desktop the column positions are explicit (#76). */}
+      <div className="order-first grid content-start gap-6 lg:order-none lg:col-start-1 lg:row-start-1">
         {connections.isPending && (
           <p role="status" className="text-text-muted">
             {text.loading}
