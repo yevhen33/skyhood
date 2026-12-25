@@ -4,6 +4,7 @@
 // connection fails, and lets a user hide their IP from the other person ("always relay").
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { createHmac } from 'node:crypto';
+import { bearerToken, findCaller } from './_caller.js';
 
 /** A free public STUN server; enough for most direct connections. */
 const STUN_URL = 'stun:stun.l.google.com:19302';
@@ -24,36 +25,54 @@ interface TurnConfig {
 /**
  * The ICE servers for the given config and moment. STUN always; TURN too when both TURN_URLS (one or
  * more comma-separated turn:/turns: URLs) and TURN_SECRET (shared with the TURN server) are set. The
- * credentials follow coturn's time-limited scheme: the username is an expiry timestamp and the
- * credential is base64(HMAC-SHA1(secret, username)), so they cannot be reused once they expire.
+ * credentials follow coturn's time-limited scheme: the username is an expiry timestamp with the person's
+ * id and the credential is base64(HMAC-SHA1(secret, username)), so they cannot be reused once they
+ * expire, and the TURN server can limit each person.
  */
-export function buildIceServers(env: TurnConfig, nowSeconds: number): IceServer[] {
+export function buildIceServers(env: TurnConfig, nowSeconds: number, userId: string): IceServer[] {
   const servers: IceServer[] = [{ urls: STUN_URL }];
   const urls = env.TURN_URLS?.split(',')
     .map(url => url.trim())
     .filter(Boolean);
   const secret = env.TURN_SECRET;
   if (urls && urls.length > 0 && secret) {
-    const username = String(nowSeconds + TTL_SECONDS);
+    const username = `${nowSeconds + TTL_SECONDS}:${userId}`;
     // HMAC-SHA1 is fixed by the TURN REST scheme (draft-uberti-behave-turn-rest) that coturn
-    // implements, so it must stay SHA1 to interoperate. It is a keyed MAC over a public expiry
-    // timestamp, not a hash of anything secret, so SHA1 here is not a weakness.
+    // implements, so it must stay SHA1 to interoperate. It is a keyed MAC over a public
+    // username, not a hash of anything secret, so SHA1 here is not a weakness.
     const credential = createHmac('sha1', secret).update(username).digest('base64');
     servers.push({ urls, username, credential });
   }
   return servers;
 }
 
+const NO_STORE = { 'Cache-Control': 'no-store' };
+const refuse = (error: string, status: number) =>
+  Response.json({ error }, { status, headers: NO_STORE });
+
 export async function GET(request: Request): Promise<Response> {
-  // Browsers send this on a same-origin fetch; it keeps another site from minting credentials.
-  const site = request.headers.get('Sec-Fetch-Site');
-  if (site && site !== 'same-origin' && site !== 'same-site') {
-    return Response.json(
-      { error: 'forbidden' },
-      { status: 403, headers: { 'Cache-Control': 'no-store' } }
-    );
+  const {
+    TURN_URLS,
+    TURN_SECRET,
+    VITE_SUPABASE_URL: url,
+    VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey
+  } = process.env;
+  // Nothing to protect: the public server is in the app's code too.
+  if (!TURN_URLS || !TURN_SECRET) {
+    return Response.json({ iceServers: [{ urls: STUN_URL }] }, { headers: NO_STORE });
   }
-  const iceServers = buildIceServers(process.env, Math.floor(Date.now() / 1000));
-  // Short max-age: the credentials expire, so a cached copy must not outlive them.
-  return Response.json({ iceServers }, { headers: { 'Cache-Control': 'private, max-age=300' } });
+  // The relay costs its owner traffic and shows their address, so only people with an account get it.
+  if (!url || !publishableKey) return refuse('not_configured', 503);
+  const token = bearerToken(request);
+  if (!token) return refuse('unauthorized', 401);
+  try {
+    const caller = await findCaller(url, publishableKey, token);
+    if (!caller) return refuse('unauthorized', 401);
+    const now = Math.floor(Date.now() / 1000);
+    const iceServers = buildIceServers({ TURN_URLS, TURN_SECRET }, now, caller.id);
+    return Response.json({ iceServers }, { headers: NO_STORE });
+  } catch (error) {
+    console.error('Preparing TURN credentials failed', error);
+    return refuse('failed', 502);
+  }
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
-import { loadIceServers } from '../../api/iceServers';
+import { hasRelay, loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { PEOPLE_QUERY_KEY, useChangeConnection } from '../../hooks/usePeople';
@@ -15,12 +15,15 @@ import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatBubble } from './ChatBubble';
+import { ChatConnection } from './ChatConnection';
 import { ChatWindow } from './ChatWindow';
 
 /** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
 const WAIT_MS = 30_000;
 /** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
 const RESOLVED_MS = 6_000;
+/** A connection that isn't made by then never will be: the friend has left or can't be reached. */
+const CONNECT_MS = 30_000;
 /** A dropped connection has this long to come back before the chat ends. */
 const RECONNECT_MS = 20_000;
 
@@ -81,7 +84,7 @@ export default function ChatInbox(): ReactElement | null {
     }
     return watchChatInbox(me, {
       onRequest: receiveRequest,
-      onResponse: receiveResponse,
+      onResponse: (from, accepted) => receiveResponse(from, accepted, me),
       onCancel: receiveCancel,
       // Connection setup only reaches the session for the friend it is from. If the session isn't
       // ready yet, hold the signal and deliver it once it is, so an early offer is never lost.
@@ -108,10 +111,16 @@ export default function ChatInbox(): ReactElement | null {
     // relay preference is read here, at the start, so toggling it never disturbs a live chat.
     void loadIceServers().finally(() => {
       if (cancelled) return;
+      const { relayOnly } = useChatPrefsStore.getState();
+      // Never directly instead: that would show the address the user wanted to hide.
+      if (relayOnly && !hasRelay()) {
+        setStatus('failed');
+        return;
+      }
       const session = startPeerSession({
         role,
         send: signal => void signalPeer(friend, signal),
-        relayOnly: useChatPrefsStore.getState().relayOnly,
+        relayOnly,
         onStatus: setStatus,
         onSafetyCode: setSafetyCode,
         // Wire the open data channel to the conversation (#318).
@@ -152,6 +161,12 @@ export default function ChatInbox(): ReactElement | null {
     markSeen,
     closeConnected
   ]);
+
+  useEffect(() => {
+    if (connectedWith === null || status !== 'connecting') return;
+    const timer = setTimeout(() => setStatus('failed'), CONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [connectedWith, status, setStatus]);
 
   // A dropped connection ends the chat if it doesn't come back in time (#319).
   useEffect(() => {
@@ -250,7 +265,7 @@ export default function ChatInbox(): ReactElement | null {
               onEnd={endChat}
             />
           ) : (
-            <p className="text-text-secondary">{t.connected[status]}</p>
+            <ChatConnection status={status} onClose={closeConnected} />
           )}
         </Dialog>
       )}

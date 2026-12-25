@@ -85,6 +85,8 @@ export const en = {
     },
     relay: {
       label: 'Hide my IP address',
+      missing:
+        'Hiding your IP address needs a relay, and there is none right now. Turn this off to connect directly.',
       hint: 'Connect only through a relay, so the other person never sees your address. Applies to your next chat.'
     },
     menu: {

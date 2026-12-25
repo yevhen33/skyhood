@@ -7,12 +7,14 @@ import {
   type FormEvent,
   type ReactElement
 } from 'react';
-import { classNames, FOCUS_RING, IconButton, Popover, Switch, usePopoverClose } from '@skyhood/ui';
+import { classNames, FOCUS_RING, IconButton, Popover, usePopoverClose } from '@skyhood/ui';
 import { useLanguage, useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
 import { useChatStore } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
+import { hasRelay } from '../../api/iceServers';
+import { RelaySwitch } from './RelaySwitch';
 import { Icon } from '../Icon/Icon';
 
 /** The friend's "typing" fades after this long with nothing more from them. */
@@ -79,7 +81,6 @@ export function ChatWindow({
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
   const photoError = useChatStore(state => state.photoError);
   const relayOnly = useChatPrefsStore(state => state.relayOnly);
-  const setRelayOnly = useChatPrefsStore(state => state.setRelayOnly);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
@@ -141,13 +142,7 @@ export function ChatWindow({
             <summary className="cursor-pointer">{t.safety.label}</summary>
             <p className="mt-1">{t.safety.hint}</p>
             <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
-            <label className="mt-3 flex items-center gap-2">
-              <Switch checked={relayOnly} onChange={event => setRelayOnly(event.target.checked)} />
-              <span>
-                {t.relay.label}
-                <span className="block text-text-muted">{t.relay.hint}</span>
-              </span>
-            </label>
+            {(relayOnly || hasRelay()) && <RelaySwitch />}
           </details>
         ) : (
           <span />

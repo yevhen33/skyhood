@@ -4,9 +4,9 @@ import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
 /**
- * Asking a friend for a chat (#316, part of #76). Nothing is stored: the ask, the answer and a
- * cancellation travel as Realtime broadcasts on the addressee's private channel and are gone once
- * delivered. Messages themselves will go peer-to-peer over WebRTC in a later slice, never here.
+ * Asking a friend for a chat (#316, part of #76). The ask, the answer and the connection setup travel
+ * as Realtime broadcasts on the addressee's private channel; the database deletes them a few minutes
+ * later (private.delete_chat_signals). Messages go peer-to-peer over WebRTC, never here.
  */
 
 /** The private broadcast channel a person listens on. Only its owner may join it. */

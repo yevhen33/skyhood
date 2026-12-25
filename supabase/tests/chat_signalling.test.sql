@@ -52,10 +52,39 @@ select throws_ok($$ select public.signal_peer(pg_temp.id('a'), '{}'::jsonb) $$, 
 -- The rate limit refuses after too many pieces in the window.
 select pg_temp.sign_in('b');
 select public.signal_peer(pg_temp.id('a'), '{"kind":"offer","sdp":"x"}'::jsonb)
-from generate_series(1, 60);
+from generate_series(1, 20);
 select throws_ok(
   $$ select public.signal_peer(pg_temp.id('a'), '{"kind":"offer","sdp":"x"}'::jsonb) $$,
   'PT429', null, 'too much signalling is refused');
+
+-- Only an offer or an answer, of a real size, with nothing else in it.
+select pg_temp.sign_in('a');
+select is(public.signal_peer(pg_temp.id('b'), body), 'unavailable', 'refused: ' || name)
+from (values
+  ('another kind', '{"kind":"spam","sdp":"x"}'::jsonb),
+  ('no text', '{"kind":"offer","sdp":{"a":1}}'),
+  ('empty', '{}'),
+  ('too long', jsonb_build_object('kind', 'offer', 'sdp', repeat('x', 20001)))
+) bodies (name, body);
+select public.signal_peer(pg_temp.id('b'), '{"kind":"answer","sdp":"y","more":"z"}');
+reset role;
+select ok(not exists (select 1 from realtime.messages where payload ? 'more'),
+  'other fields are left out');
+
+set local role authenticated;
+select public.cancel_chat(pg_temp.id('b')) from generate_series(1, 30);
+select throws_ok($$ select public.cancel_chat(pg_temp.id('b')) $$, 'PT429', null,
+  'too many cancellations are refused');
+select throws_ok('select private.delete_chat_signals()', '42501', null, 'users delete no signals');
+
+-- What was delivered is deleted; it holds IP addresses.
+reset role;
+select private.delete_chat_signals();
+select isnt_empty($$ select 1 from realtime.messages where topic like 'chat:%' $$,
+  'a fresh signal stays until it is delivered');
+update realtime.messages set inserted_at = inserted_at - interval '3 minutes' where topic like 'chat:%';
+select private.delete_chat_signals();
+select is_empty($$ select 1 from realtime.messages where topic like 'chat:%' $$, 'then it is gone');
 
 select finish();
 rollback;

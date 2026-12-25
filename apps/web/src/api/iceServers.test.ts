@@ -1,3 +1,10 @@
+vi.mock('./supabase', () => ({
+  getSupabase: () =>
+    Promise.resolve({
+      auth: { getSession: () => Promise.resolve({ data: { session: { access_token: 'token' } } }) }
+    })
+}));
+
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 describe('iceServers', () => {
@@ -21,10 +28,14 @@ describe('iceServers', () => {
         Promise.resolve({ ok: true, json: () => Promise.resolve({ iceServers: servers }) })
       )
     );
-    const { loadIceServers, currentIceServers } = await import('./iceServers');
+    const { loadIceServers, currentIceServers, hasRelay } = await import('./iceServers');
+    expect(hasRelay()).toBe(false);
     await loadIceServers();
+    expect(hasRelay()).toBe(true);
     expect(currentIceServers()).toEqual(servers);
-    expect(fetch).toHaveBeenCalledWith('/api/turn-credentials', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('/api/turn-credentials', {
+      headers: { Authorization: 'Bearer token' }
+    });
   });
 
   it('keeps the STUN fallback when the fetch fails', async () => {

@@ -9,6 +9,7 @@ import { composeDeleted, composeWelcome } from '../src/lib/accountEmail.js';
 import { isRestricted } from '../src/lib/accountRestriction.js';
 import { isSameOrigin } from '../src/lib/sameOrigin.js';
 import { sendEmail, type EmailContent } from '../src/lib/sendEmail.js';
+import { bearerToken, findCaller, type Caller } from './_caller.js';
 
 /** Three steps: together less than the app waits for (DELETE_TIMEOUT_MS in src/api/account.ts). */
 const TIMEOUT_MS = 4500;
@@ -25,13 +26,6 @@ type AccountErrorCode =
   | 'delete_failed'
   | 'welcome_failed';
 
-const userSchema = z.object({
-  id: z.uuid(),
-  email: z.optional(z.string()),
-  created_at: z.optional(z.string())
-});
-type Caller = z.infer<typeof userSchema>;
-
 const accessSchema = z.array(
   z.object({ status: z.string(), suspended_until: z.nullable(z.string()) })
 );
@@ -40,17 +34,6 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 function failure(error: AccountErrorCode, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
-}
-
-/** Asks Supabase who the token belongs to. The id never comes from the request itself. */
-async function findCaller(url: string, key: string, token: string): Promise<Caller | null> {
-  const response = await fetch(`${url}/auth/v1/user`, {
-    headers: { apikey: key, Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (response.status === 401 || response.status === 403) return null;
-  if (!response.ok) throw new Error(`Checking the token failed with status ${response.status}`);
-  return userSchema.parse(await response.json());
 }
 
 /**
@@ -143,10 +126,6 @@ async function releaseWelcome(url: string, secretKey: string, id: string): Promi
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
   if (!response.ok) throw new Error(`Releasing the email failed with status ${response.status}`);
-}
-
-function bearerToken(request: Request): string | undefined {
-  return /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
 }
 
 /** The language of the interface, for the email. */
