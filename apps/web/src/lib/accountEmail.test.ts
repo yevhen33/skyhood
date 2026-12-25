@@ -23,7 +23,9 @@ describe('news', () => {
       TOKEN,
       '<script>'
     );
-    expect(html).not.toMatch(/<img src=x|<script>|"onclick|<b>/);
+    for (const typed of ['<img src=x', '<script>', '"onclick', '<b>']) {
+      expect(html).not.toContain(typed);
+    }
     expect(html).toContain('href="https://a.example/"');
   });
 
