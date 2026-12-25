@@ -14,6 +14,7 @@ function fakeChannel() {
     sendText: vi.fn(),
     sendTyping: vi.fn(),
     sendPhoto: vi.fn(() => Promise.resolve()),
+    sendSeen: vi.fn(),
     end: vi.fn(),
     close: vi.fn()
   };

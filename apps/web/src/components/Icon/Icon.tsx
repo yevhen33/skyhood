@@ -105,6 +105,15 @@ const PATHS = {
   ),
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  send: (
+    <>
+      <path d="M21 4 3 11l6.5 2.5L12 20z" />
+      <path d="M21 4 9.5 13.5" />
+    </>
+  ),
+  attach: (
+    <path d="M18.5 10.5 10 19a4 4 0 0 1-5.7-5.7l9-9a2.7 2.7 0 0 1 3.8 3.8l-9 9a1.4 1.4 0 0 1-2-2l8.3-8.3" />
+  ),
   // Round caps turn the zero-length lines into dots.
   more: <path d="M5.5 12h0M12 12h0M18.5 12h0" strokeWidth={3} />
 } as const;

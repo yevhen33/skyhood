@@ -108,7 +108,8 @@ export const uk: Messages = {
       placeholder: 'Напишіть повідомлення',
       send: 'Надіслати',
       end: 'Завершити',
-      photo: 'Фото'
+      photo: 'Фото',
+      seen: 'Переглянуто'
     },
     photo: {
       attach: 'Надіслати фото',

@@ -33,6 +33,7 @@ const handlers = () => ({
   onOpen: vi.fn(),
   onText: vi.fn(),
   onTyping: vi.fn(),
+  onSeen: vi.fn(),
   onEnd: vi.fn(),
   onPhoto: vi.fn(),
   onClose: vi.fn()
@@ -46,13 +47,27 @@ describe('openChatChannel', () => {
     expect(h.onOpen).toHaveBeenCalled();
   });
 
-  it('sends text, typing and bye in the wire format', () => {
+  it('sends text, typing, seen and bye in the wire format', () => {
     const dc = fakeDataChannel();
     const channel = openChatChannel(dc as unknown as RTCDataChannel, handlers());
     channel.sendText('  hello  ');
     channel.sendTyping();
+    channel.sendSeen();
     channel.end();
-    expect(dc.sent).toEqual([{ t: 'msg', text: 'hello' }, { t: 'typing' }, { t: 'bye' }]);
+    expect(dc.sent).toEqual([
+      { t: 'msg', text: 'hello' },
+      { t: 'typing' },
+      { t: 'seen' },
+      { t: 'bye' }
+    ]);
+  });
+
+  it('dispatches an incoming seen receipt', () => {
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'seen' });
+    expect(h.onSeen).toHaveBeenCalled();
   });
 
   it('does not send an empty line, or anything on a closed channel', () => {

@@ -8,6 +8,7 @@ function fakeChannel() {
   return {
     sendText: vi.fn(),
     sendTyping: vi.fn(),
+    sendSeen: vi.fn(),
     sendPhoto: vi.fn(() => Promise.resolve()),
     end: vi.fn(),
     close: vi.fn()
@@ -32,7 +33,7 @@ it('shows the conversation and sends a new line', async () => {
   useChatStore.setState({
     connectedWith: 'f1',
     status: 'connected',
-    messages: [{ id: 1, mine: false, text: 'hi there' }]
+    messages: [{ id: 1, mine: false, at: Date.now(), text: 'hi there' }]
   });
   renderWithProviders(<ChatWindow {...props} />);
 
@@ -48,11 +49,22 @@ it('renders a received photo and offers the attach button', () => {
   useChatStore.setState({
     connectedWith: 'f1',
     status: 'connected',
-    messages: [{ id: 1, mine: false, photoUrl: 'blob:photo' }]
+    messages: [{ id: 1, mine: false, at: Date.now(), photoUrl: 'blob:photo' }]
   });
   renderWithProviders(<ChatWindow {...props} />);
   expect(screen.getByRole('img', { name: 'Photo' })).toHaveAttribute('src', 'blob:photo');
   expect(screen.getByRole('button', { name: 'Send a photo' })).toBeInTheDocument();
+});
+
+it('shows a read receipt under the last own message', () => {
+  useChatStore.setState({
+    connectedWith: 'f1',
+    status: 'connected',
+    peerSeen: true,
+    messages: [{ id: 1, mine: true, at: Date.now(), text: 'yo' }]
+  });
+  renderWithProviders(<ChatWindow {...props} />);
+  expect(screen.getByText('Seen')).toBeInTheDocument();
 });
 
 it('shows a typing hint from the friend', () => {

@@ -48,6 +48,7 @@ export default function ChatInbox(): ReactElement | null {
   const receiveMessage = useChatStore(state => state.receiveMessage);
   const receivePhoto = useChatStore(state => state.receivePhoto);
   const markPeerTyping = useChatStore(state => state.markPeerTyping);
+  const markSeen = useChatStore(state => state.markSeen);
   const answer = useChatStore(state => state.answer);
   const withdraw = useChatStore(state => state.withdraw);
   const expireOutgoing = useChatStore(state => state.expireOutgoing);
@@ -118,6 +119,7 @@ export default function ChatInbox(): ReactElement | null {
               onText: receiveMessage,
               onPhoto: receivePhoto,
               onTyping: markPeerTyping,
+              onSeen: markSeen,
               onEnd: closeConnected,
               onClose: () => setStatus('closed')
             })
@@ -144,6 +146,7 @@ export default function ChatInbox(): ReactElement | null {
     receiveMessage,
     receivePhoto,
     markPeerTyping,
+    markSeen,
     closeConnected
   ]);
 
