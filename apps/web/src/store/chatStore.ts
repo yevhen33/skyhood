@@ -130,7 +130,7 @@ interface ChatState {
   /** Close a chat that isn't connected: no channel tells the friend, so the server does. */
   leaveUnconnected: () => void;
   rememberPartner: (person: Person) => void;
-  /** For blocking: ends the chat only if it is with this person. */
+  /** For blocking: ends the chat with this person, and any ask from or to them. */
   endChatWith: (person: string) => void;
   /** Sign-out or leaving the experiment clears everything. */
   reset: () => void;
@@ -400,9 +400,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   rememberPartner: person => set({ lastPartner: person }),
   endChatWith: person => {
-    const { connectedWith, channel } = get();
+    const { connectedWith, status, outgoing, incoming, lateAccept } = get();
+    if (outgoing?.to === person) void get().withdraw();
+    if (incoming === person) set({ incoming: null });
+    if (lateAccept?.from === person) set({ lateAccept: null });
     if (connectedWith !== person) return;
-    if (channel) get().endChat();
+    // By the status: whoever calls has a channel before it is open, and a goodbye in it gets lost.
+    if (status === 'connected' || status === 'reconnecting') get().endChat();
     else get().leaveUnconnected();
   },
   reset: () => {

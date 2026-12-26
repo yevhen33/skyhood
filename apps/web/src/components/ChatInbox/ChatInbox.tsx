@@ -63,6 +63,7 @@ export default function ChatInbox(): ReactElement | null {
   const closeConnected = useChatStore(state => state.closeConnected);
   const leaveUnconnected = useChatStore(state => state.leaveUnconnected);
   const endChat = useChatStore(state => state.endChat);
+  const endChatWith = useChatStore(state => state.endChatWith);
   const rememberPartner = useChatStore(state => state.rememberPartner);
   const reset = useChatStore(state => state.reset);
 
@@ -81,6 +82,8 @@ export default function ChatInbox(): ReactElement | null {
       reset();
       return;
     }
+    // Somebody else signed in, perhaps in another tab: nothing of the first person's chats is theirs.
+    if (useChatStore.getState().me !== me) reset();
     useChatStore.setState({ me });
     return watchChatInbox(me, {
       onRequest: receiveRequest,
@@ -202,8 +205,8 @@ export default function ChatInbox(): ReactElement | null {
     connections.fetchStatus === 'idle' &&
     connections.data.some(({ id, relation }) => id === connectedWith && relation === 'blocked');
   useEffect(() => {
-    if (isBlocked) endChat();
-  }, [isBlocked, endChat]);
+    if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
+  }, [isBlocked, connectedWith, endChatWith]);
 
   // The user's own ask runs out of time.
   useEffect(() => {

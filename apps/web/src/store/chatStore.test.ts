@@ -244,6 +244,38 @@ describe('chatStore', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
   });
 
+  it('tells a blocked person that a chat that is still connecting is over', async () => {
+    const channel = fakeChannel();
+    useChatStore.setState({ connectedWith: 'friend-1', status: 'connecting' });
+    get().attachChannel(channel);
+    get().endChatWith('friend-1');
+    expect(get().connectedWith).toBeNull();
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend-1'));
+  });
+
+  it('says goodbye to a blocked person in an open chat, and leaves a chat with another', () => {
+    const channel = fakeChannel();
+    useChatStore.setState({ connectedWith: 'friend-1', status: 'connected' });
+    get().attachChannel(channel);
+    get().endChatWith('friend-2');
+    expect(get().connectedWith).toBe('friend-1');
+    get().endChatWith('friend-1');
+    expect(channel.end).toHaveBeenCalledOnce();
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('takes back an ask to a blocked person, so that accepting it opens nothing', () => {
+    useChatStore.setState({
+      outgoing: { to: 'friend-1', status: 'pending' },
+      incoming: 'friend-1'
+    });
+    get().endChatWith('friend-1');
+    expect(cancelChat).toHaveBeenCalledWith('friend-1');
+    get().receiveResponse('friend-1', true);
+    expect(get().incoming).toBeNull();
+    expect(get().connectedWith).toBeNull();
+  });
+
   it('remembers up to which message the friend has seen', () => {
     useChatStore.setState({ connectedWith: 'friend-1' });
     get().attachChannel(fakeChannel());
