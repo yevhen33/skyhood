@@ -85,6 +85,7 @@ export function ChatWindow({
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
+  const isAtEndRef = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastTypingSent = useRef(0);
 
@@ -101,11 +102,46 @@ export function ChatWindow({
     return null;
   }, [messages]);
 
-  // Keep the newest line in view.
+  // Keep the newest line in view, with "seen" under it, unless the user has scrolled up to read.
+  // Their own message always brings them back to it.
+  const lastMessage = messages.at(-1);
+  const ownLastId = lastMessage?.mine ? lastMessage.id : undefined;
+  useEffect(() => {
+    if (ownLastId !== undefined) isAtEndRef.current = true;
+  }, [ownLastId]);
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, peerTyping]);
+    if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
+  }, [messages, peerTyping, peerSeen]);
+
+  // Also when the list gets shorter, as with a phone's keyboard, or a photo has loaded, unless the
+  // user has scrolled up.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    let size = '';
+    const onScroll = (): void => {
+      const { clientWidth, clientHeight, scrollHeight, scrollTop } = list;
+      const newSize = [clientWidth, clientHeight, scrollHeight].join();
+      // A new size moves the list too, and that isn't the user scrolling up.
+      if (scrollHeight - clientHeight - scrollTop < 8) isAtEndRef.current = true;
+      else if (newSize === size) isAtEndRef.current = false;
+      size = newSize;
+    };
+    const stayAtEnd = (): void => {
+      if (isAtEndRef.current) list.scrollTop = list.scrollHeight;
+    };
+    const observer = new ResizeObserver(stayAtEnd);
+    observer.observe(list);
+    list.addEventListener('scroll', onScroll);
+    // Loading doesn't bubble, so it's caught on the way down.
+    list.addEventListener('load', stayAtEnd, true);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener('scroll', onScroll);
+      list.removeEventListener('load', stayAtEnd, true);
+    };
+  }, []);
 
   // The friend's "typing" hides itself if nothing more arrives.
   useEffect(() => {
@@ -136,7 +172,7 @@ export function ChatWindow({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3">
+    <div className="flex min-h-0 flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         {safetyCode ? (
           <details className="min-w-0 text-xs text-text-secondary">
@@ -176,7 +212,7 @@ export function ChatWindow({
       <ul
         ref={listRef}
         aria-label={t.window.log(friendName)}
-        className="grid max-h-[50vh] grid-cols-1 min-h-40 content-start gap-2 overflow-y-auto">
+        className="grid min-h-[20dvh] grid-cols-1 content-start gap-2 overflow-y-auto">
         {messages.length === 0 && <li className="text-sm text-text-secondary">{t.window.empty}</li>}
         {messages.map(message => (
           <li
@@ -196,7 +232,7 @@ export function ChatWindow({
                   <img
                     src={message.photoUrl}
                     alt={t.window.photo}
-                    className="block max-h-64 w-auto max-w-full"
+                    className="block max-h-64 max-w-full"
                   />
                   <span className="block px-3 py-1 text-right text-xs opacity-70">
                     {formatTime.format(message.at)}
@@ -216,7 +252,7 @@ export function ChatWindow({
         ))}
       </ul>
 
-      <p className="h-4 text-xs text-text-secondary" aria-live="polite">
+      <p className="h-4 shrink-0 text-xs text-text-secondary" aria-live="polite">
         {peerTyping ? t.window.typing(friendName) : ''}
       </p>
       {photoError && (

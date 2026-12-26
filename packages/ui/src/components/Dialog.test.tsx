@@ -28,6 +28,19 @@ async function openDialog() {
 }
 
 describe('Dialog', () => {
+  it('closes with an icon that keeps the name of the button', async () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Chat" closeLabel="Minimize" closeIcon={<svg />}>
+        <p>Messages</p>
+      </Dialog>
+    );
+    const button = screen.getByRole('button', { name: 'Minimize' });
+    expect(button).not.toHaveTextContent('Minimize');
+    await userEvent.click(button);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it.each([false, true])('takes over a page from the server, open: %s', async open => {
     const page = (
       <main>
