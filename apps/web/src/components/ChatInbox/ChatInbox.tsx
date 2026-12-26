@@ -13,6 +13,7 @@ import { peerConnectionSupported, startPeerSession, type PeerSession } from '../
 import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
+import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatBubble } from './ChatBubble';
 import { ChatConnection } from './ChatConnection';
@@ -256,7 +257,9 @@ export default function ChatInbox(): ReactElement | null {
           onClose={minimize}
           dismissible={false}
           title={t.connected.title(nameOf(connectedWith))}
-          closeLabel={t.window.minimize}>
+          closeLabel={t.window.minimize}
+          closeIcon={<Icon name="chevron-down" />}
+          hasOwnScroll>
           {status === 'connected' || status === 'reconnecting' ? (
             <ChatWindow
               friendName={nameOf(connectedWith)}
