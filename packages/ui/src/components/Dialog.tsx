@@ -305,8 +305,9 @@ export function Dialog({
       onPointerDown={handleBackdropPress}
       onClick={handleClick}
       className={classNames(
-        hasOwnScroll && 'open:flex',
-        'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[75dvh] w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0'
+        // The whole height of a phone on its side: 75% would leave no room for the part that scrolls.
+        hasOwnScroll ? 'max-h-[min(100dvh,50dvh+13rem)] open:flex' : 'max-h-[75dvh]',
+        'fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0'
       )}>
       {isShown && (
         // The safe area is padding of the content, not of the dialog: a tap there isn't on the backdrop.

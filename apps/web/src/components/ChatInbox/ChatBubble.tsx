@@ -58,7 +58,7 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
         type="button"
         onClick={restore}
         aria-label={t.bubble.open(friendName)}
-        className={`grid size-14 cursor-pointer place-items-center rounded-full bg-primary text-on-primary shadow-popover transition-transform ease-out active:scale-95 ${FOCUS_RING}`}>
+        className={`grid size-14 cursor-pointer place-items-center rounded-full bg-primary text-on-primary shadow-popover transition-colors not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78 ${FOCUS_RING}`}>
         <Icon name="chat" size={26} />
       </button>
     </div>

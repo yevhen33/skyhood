@@ -85,6 +85,7 @@ export function ChatWindow({
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
+  const isAtEndRef = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastTypingSent = useRef(0);
 
@@ -101,10 +102,16 @@ export function ChatWindow({
     return null;
   }, [messages]);
 
-  // Keep the newest line in view, with "seen" under it.
+  // Keep the newest line in view, with "seen" under it, unless the user has scrolled up to read.
+  // Their own message always brings them back to it.
+  const lastMessage = messages.at(-1);
+  const ownLastId = lastMessage?.mine ? lastMessage.id : undefined;
+  useEffect(() => {
+    if (ownLastId !== undefined) isAtEndRef.current = true;
+  }, [ownLastId]);
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
+    if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
   }, [messages, peerTyping, peerSeen]);
 
   // Also when the list gets shorter, as with a phone's keyboard, or a photo has loaded, unless the
@@ -112,18 +119,17 @@ export function ChatWindow({
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === 'undefined') return;
-    let isAtEnd = true;
     let size = '';
     const onScroll = (): void => {
       const { clientWidth, clientHeight, scrollHeight, scrollTop } = list;
       const newSize = [clientWidth, clientHeight, scrollHeight].join();
       // A new size moves the list too, and that isn't the user scrolling up.
-      if (scrollHeight - clientHeight - scrollTop < 8) isAtEnd = true;
-      else if (newSize === size) isAtEnd = false;
+      if (scrollHeight - clientHeight - scrollTop < 8) isAtEndRef.current = true;
+      else if (newSize === size) isAtEndRef.current = false;
       size = newSize;
     };
     const stayAtEnd = (): void => {
-      if (isAtEnd) list.scrollTop = list.scrollHeight;
+      if (isAtEndRef.current) list.scrollTop = list.scrollHeight;
     };
     const observer = new ResizeObserver(stayAtEnd);
     observer.observe(list);
@@ -206,7 +212,7 @@ export function ChatWindow({
       <ul
         ref={listRef}
         aria-label={t.window.log(friendName)}
-        className="grid min-h-40 grid-cols-1 content-start gap-2 overflow-y-auto">
+        className="grid min-h-[20dvh] grid-cols-1 content-start gap-2 overflow-y-auto">
         {messages.length === 0 && <li className="text-sm text-text-secondary">{t.window.empty}</li>}
         {messages.map(message => (
           <li
@@ -246,7 +252,7 @@ export function ChatWindow({
         ))}
       </ul>
 
-      <p className="h-4 text-xs text-text-secondary" aria-live="polite">
+      <p className="h-4 shrink-0 text-xs text-text-secondary" aria-live="polite">
         {peerTyping ? t.window.typing(friendName) : ''}
       </p>
       {photoError && (
