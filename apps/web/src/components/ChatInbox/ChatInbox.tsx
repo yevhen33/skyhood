@@ -63,6 +63,7 @@ export default function ChatInbox(): ReactElement | null {
   const closeConnected = useChatStore(state => state.closeConnected);
   const leaveUnconnected = useChatStore(state => state.leaveUnconnected);
   const endChat = useChatStore(state => state.endChat);
+  const rememberPartner = useChatStore(state => state.rememberPartner);
   const reset = useChatStore(state => state.reset);
 
   const sessionRef = useRef<PeerSession | null>(null);
@@ -181,16 +182,25 @@ export default function ChatInbox(): ReactElement | null {
     queryFn: loadConnections,
     enabled: me !== null && active !== null
   });
+  // For the friends page, in case this person removes the user from their friends.
+  const partner = connections.data?.find(({ id }) => id === connectedWith);
+  useEffect(() => {
+    if (connectedWith === null) return;
+    if (partner) rememberPartner(partner);
+    else if (useChatStore.getState().lastPartner?.id !== connectedWith)
+      rememberPartner({ id: connectedWith, username: null, display_name: null });
+  }, [connectedWith, partner, rememberPartner]);
   const nameOf = (id: string): string => {
     const person = connections.data?.find(({ id: friend }) => friend === id);
     return person ? personName(person) : t.someone;
   };
 
-  // Blocking the friend on the friends page ends the chat with them. Only by a fresh list: an old one
+  // Blocked, perhaps in another tab: that ends the chat with them. Only by a fresh list: an old one
   // may still have a block that was lifted in another tab.
   const isBlocked =
-    !connections.isFetching &&
-    connections.data?.some(({ id, relation }) => id === connectedWith && relation === 'blocked');
+    connections.isSuccess &&
+    connections.fetchStatus === 'idle' &&
+    connections.data.some(({ id, relation }) => id === connectedWith && relation === 'blocked');
   useEffect(() => {
     if (isBlocked) endChat();
   }, [isBlocked, endChat]);

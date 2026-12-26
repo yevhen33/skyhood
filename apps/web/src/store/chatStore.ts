@@ -1,3 +1,4 @@
+import type { Person } from '../lib/peopleSchema';
 import { create } from 'zustand';
 import { cancelChat, requestChat, respondChat } from '../api/chat';
 import { cleanMessage, type ChatChannel } from '../lib/chatChannel';
@@ -77,6 +78,11 @@ interface ChatState {
   typingTick: number;
   /** Why the last photo could not be sent, or null (#321). */
   photoError: PhotoError | null;
+  /**
+   * The person of the current or last chat. Somebody who removes the user from their friends is on no
+   * list any more, and still has to be blockable. In memory only, like the rest.
+   */
+  lastPartner: Person | null;
   /** The user's last message that the friend has seen; the ones before it are seen too. */
   seenUpTo: number | null;
   /** The chat is collapsed to the corner bubble; the conversation stays connected. */
@@ -123,6 +129,9 @@ interface ChatState {
   closeConnected: () => void;
   /** Close a chat that isn't connected: no channel tells the friend, so the server does. */
   leaveUnconnected: () => void;
+  rememberPartner: (person: Person) => void;
+  /** For blocking: ends the chat only if it is with this person. */
+  endChatWith: (person: string) => void;
   /** Sign-out or leaving the experiment clears everything. */
   reset: () => void;
 }
@@ -141,6 +150,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   peerTyping: false,
   typingTick: 0,
   photoError: null,
+  lastPartner: null,
   seenUpTo: null,
   minimized: false,
   channel: null,
@@ -388,6 +398,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     get().closeConnected();
   },
+  rememberPartner: person => set({ lastPartner: person }),
+  endChatWith: person => {
+    const { connectedWith, channel } = get();
+    if (connectedWith !== person) return;
+    if (channel) get().endChat();
+    else get().leaveUnconnected();
+  },
   reset: () => {
     get().channel?.close();
     revokePhotos(get().messages);
@@ -402,6 +419,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       peerTyping: false,
       photoError: null,
+      lastPartner: null,
       seenUpTo: null,
       minimized: false,
       channel: null

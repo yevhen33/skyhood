@@ -136,7 +136,7 @@ export function ChatWindow({
       <div className="-ml-3 flex items-center justify-between gap-2">
         {safetyCode ? (
           <Popover variant="icon" label={t.safety.label} trigger={<Icon name="shield" />}>
-            <div className="w-64 p-2 text-xs text-text-secondary">
+            <div className="max-h-[calc(20dvh+5.5rem)] w-64 overflow-y-auto p-2 text-xs text-text-secondary">
               <p className="text-sm font-medium text-text">{t.safety.label}</p>
               <p className="mt-1">{t.safety.hint}</p>
               <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>

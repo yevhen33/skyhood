@@ -24,6 +24,9 @@ const isConfirmed = (action: PeopleAction): action is ConfirmedAction =>
 
 const NO_CONNECTIONS: Connection[] = [];
 
+/** The lists below that offer to block or report. */
+const REPORTABLE = new Set<Relation>(['request_received', 'friend', 'blocked']);
+
 function Friends({ me }: { me: string }): ReactElement {
   const t = usePageT();
   const text = t.friends;
@@ -31,6 +34,8 @@ function Friends({ me }: { me: string }): ReactElement {
   const change = useChangeConnection(me);
   const online = useOnlineFriends(me);
   const askToChat = useChatStore(state => state.ask);
+  const endChatWith = useChatStore(state => state.endChatWith);
+  const lastPartner = useChatStore(state => state.lastPartner);
   // The chat (#76) is still being built: offered only where the experiment flag is set.
   const canChat = experimentsEnabled();
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
@@ -41,6 +46,11 @@ function Friends({ me }: { me: string }): ReactElement {
   const hiddenFrom = new Set(withRelation('hidden_from').map(person => person.id));
   const friends = withRelation('friend');
   const friendIds = new Set(friends.map(person => person.id));
+
+  // Somebody from the last chat who isn't on a list with "Block" and "Report" any more.
+  const isLost =
+    lastPartner !== null &&
+    !people.some(p => p.id === lastPartner.id && REPORTABLE.has(p.relation));
 
   const act: ActOn = (action, person) => {
     if (action === 'report') setReported(person);
@@ -96,6 +106,13 @@ function Friends({ me }: { me: string }): ReactElement {
               {...list}
             />
             <PeopleList
+              title={text.lastChat}
+              people={isLost ? [lastPartner] : []}
+              actionsFor={() => []}
+              menuFor={() => ['block', 'report']}
+              {...list}
+            />
+            <PeopleList
               title={text.lists.request_sent}
               people={withRelation('request_sent')}
               actionsFor={() => ['cancel']}
@@ -145,6 +162,8 @@ function Friends({ me }: { me: string }): ReactElement {
             <p className="text-text-secondary">{text.questions[question.action].text}</p>
             <Button
               onClick={() => {
+                // At once, not after the answer: nothing more should arrive from them.
+                if (question.action === 'block') endChatWith(question.person.id);
                 change.mutate({ action: question.action, person: question.person.id });
                 setQuestion(undefined);
               }}>

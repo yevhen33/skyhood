@@ -394,6 +394,7 @@ export const enPages = {
       hidden_from: 'Your profile is hidden from',
       blocked: 'Blocked'
     },
+    lastChat: 'Last chat',
     noFriends: 'No friends here yet. Find someone by their username.',
     actions: {
       ask: 'Add friend',
