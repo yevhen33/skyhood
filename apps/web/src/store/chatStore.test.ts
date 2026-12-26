@@ -244,16 +244,21 @@ describe('chatStore', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
   });
 
-  it('tracks the read receipt: a new message resets it, the friend seeing sets it', () => {
+  it('remembers up to which message the friend has seen', () => {
     useChatStore.setState({ connectedWith: 'friend-1' });
-    const channel = fakeChannel();
-    get().attachChannel(channel);
+    get().attachChannel(fakeChannel());
     get().markSeen();
-    expect(get().peerSeen).toBe(true);
+    expect(get().seenUpTo).toBeNull();
+    get().sendMessage('hello');
+    get().receiveMessage('hi');
+    get().markSeen();
+    const [hello] = get().messages;
+    expect(get().seenUpTo).toBe(hello?.id);
+    // A new message isn't seen yet, and the earlier one stays so.
     get().sendMessage('hello again');
-    expect(get().peerSeen).toBe(false);
+    expect(get().seenUpTo).toBe(hello?.id);
     get().markSeen();
-    expect(get().peerSeen).toBe(true);
+    expect(get().seenUpTo).toBe(get().messages.at(-1)?.id);
   });
 
   it('tells the friend their message was seen on receipt', () => {

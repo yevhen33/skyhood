@@ -74,7 +74,7 @@ export function ChatWindow({
   const messages = useChatStore(state => state.messages);
   const peerTyping = useChatStore(state => state.peerTyping);
   const typingTick = useChatStore(state => state.typingTick);
-  const peerSeen = useChatStore(state => state.peerSeen);
+  const seenUpTo = useChatStore(state => state.seenUpTo);
   const sendMessage = useChatStore(state => state.sendMessage);
   const sendPhoto = useChatStore(state => state.sendPhoto);
   const notifyTyping = useChatStore(state => state.notifyTyping);
@@ -93,16 +93,7 @@ export function ChatWindow({
     () => new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hour12: false }),
     [language]
   );
-  // The last of the user's own messages carries the "seen" line.
-  const lastMineId = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const message = messages[i];
-      if (message?.mine) return message.id;
-    }
-    return null;
-  }, [messages]);
-
-  // Keep the newest line in view, with "seen" under it, unless the user has scrolled up to read.
+  // Keep the newest line in view, unless the user has scrolled up to read.
   // Their own message always brings them back to it.
   const lastMessage = messages.at(-1);
   const ownLastId = lastMessage?.mine ? lastMessage.id : undefined;
@@ -112,7 +103,7 @@ export function ChatWindow({
   useEffect(() => {
     const list = listRef.current;
     if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
-  }, [messages, peerTyping, peerSeen]);
+  }, [messages, peerTyping]);
 
   // Also when the list gets shorter, as with a phone's keyboard, or a photo has loaded, unless the
   // user has scrolled up.
@@ -217,37 +208,31 @@ export function ChatWindow({
         {messages.map(message => (
           <li
             key={message.id}
-            className={classNames(
-              'flex flex-col gap-1',
-              message.mine ? 'items-end' : 'items-start'
-            )}>
+            className={classNames('flex', message.mine ? 'justify-end' : 'justify-start')}>
+            {/* The corner at the edge is sharper: it shows whose message it is, like a tail. */}
             <div
               className={classNames(
                 'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
-                message.photoUrl ? '' : 'px-3 py-2',
-                message.mine ? 'bg-primary text-on-primary' : 'bg-sunken text-text'
+                message.mine
+                  ? 'rounded-br-xs bg-primary text-on-primary'
+                  : 'rounded-bl-xs bg-sunken text-text'
               )}>
               {message.photoUrl ? (
-                <>
-                  <img
-                    src={message.photoUrl}
-                    alt={t.window.photo}
-                    className="block max-h-64 max-w-full"
-                  />
-                  <span className="block px-3 py-1 text-right text-xs opacity-70">
-                    {formatTime.format(message.at)}
-                  </span>
-                </>
+                <img
+                  src={message.photoUrl}
+                  alt={t.window.photo}
+                  className="block max-h-64 max-w-full"
+                />
               ) : (
-                <>
-                  {message.text}
-                  <span className="ml-2 text-xs opacity-70">{formatTime.format(message.at)}</span>
-                </>
+                <p className="px-4 pt-2">{message.text}</p>
               )}
+              <p className="flex items-center justify-end gap-1 px-4 pt-1 pb-2 text-xs opacity-70">
+                {formatTime.format(message.at)}
+                {message.mine && seenUpTo !== null && message.id <= seenUpTo && (
+                  <Icon name="checks" size={16} strokeWidth={2} title={t.window.seen} />
+                )}
+              </p>
             </div>
-            {message.id === lastMineId && peerSeen && (
-              <span className="text-xs text-text-muted">{t.window.seen}</span>
-            )}
           </li>
         ))}
       </ul>

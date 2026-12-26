@@ -77,8 +77,8 @@ interface ChatState {
   typingTick: number;
   /** Why the last photo could not be sent, or null (#321). */
   photoError: PhotoError | null;
-  /** True once the friend has seen the user's latest message (read receipt). */
-  peerSeen: boolean;
+  /** The user's last message that the friend has seen; the ones before it are seen too. */
+  seenUpTo: number | null;
   /** The chat is collapsed to the corner bubble; the conversation stays connected. */
   minimized: boolean;
   /** The open text channel to the friend, or null before it opens (#318). */
@@ -141,7 +141,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   peerTyping: false,
   typingTick: 0,
   photoError: null,
-  peerSeen: false,
+  seenUpTo: null,
   minimized: false,
   channel: null,
 
@@ -212,9 +212,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [
         ...state.messages,
         { id: nextMessageId++, mine: true, at: Date.now(), text: clean }
-      ],
-      // A fresh message hasn't been seen yet.
-      peerSeen: false
+      ]
     }));
   },
   sendPhoto: async file => {
@@ -232,11 +230,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
       const photoUrl = URL.createObjectURL(photo);
       set(state => ({
-        messages: [
-          ...state.messages,
-          { id: nextMessageId++, mine: true, at: Date.now(), photoUrl }
-        ],
-        peerSeen: false
+        messages: [...state.messages, { id: nextMessageId++, mine: true, at: Date.now(), photoUrl }]
       }));
     } catch (error) {
       if (get().channel !== channel) return;
@@ -269,7 +263,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
   clearPeerTyping: () => set({ peerTyping: false }),
   markSeen: () => {
-    if (get().connectedWith !== null) set({ peerSeen: true });
+    const { connectedWith, messages } = get();
+    const lastOwn = messages.findLast(message => message.mine);
+    if (connectedWith !== null && lastOwn) set({ seenUpTo: lastOwn.id });
   },
   minimize: () => {
     if (get().connectedWith !== null) set({ minimized: true });
@@ -375,7 +371,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       peerTyping: false,
       photoError: null,
-      peerSeen: false,
+      seenUpTo: null,
       minimized: false,
       channel: null
     });
@@ -406,7 +402,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       peerTyping: false,
       photoError: null,
-      peerSeen: false,
+      seenUpTo: null,
       minimized: false,
       channel: null
     });

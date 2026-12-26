@@ -70,6 +70,7 @@ const PATHS = {
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  checks: <path d="M1.5 12.5 6 17l9.5-9.5M12 16l1 1 9.5-9.5" />,
   expand: <path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6" />,
   play: <path d="M8 5.5v13L18.5 12Z" fill="currentColor" />,
   pause: <path d="M8.500 6v12M15.500 6v12" strokeWidth={3} />,

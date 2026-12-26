@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/utils';
 import { useChatStore } from '../../store/chatStore';
@@ -57,15 +57,22 @@ it('renders a received photo and offers the attach button', () => {
   expect(screen.getByRole('button', { name: 'Send a photo' })).toBeInTheDocument();
 });
 
-it('shows a read receipt under the last own message', () => {
+it('marks only the own messages the friend has seen', () => {
   useChatStore.setState({
     connectedWith: 'f1',
     status: 'connected',
-    peerSeen: true,
-    messages: [{ id: 1, mine: true, at: Date.now(), text: 'yo' }]
+    seenUpTo: 2,
+    messages: [
+      { id: 1, mine: false, at: Date.now(), text: 'hi' },
+      { id: 2, mine: true, at: Date.now(), text: 'yo' },
+      { id: 3, mine: true, at: Date.now(), text: 'still there?' }
+    ]
   });
   renderWithProviders(<ChatWindow {...props} />);
-  expect(screen.getByText('Seen')).toBeInTheDocument();
+  const [friends, seen, unseen] = screen.getAllByRole('listitem');
+  expect(within(seen as HTMLElement).getByRole('img', { name: 'Seen' })).toBeInTheDocument();
+  for (const item of [friends, unseen])
+    expect(within(item as HTMLElement).queryByRole('img')).not.toBeInTheDocument();
 });
 
 it('shows a typing hint from the friend', () => {
