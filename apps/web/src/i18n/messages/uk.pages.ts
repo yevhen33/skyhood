@@ -405,6 +405,7 @@ export const ukPages: PageMessages = {
       hidden_from: 'Ваш профіль приховано від',
       blocked: 'Заблоковані'
     },
+    lastChat: 'Останній чат',
     noFriends: 'Тут поки нікого немає. Знайдіть когось за іменем користувача.',
     actions: {
       ask: 'Додати в друзі',

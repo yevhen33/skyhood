@@ -405,6 +405,7 @@ export const ruPages: PageMessages = {
       hidden_from: 'Ваш профиль скрыт от',
       blocked: 'Заблокированные'
     },
+    lastChat: 'Последний чат',
     noFriends: 'Здесь пока никого нет. Найдите кого-нибудь по имени пользователя.',
     actions: {
       ask: 'Добавить в друзья',

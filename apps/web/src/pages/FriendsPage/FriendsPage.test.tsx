@@ -7,6 +7,7 @@ import * as presenceApi from '../../api/presence';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import type { Connection } from '../../lib/peopleSchema';
+import { useChatStore } from '../../store/chatStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { renderWithProviders } from '../../test/utils';
 
@@ -65,6 +66,7 @@ async function search(query: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useChatStore.getState().reset();
   vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
   vi.mocked(api.changeConnection).mockResolvedValue();
@@ -247,6 +249,33 @@ describe('friends page', () => {
     });
     await open();
     expect(screen.getByText(/choose a username to get a link/i)).toBeVisible();
+  });
+
+  it('ends the chat with a person at once when they are blocked', async () => {
+    useChatStore.setState({ connectedWith: 'fay', status: 'connected' });
+    vi.mocked(api.changeConnection).mockReturnValue(new Promise(() => {}));
+    await open();
+    await fromMenu('Your friends', 'FAY', 'Block');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Block' })
+    );
+    expect(useChatStore.getState().connectedWith).toBeNull();
+  });
+
+  it('keeps the last chat partner blockable after they have removed the user', async () => {
+    useChatStore.setState({ lastPartner: person('gus') });
+    await open();
+    await fromMenu('Last chat', 'GUS', 'Block');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Block' })
+    );
+    expect(api.changeConnection).toHaveBeenCalledWith('block', expect.anything(), 'gus');
+  });
+
+  it('does not list the last chat partner twice', async () => {
+    useChatStore.setState({ lastPartner: person('ann') });
+    await open();
+    expect(screen.queryByRole('region', { name: 'Last chat' })).not.toBeInTheDocument();
   });
 
   it('reports a person with a reason, and blocks them when asked', async () => {

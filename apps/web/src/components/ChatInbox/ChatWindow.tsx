@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type ReactElement
 } from 'react';
-import { classNames, FOCUS_RING, IconButton, Popover, usePopoverClose } from '@skyhood/ui';
+import { Button, classNames, FOCUS_RING, IconButton, Popover } from '@skyhood/ui';
 import { useLanguage, useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
@@ -28,36 +28,7 @@ interface ChatWindowProps {
   safetyCode: string | null;
   /** The connection dropped and is trying to come back; sending is paused. */
   reconnecting: boolean;
-  onReport: () => void;
-  onBlock: () => void;
   onEnd: () => void;
-}
-
-function MenuAction({
-  label,
-  danger,
-  onSelect
-}: {
-  label: string;
-  danger?: boolean;
-  onSelect: () => void;
-}): ReactElement {
-  const close = usePopoverClose();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        close();
-        onSelect();
-      }}
-      className={classNames(
-        'flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 text-left text-sm hover:bg-sunken',
-        FOCUS_RING,
-        danger && 'text-danger'
-      )}>
-      {label}
-    </button>
-  );
 }
 
 /** The open conversation over the direct channel (#318–#321). Nothing here is stored. */
@@ -65,8 +36,6 @@ export function ChatWindow({
   friendName,
   safetyCode,
   reconnecting,
-  onReport,
-  onBlock,
   onEnd
 }: ChatWindowProps): ReactElement {
   const t = useT().chat;
@@ -74,7 +43,7 @@ export function ChatWindow({
   const messages = useChatStore(state => state.messages);
   const peerTyping = useChatStore(state => state.peerTyping);
   const typingTick = useChatStore(state => state.typingTick);
-  const peerSeen = useChatStore(state => state.peerSeen);
+  const seenUpTo = useChatStore(state => state.seenUpTo);
   const sendMessage = useChatStore(state => state.sendMessage);
   const sendPhoto = useChatStore(state => state.sendPhoto);
   const notifyTyping = useChatStore(state => state.notifyTyping);
@@ -93,16 +62,7 @@ export function ChatWindow({
     () => new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hour12: false }),
     [language]
   );
-  // The last of the user's own messages carries the "seen" line.
-  const lastMineId = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const message = messages[i];
-      if (message?.mine) return message.id;
-    }
-    return null;
-  }, [messages]);
-
-  // Keep the newest line in view, with "seen" under it, unless the user has scrolled up to read.
+  // Keep the newest line in view, unless the user has scrolled up to read.
   // Their own message always brings them back to it.
   const lastMessage = messages.at(-1);
   const ownLastId = lastMessage?.mine ? lastMessage.id : undefined;
@@ -112,7 +72,7 @@ export function ChatWindow({
   useEffect(() => {
     const list = listRef.current;
     if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
-  }, [messages, peerTyping, peerSeen]);
+  }, [messages, peerTyping]);
 
   // Also when the list gets shorter, as with a phone's keyboard, or a photo has loaded, unless the
   // user has scrolled up.
@@ -173,34 +133,22 @@ export function ChatWindow({
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="-ml-3 flex items-center justify-between gap-2">
         {safetyCode ? (
-          <details className="min-w-0 text-xs text-text-secondary">
-            <summary className="cursor-pointer">{t.safety.label}</summary>
-            <p className="mt-1">{t.safety.hint}</p>
-            <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
-            {canHideAddress && <RelaySwitch />}
-          </details>
+          <Popover variant="icon" label={t.safety.label} trigger={<Icon name="shield" />}>
+            <div className="max-h-[calc(20dvh+5.5rem)] w-64 overflow-y-auto p-2 text-xs text-text-secondary">
+              <p className="text-sm font-medium text-text">{t.safety.label}</p>
+              <p className="mt-1">{t.safety.hint}</p>
+              <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+              {canHideAddress && <RelaySwitch />}
+            </div>
+          </Popover>
         ) : (
           <span />
         )}
-        <Popover
-          variant="icon"
-          align="end"
-          label={t.menu.more(friendName)}
-          trigger={<Icon name="more" />}>
-          <ul className="grid">
-            <li>
-              <MenuAction label={t.window.end} onSelect={onEnd} />
-            </li>
-            <li>
-              <MenuAction label={t.menu.report} onSelect={onReport} />
-            </li>
-            <li>
-              <MenuAction label={t.menu.block} danger onSelect={onBlock} />
-            </li>
-          </ul>
-        </Popover>
+        <Button variant="text" onClick={onEnd}>
+          {t.window.end}
+        </Button>
       </div>
 
       {reconnecting && (
@@ -217,37 +165,31 @@ export function ChatWindow({
         {messages.map(message => (
           <li
             key={message.id}
-            className={classNames(
-              'flex flex-col gap-1',
-              message.mine ? 'items-end' : 'items-start'
-            )}>
+            className={classNames('flex', message.mine ? 'justify-end' : 'justify-start')}>
+            {/* The corner at the edge is sharper: it shows whose message it is, like a tail. */}
             <div
               className={classNames(
                 'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
-                message.photoUrl ? '' : 'px-3 py-2',
-                message.mine ? 'bg-primary text-on-primary' : 'bg-sunken text-text'
+                message.mine
+                  ? 'rounded-br-xs bg-primary text-on-primary'
+                  : 'rounded-bl-xs bg-sunken text-text'
               )}>
               {message.photoUrl ? (
-                <>
-                  <img
-                    src={message.photoUrl}
-                    alt={t.window.photo}
-                    className="block max-h-64 max-w-full"
-                  />
-                  <span className="block px-3 py-1 text-right text-xs opacity-70">
-                    {formatTime.format(message.at)}
-                  </span>
-                </>
+                <img
+                  src={message.photoUrl}
+                  alt={t.window.photo}
+                  className="block max-h-64 max-w-full"
+                />
               ) : (
-                <>
-                  {message.text}
-                  <span className="ml-2 text-xs opacity-70">{formatTime.format(message.at)}</span>
-                </>
+                <p className="px-4 pt-2">{message.text}</p>
               )}
+              <p className="flex items-center justify-end gap-1 px-4 pt-1 pb-2 text-xs opacity-70">
+                {formatTime.format(message.at)}
+                {message.mine && seenUpTo !== null && message.id <= seenUpTo && (
+                  <Icon name="checks" size={16} strokeWidth={2} title={t.window.seen} />
+                )}
+              </p>
             </div>
-            {message.id === lastMineId && peerSeen && (
-              <span className="text-xs text-text-muted">{t.window.seen}</span>
-            )}
           </li>
         ))}
       </ul>

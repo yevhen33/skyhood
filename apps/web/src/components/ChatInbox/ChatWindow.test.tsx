@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/utils';
 import { useChatStore } from '../../store/chatStore';
@@ -23,8 +23,6 @@ const props = {
   friendName: 'Ann',
   safetyCode: null,
   reconnecting: false,
-  onReport: vi.fn(),
-  onBlock: vi.fn(),
   onEnd: vi.fn()
 };
 
@@ -57,15 +55,22 @@ it('renders a received photo and offers the attach button', () => {
   expect(screen.getByRole('button', { name: 'Send a photo' })).toBeInTheDocument();
 });
 
-it('shows a read receipt under the last own message', () => {
+it('marks only the own messages the friend has seen', () => {
   useChatStore.setState({
     connectedWith: 'f1',
     status: 'connected',
-    peerSeen: true,
-    messages: [{ id: 1, mine: true, at: Date.now(), text: 'yo' }]
+    seenUpTo: 2,
+    messages: [
+      { id: 1, mine: false, at: Date.now(), text: 'hi' },
+      { id: 2, mine: true, at: Date.now(), text: 'yo' },
+      { id: 3, mine: true, at: Date.now(), text: 'still there?' }
+    ]
   });
   renderWithProviders(<ChatWindow {...props} />);
-  expect(screen.getByText('Seen')).toBeInTheDocument();
+  const [friends, seen, unseen] = screen.getAllByRole('listitem');
+  expect(within(seen as HTMLElement).getByRole('img', { name: 'Seen' })).toBeInTheDocument();
+  for (const item of [friends, unseen])
+    expect(within(item as HTMLElement).queryByRole('img')).not.toBeInTheDocument();
 });
 
 it('shows a typing hint from the friend', () => {
@@ -79,18 +84,18 @@ it('shows an empty-state hint before anyone writes', () => {
   expect(screen.getByText('Say hello. Messages are not saved anywhere.')).toBeInTheDocument();
 });
 
-it('shows the safety code and pauses sending while reconnecting', () => {
+it('shows the safety code and pauses sending while reconnecting', async () => {
   renderWithProviders(<ChatWindow {...props} safetyCode="12345 67890 13579" reconnecting />);
+  await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
   expect(screen.getByLabelText('Write a message')).toBeDisabled();
 });
 
-it('reports and blocks from the menu', async () => {
-  const onReport = vi.fn();
-  const onBlock = vi.fn();
-  renderWithProviders(<ChatWindow {...props} onReport={onReport} onBlock={onBlock} />);
-  await userEvent.click(screen.getByRole('button', { name: 'More for Ann' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Block' }));
-  expect(onBlock).toHaveBeenCalled();
+it('ends the chat, and leaves reporting and blocking to the friends page', async () => {
+  const onEnd = vi.fn();
+  renderWithProviders(<ChatWindow {...props} onEnd={onEnd} />);
+  expect(screen.queryByRole('button', { name: /Report|Block|More/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'End' }));
+  expect(onEnd).toHaveBeenCalledOnce();
 });

@@ -244,16 +244,53 @@ describe('chatStore', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
   });
 
-  it('tracks the read receipt: a new message resets it, the friend seeing sets it', () => {
-    useChatStore.setState({ connectedWith: 'friend-1' });
+  it('tells a blocked person that a chat that is still connecting is over', async () => {
     const channel = fakeChannel();
+    useChatStore.setState({ connectedWith: 'friend-1', status: 'connecting' });
     get().attachChannel(channel);
+    get().endChatWith('friend-1');
+    expect(get().connectedWith).toBeNull();
+    await vi.waitFor(() => expect(cancelChat).toHaveBeenCalledWith('friend-1'));
+  });
+
+  it('says goodbye to a blocked person in an open chat, and leaves a chat with another', () => {
+    const channel = fakeChannel();
+    useChatStore.setState({ connectedWith: 'friend-1', status: 'connected' });
+    get().attachChannel(channel);
+    get().endChatWith('friend-2');
+    expect(get().connectedWith).toBe('friend-1');
+    get().endChatWith('friend-1');
+    expect(channel.end).toHaveBeenCalledOnce();
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('takes back an ask to a blocked person, so that accepting it opens nothing', () => {
+    useChatStore.setState({
+      outgoing: { to: 'friend-1', status: 'pending' },
+      incoming: 'friend-1'
+    });
+    get().endChatWith('friend-1');
+    expect(cancelChat).toHaveBeenCalledWith('friend-1');
+    get().receiveResponse('friend-1', true);
+    expect(get().incoming).toBeNull();
+    expect(get().connectedWith).toBeNull();
+  });
+
+  it('remembers up to which message the friend has seen', () => {
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    get().attachChannel(fakeChannel());
     get().markSeen();
-    expect(get().peerSeen).toBe(true);
+    expect(get().seenUpTo).toBeNull();
+    get().sendMessage('hello');
+    get().receiveMessage('hi');
+    get().markSeen();
+    const [hello] = get().messages;
+    expect(get().seenUpTo).toBe(hello?.id);
+    // A new message isn't seen yet, and the earlier one stays so.
     get().sendMessage('hello again');
-    expect(get().peerSeen).toBe(false);
+    expect(get().seenUpTo).toBe(hello?.id);
     get().markSeen();
-    expect(get().peerSeen).toBe(true);
+    expect(get().seenUpTo).toBe(get().messages.at(-1)?.id);
   });
 
   it('tells the friend their message was seen on receipt', () => {

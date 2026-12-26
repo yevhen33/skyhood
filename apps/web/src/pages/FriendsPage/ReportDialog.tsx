@@ -7,6 +7,7 @@ import { REPORT_REASONS } from '../../api/people';
 import { useReportPerson } from '../../hooks/usePeople';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
+import { useChatStore } from '../../store/chatStore';
 import { peopleErrorText } from './peopleErrorText';
 
 // The same limit as the check in supabase/migrations.
@@ -32,6 +33,7 @@ function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactE
   const t = usePageT();
   const text = t.friends.report;
   const report = useReportPerson(me);
+  const endChatWith = useChatStore(state => state.endChatWith);
   const {
     register,
     handleSubmit,
@@ -60,7 +62,10 @@ function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactE
     <form
       className="grid gap-6"
       noValidate
-      onSubmit={handleSubmit(values => report.mutate({ person: person.id, ...values }))}>
+      onSubmit={handleSubmit(values => {
+        if (values.block) endChatWith(person.id);
+        report.mutate({ person: person.id, ...values });
+      })}>
       <p className="text-text-secondary">{text.text}</p>
       <RadioPills
         label={text.reason}
