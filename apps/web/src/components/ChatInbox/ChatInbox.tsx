@@ -5,14 +5,13 @@ import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
 import { canRelay, loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
-import { PEOPLE_QUERY_KEY, useChangeConnection } from '../../hooks/usePeople';
-import { loadPageMessages, useLanguage, useT } from '../../i18n';
-import { personName, type Person } from '../../lib/peopleSchema';
+import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
+import { useT } from '../../i18n';
+import { personName } from '../../lib/peopleSchema';
 import { openChatChannel } from '../../lib/chatChannel';
 import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
 import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
-import { ReportDialog } from '../../pages/FriendsPage/ReportDialog';
 import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatBubble } from './ChatBubble';
@@ -66,9 +65,6 @@ export default function ChatInbox(): ReactElement | null {
   const endChat = useChatStore(state => state.endChat);
   const reset = useChatStore(state => state.reset);
 
-  const language = useLanguage();
-  const change = useChangeConnection(me ?? '');
-  const [reportFriend, setReportFriend] = useState<Person>();
   const sessionRef = useRef<PeerSession | null>(null);
   // Signals that arrive before the session is created wait here, then are delivered in order.
   const pendingSignalsRef = useRef<PeerSignal[]>([]);
@@ -178,11 +174,6 @@ export default function ChatInbox(): ReactElement | null {
     return () => clearTimeout(timer);
   }, [status, closeConnected]);
 
-  // The report dialog reuses the friends-page texts, so make sure they're loaded for this language.
-  useEffect(() => {
-    if (connectedWith !== null) void loadPageMessages(language);
-  }, [connectedWith, language]);
-
   // Names are fetched only while something is on screen; the cache is shared with the friends page.
   const active = incoming ?? outgoing?.to ?? connectedWith;
   const connections = useQuery({
@@ -190,21 +181,19 @@ export default function ChatInbox(): ReactElement | null {
     queryFn: loadConnections,
     enabled: me !== null && active !== null
   });
-  const personOf = (id: string): Person | undefined =>
-    connections.data?.find(friend => friend.id === id);
   const nameOf = (id: string): string => {
-    const person = personOf(id);
+    const person = connections.data?.find(({ id: friend }) => friend === id);
     return person ? personName(person) : t.someone;
   };
 
-  // Report and block from the chat reuse the existing friends functions (#319).
-  const onReport = (): void => {
-    if (connectedWith) setReportFriend(personOf(connectedWith));
-  };
-  const onBlock = (): void => {
-    if (connectedWith) change.mutate({ action: 'block', person: connectedWith });
-    endChat();
-  };
+  // Blocking the friend on the friends page ends the chat with them. Only by a fresh list: an old one
+  // may still have a block that was lifted in another tab.
+  const isBlocked =
+    !connections.isFetching &&
+    connections.data?.some(({ id, relation }) => id === connectedWith && relation === 'blocked');
+  useEffect(() => {
+    if (isBlocked) endChat();
+  }, [isBlocked, endChat]);
 
   // The user's own ask runs out of time.
   useEffect(() => {
@@ -251,7 +240,7 @@ export default function ChatInbox(): ReactElement | null {
       </Dialog>
 
       {connectedWith && (
-        // The overlay can't close a chat; the header button minimizes it, ending is in the menu.
+        // The overlay can't close a chat; the header button minimizes it, and "End" ends it.
         <Dialog
           open={!minimized}
           onClose={minimize}
@@ -265,8 +254,6 @@ export default function ChatInbox(): ReactElement | null {
               friendName={nameOf(connectedWith)}
               safetyCode={safetyCode}
               reconnecting={status === 'reconnecting'}
-              onReport={onReport}
-              onBlock={onBlock}
               onEnd={endChat}
             />
           ) : (
@@ -276,13 +263,6 @@ export default function ChatInbox(): ReactElement | null {
       )}
 
       {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
-
-      <ReportDialog
-        me={me ?? ''}
-        person={reportFriend}
-        isBlocked={false}
-        onClose={() => setReportFriend(undefined)}
-      />
 
       <ToastArea>
         <div role="status">

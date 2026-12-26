@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type ReactElement
 } from 'react';
-import { classNames, FOCUS_RING, IconButton, Popover, usePopoverClose } from '@skyhood/ui';
+import { Button, classNames, FOCUS_RING, IconButton, Popover } from '@skyhood/ui';
 import { useLanguage, useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
@@ -28,36 +28,7 @@ interface ChatWindowProps {
   safetyCode: string | null;
   /** The connection dropped and is trying to come back; sending is paused. */
   reconnecting: boolean;
-  onReport: () => void;
-  onBlock: () => void;
   onEnd: () => void;
-}
-
-function MenuAction({
-  label,
-  danger,
-  onSelect
-}: {
-  label: string;
-  danger?: boolean;
-  onSelect: () => void;
-}): ReactElement {
-  const close = usePopoverClose();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        close();
-        onSelect();
-      }}
-      className={classNames(
-        'flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 text-left text-sm hover:bg-sunken',
-        FOCUS_RING,
-        danger && 'text-danger'
-      )}>
-      {label}
-    </button>
-  );
 }
 
 /** The open conversation over the direct channel (#318–#321). Nothing here is stored. */
@@ -65,8 +36,6 @@ export function ChatWindow({
   friendName,
   safetyCode,
   reconnecting,
-  onReport,
-  onBlock,
   onEnd
 }: ChatWindowProps): ReactElement {
   const t = useT().chat;
@@ -164,34 +133,22 @@ export function ChatWindow({
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="-ml-3 flex items-center justify-between gap-2">
         {safetyCode ? (
-          <details className="min-w-0 text-xs text-text-secondary">
-            <summary className="cursor-pointer">{t.safety.label}</summary>
-            <p className="mt-1">{t.safety.hint}</p>
-            <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
-            {canHideAddress && <RelaySwitch />}
-          </details>
+          <Popover variant="icon" label={t.safety.label} trigger={<Icon name="shield" />}>
+            <div className="w-64 p-2 text-xs text-text-secondary">
+              <p className="text-sm font-medium text-text">{t.safety.label}</p>
+              <p className="mt-1">{t.safety.hint}</p>
+              <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+              {canHideAddress && <RelaySwitch />}
+            </div>
+          </Popover>
         ) : (
           <span />
         )}
-        <Popover
-          variant="icon"
-          align="end"
-          label={t.menu.more(friendName)}
-          trigger={<Icon name="more" />}>
-          <ul className="grid">
-            <li>
-              <MenuAction label={t.window.end} onSelect={onEnd} />
-            </li>
-            <li>
-              <MenuAction label={t.menu.report} onSelect={onReport} />
-            </li>
-            <li>
-              <MenuAction label={t.menu.block} danger onSelect={onBlock} />
-            </li>
-          </ul>
-        </Popover>
+        <Button variant="text" onClick={onEnd}>
+          {t.window.end}
+        </Button>
       </div>
 
       {reconnecting && (

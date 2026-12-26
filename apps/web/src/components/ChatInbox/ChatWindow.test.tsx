@@ -23,8 +23,6 @@ const props = {
   friendName: 'Ann',
   safetyCode: null,
   reconnecting: false,
-  onReport: vi.fn(),
-  onBlock: vi.fn(),
   onEnd: vi.fn()
 };
 
@@ -86,18 +84,18 @@ it('shows an empty-state hint before anyone writes', () => {
   expect(screen.getByText('Say hello. Messages are not saved anywhere.')).toBeInTheDocument();
 });
 
-it('shows the safety code and pauses sending while reconnecting', () => {
+it('shows the safety code and pauses sending while reconnecting', async () => {
   renderWithProviders(<ChatWindow {...props} safetyCode="12345 67890 13579" reconnecting />);
+  await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
   expect(screen.getByLabelText('Write a message')).toBeDisabled();
 });
 
-it('reports and blocks from the menu', async () => {
-  const onReport = vi.fn();
-  const onBlock = vi.fn();
-  renderWithProviders(<ChatWindow {...props} onReport={onReport} onBlock={onBlock} />);
-  await userEvent.click(screen.getByRole('button', { name: 'More for Ann' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Block' }));
-  expect(onBlock).toHaveBeenCalled();
+it('ends the chat, and leaves reporting and blocking to the friends page', async () => {
+  const onEnd = vi.fn();
+  renderWithProviders(<ChatWindow {...props} onEnd={onEnd} />);
+  expect(screen.queryByRole('button', { name: /Report|Block|More/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'End' }));
+  expect(onEnd).toHaveBeenCalledOnce();
 });
