@@ -96,13 +96,15 @@ export async function loadPresenceFriends(): Promise<PresenceFriend[]> {
 interface JoinOptions {
   onSync?: (channel: RealtimeChannel) => void;
   onJoined?: (channel: RealtimeChannel) => void;
+  /** Refused, timed out or lost, with the connection for example. */
+  onFailed?: () => void;
 }
 
 function joinChannel(
   supabase: SupabaseClient,
   topic: string,
   person: string,
-  { onSync, onJoined }: JoinOptions
+  { onSync, onJoined, onFailed }: JoinOptions
 ): RealtimeChannel {
   const channel = supabase.channel(topic, {
     // Every tab of a person tracks under their id, so several tabs count once.
@@ -113,6 +115,7 @@ function joinChannel(
   channel.on('presence', { event: 'sync' }, () => onSync?.(channel));
   channel.subscribe(status => {
     if (status === 'SUBSCRIBED') onJoined?.(channel);
+    else onFailed?.();
   });
   return channel;
 }
@@ -184,7 +187,8 @@ interface Connection {
 interface Watched {
   id: string;
   connection: Connection;
-  /** Set once joined. */
+  isJoined: boolean;
+  /** Set once the channel is there. */
   stop?: () => void;
 }
 
@@ -210,6 +214,7 @@ function openExtra(): Connection {
 export function watchPresence(onChange: (online: ReadonlySet<string>) => void): PresenceWatch {
   const online = new Set<string>();
   const watched = new Map<string, Watched>();
+  const unanswered = new Set<Watched>();
   let connections: Connection[] = [
     { getClient: getMain, isExtra: false, capacity: MAIN_CONNECTION_FRIENDS, topics: new Set() }
   ];
@@ -224,8 +229,9 @@ export function watchPresence(onChange: (online: ReadonlySet<string>) => void): 
     }
     const { getClient, isExtra, topics } = connection;
     topics.add(topic);
-    const entry: Watched = { id, connection };
+    const entry: Watched = { id, connection, isJoined: false };
     watched.set(topic, entry);
+    unanswered.add(entry);
     getClient()
       .then(supabase => {
         // Not wanted any more by now.
@@ -238,24 +244,39 @@ export function watchPresence(onChange: (online: ReadonlySet<string>) => void): 
             if (isOnline) online.add(id);
             else online.delete(id);
             onChange(new Set(online));
+          },
+          onJoined: () => {
+            unanswered.delete(entry);
+            entry.isJoined = true;
+          },
+          onFailed: () => {
+            unanswered.delete(entry);
+            // Refused: supabase-js tries again, more and more slowly. Lost: it would bring back all
+            // channels in one go, so they join again through the queue.
+            if (!entry.isJoined || watched.get(topic) !== entry) return;
+            drop(topic, entry);
+            timer ??= setTimeout(joinNext, 1000);
           }
         });
         entry.stop = () =>
           isExtra ? void supabase.removeChannel(channel) : leave(supabase, channel);
       })
-      .catch(ignoreFailure);
+      .catch(() => unanswered.delete(entry));
   };
 
   const joinNext = () => {
     timer = undefined;
     const next = wanted.filter(({ topic }) => !watched.has(topic)).slice(0, JOINS_PER_SECOND);
     if (next.length === 0) return;
-    next.forEach(join);
+    // Without a connection they would pile up and go out together once it is there.
+    if (unanswered.size === 0) next.forEach(join);
     timer = setTimeout(joinNext, 1000);
   };
 
-  const drop = (topic: string, { connection, stop }: Watched) => {
+  const drop = (topic: string, entry: Watched) => {
+    const { connection, stop } = entry;
     watched.delete(topic);
+    unanswered.delete(entry);
     stop?.();
     connection.topics.delete(topic);
     if (!connection.isExtra || connection.topics.size > 0) return;
@@ -281,6 +302,7 @@ export function watchPresence(onChange: (online: ReadonlySet<string>) => void): 
   return {
     update,
     stop: () => {
+      wanted = [];
       clearTimeout(timer);
       for (const [topic, entry] of watched) drop(topic, entry);
     }

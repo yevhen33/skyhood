@@ -30,6 +30,7 @@ function fakeChannel(topic: string, options: unknown) {
     track: vi.fn(() => Promise.resolve('ok')),
     presenceState: () => channel.state,
     joined: () => onStatus('SUBSCRIBED'),
+    failed: () => onStatus('CHANNEL_ERROR'),
     sync: (state: Record<string, unknown[]>) => {
       channel.state = state;
       onSync();
@@ -151,12 +152,18 @@ describe('presence', () => {
     const { update, stop } = watchPresence(onChange);
     update(friends);
     const counts = () => [main, ...extras].map(client => client.channels.length);
+    const passSeconds = async (seconds: number) => {
+      for (let second = 0; second < seconds; second++) {
+        for (const { channels } of [main, ...extras]) channels.forEach(channel => channel.joined());
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+    };
     await vi.advanceTimersByTimeAsync(0);
     // Not all at once: the whole project may join 100 channels a second.
     expect(counts()).toEqual([30, 0, 0]);
-    await vi.advanceTimersByTimeAsync(3000);
+    await passSeconds(3);
     expect(counts()).toEqual([90, 30, 0]);
-    await vi.advanceTimersByTimeAsync(3000);
+    await passSeconds(3);
     expect(counts()).toEqual([90, 100, 10]);
     const topics = [main, ...extras].flatMap(client => client.channels.map(({ topic }) => topic));
     expect(new Set(topics).size).toBe(200);
@@ -174,6 +181,45 @@ describe('presence', () => {
     vi.useRealTimers();
   });
 
+  it('joins lost channels again step by step, and leaves refused ones to supabase-js', async () => {
+    vi.useFakeTimers();
+    const client = mainClient();
+    const onChange = vi.fn();
+    const friends = Array.from({ length: 40 }, (_, index) => ({
+      id: `f${index}`,
+      topic: `t${index}`
+    }));
+    const { update, stop } = watchPresence(onChange);
+    update(friends);
+    await vi.advanceTimersByTimeAsync(2000);
+    // No answer yet, so there is maybe no connection: the rest waits.
+    expect(client.channels).toHaveLength(30);
+    client.channels[0]?.failed();
+    client.channels.slice(1).forEach(channel => channel.joined());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(client.channels).toHaveLength(40);
+    client.channels.slice(30).forEach(channel => channel.joined());
+    client.channels[1]?.sync({ f1: [{}] });
+    expect(client.removeChannel).not.toHaveBeenCalled();
+
+    // The connection is lost.
+    client.channels.slice().forEach(channel => channel.failed());
+    expect(client.removeChannel).toHaveBeenCalledTimes(39);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(client.channels).toHaveLength(70);
+    client.channels.slice(40).forEach(channel => channel.joined());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(client.channels).toHaveLength(79);
+    // Known statuses stay in the meantime.
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    stop();
+    client.channels[78]?.failed();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(client.channels).toHaveLength(79);
+    vi.useRealTimers();
+  });
+
   it('changes only the channels that differ, and keeps what it knows', async () => {
     vi.useFakeTimers();
     const client = mainClient();
@@ -186,6 +232,7 @@ describe('presence', () => {
     ]);
     await vi.advanceTimersByTimeAsync(0);
     const [ann, bob, cat] = client.channels;
+    client.channels.forEach(channel => channel.joined());
     ann?.sync({ ann: [{}] });
     bob?.sync({ bob: [{}] });
     cat?.sync({ cat: [{}] });
