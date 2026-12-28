@@ -1,5 +1,4 @@
-import { useState, type ReactElement } from 'react';
-import { classNames } from '@skyhood/ui';
+import type { ReactElement } from 'react';
 import { skyUrl, type SkyTime } from '../../lib/sky';
 import type { WeatherIconKind } from '../../lib/weatherCode';
 
@@ -10,11 +9,11 @@ interface SkyProps {
 
 /**
  * The sky behind the current weather: a card on desktop; on phones it starts under the header and
- * ends below the top edge of the sheet with the forecast. The picture fades in over navy, so the
- * text is readable without it.
+ * ends below the top edge of the sheet with the forecast. Navy stands in for the
+ * picture, so the text is readable without it. No fade: on a slow phone it would hold back the largest
+ * thing on the screen.
  */
 export function Sky({ kind, time }: SkyProps): ReactElement {
-  const [loadedUrl, setLoadedUrl] = useState('');
   const url = skyUrl(kind, time, 'tall');
   return (
     <div
@@ -27,11 +26,8 @@ export function Sky({ kind, time }: SkyProps): ReactElement {
           src={url}
           alt=""
           decoding="async"
-          onLoad={() => setLoadedUrl(url)}
-          className={classNames(
-            'size-full object-cover transition-opacity duration-(--sky-duration-slower)',
-            loadedUrl !== url && 'opacity-0'
-          )}
+          fetchPriority="high"
+          className="size-full object-cover"
         />
       </picture>
       <div className="absolute inset-0 bg-linear-to-r from-navy/50 via-navy/46 via-72% to-navy/0 md:from-navy/48 md:via-navy/42 md:via-60%" />

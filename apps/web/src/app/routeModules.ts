@@ -65,7 +65,10 @@ export function prefetchRoute(path: string): void {
   if (name) prefetch(name, routeModules[name]);
 }
 
-/** Search → City is the main flow: fetch it once the browser is idle after the first render. */
+/** On a slow phone the browser is idle while the forecast downloads: these would slow it down. */
+const PREFETCH_DELAY_MS = 3000;
+
+/** Search → City is the main flow: fetch it once the first screen had time to load. */
 export function prefetchLikelyRoutes(): void {
   const run = () => {
     prefetch('search', routeModules.search);
@@ -74,6 +77,8 @@ export function prefetchLikelyRoutes(): void {
     // Brings the panel along.
     prefetch('settings', lazyModules.settingsSheet);
   };
-  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5000 });
-  else setTimeout(run, 2000);
+  setTimeout(() => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5000 });
+    else run();
+  }, PREFETCH_DELAY_MS);
 }
