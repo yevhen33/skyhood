@@ -68,22 +68,18 @@ export function scrubEvent<T extends EventLike>(event: T): T {
 }
 
 export interface SpanLike {
-  /** Classic span JSON (spans inside transaction events). */
-  description?: string;
-  data?: Record<string, unknown>;
-  /** Streamed span JSON (beforeSendSpan). */
   name?: string;
   attributes?: Record<string, unknown>;
 }
 
 const URL_KEYS = new Set(['url', 'http.url', 'url.full']);
-const QUERY_KEYS = new Set(['http.query', 'url.query']);
+/** Query strings, and the time zone: it tells the region the person is in. */
+const DROPPED_KEYS = new Set(['http.query', 'url.query', 'culture.timezone']);
 
-function scrubSpanFields(fields: Record<string, unknown> | undefined) {
-  if (!fields) return fields;
+function scrubSpanFields(fields: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(fields)
-      .filter(([key]) => !QUERY_KEYS.has(key))
+      .filter(([key]) => !DROPPED_KEYS.has(key))
       .map(([key, value]) => [
         key,
         URL_KEYS.has(key) && typeof value === 'string' ? stripQuery(value) : value
@@ -94,16 +90,7 @@ function scrubSpanFields(fields: Record<string, unknown> | undefined) {
 /** Request spans (http.client) are named after the full URL, coordinates included. */
 export function scrubSpan<T extends SpanLike>(span: T): T {
   const scrubbed: T = { ...span };
-  if (span.description !== undefined) scrubbed.description = stripQuery(span.description);
   if (span.name !== undefined) scrubbed.name = stripQuery(span.name);
-  if (span.data) scrubbed.data = scrubSpanFields(span.data);
   if (span.attributes) scrubbed.attributes = scrubSpanFields(span.attributes);
-  return scrubbed;
-}
-
-/** Transaction events: the page-load span tree plus the usual event fields. */
-export function scrubTransaction<T extends EventLike & { spans?: SpanLike[] }>(event: T): T {
-  const scrubbed = scrubEvent(event);
-  if (event.spans) scrubbed.spans = event.spans.map(span => scrubSpan(span));
   return scrubbed;
 }

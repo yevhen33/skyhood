@@ -1,4 +1,4 @@
-import { scrubBreadcrumb, scrubEvent, scrubSpan, scrubTransaction, stripQuery } from './scrub';
+import { scrubBreadcrumb, scrubEvent, scrubSpan, stripQuery } from './scrub';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52';
 
@@ -55,27 +55,23 @@ describe('monitoring scrubbing', () => {
     ]);
   });
 
-  it('scrubs request spans in both span formats', () => {
-    expect(
-      scrubSpan({
-        description: `GET ${FORECAST_URL}`,
-        data: { url: FORECAST_URL, 'http.query': '?latitude=50.45' }
-      })
-    ).toEqual({
-      description: 'GET https://api.open-meteo.com/v1/forecast',
-      data: { url: 'https://api.open-meteo.com/v1/forecast' }
-    });
+  it('removes coordinates and the time zone from spans', () => {
     expect(
       scrubSpan({
         name: `GET ${FORECAST_URL}`,
-        attributes: { 'url.full': FORECAST_URL, 'url.query': 'x' }
+        attributes: {
+          'url.full': FORECAST_URL,
+          'url.query': 'latitude=50.45',
+          'culture.timezone': 'Europe/Kyiv',
+          'culture.locale': 'uk-UA'
+        }
       })
     ).toEqual({
       name: 'GET https://api.open-meteo.com/v1/forecast',
-      attributes: { 'url.full': 'https://api.open-meteo.com/v1/forecast' }
+      attributes: {
+        'url.full': 'https://api.open-meteo.com/v1/forecast',
+        'culture.locale': 'uk-UA'
+      }
     });
-    expect(scrubTransaction({ spans: [{ description: `GET ${FORECAST_URL}` }] }).spans).toEqual([
-      { description: 'GET https://api.open-meteo.com/v1/forecast' }
-    ]);
   });
 });
