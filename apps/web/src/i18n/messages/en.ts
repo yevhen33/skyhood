@@ -81,7 +81,12 @@ export const en = {
     },
     safety: {
       label: 'Safety code',
-      hint: 'Read it out to each other. If the codes match, no one is in the middle.'
+      hint: 'Name the pictures to each other. If they are the same, in the same order, no one is in the middle.',
+      // In the order of SAFETY_EMOJI (lib/safetyCode.ts).
+      pictures:
+        'dog cat mouse rabbit fox bear panda lion pig frog monkey chicken penguin owl horse bee butterfly snail turtle snake octopus whale fish elephant camel cactus tree sunflower mushroom moon star fire snowman rainbow apple banana lemon grapes watermelon cherries strawberry carrot corn pizza cheese cake car bicycle train rocket sailboat anchor house key bell lamp camera clock book gift balloon ball guitar crown'.split(
+          ' '
+        )
     },
     relay: {
       label: 'Hide my IP address',

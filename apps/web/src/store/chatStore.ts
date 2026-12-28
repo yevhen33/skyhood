@@ -4,6 +4,7 @@ import { cancelChat, requestChat, respondChat } from '../api/chat';
 import { cleanMessage, type ChatChannel } from '../lib/chatChannel';
 import { preparePhoto, PhotoRejected, type PhotoError } from '../lib/image';
 import type { PeerStatus } from '../lib/peerSession';
+import type { SafetyCode } from '../lib/safetyCode';
 
 /**
  * The state of a chat with a friend (#76). Kept only in memory and never persisted: closing the tab
@@ -69,7 +70,7 @@ interface ChatState {
   /** How the direct connection to that friend stands. */
   status: PeerStatus;
   /** A code both people can compare to be sure no one is in the middle (#319). */
-  safetyCode: string | null;
+  safetyCode: SafetyCode | null;
   /** The conversation so far, newest last. Emptied when the chat closes. */
   messages: ChatMessage[];
   /** True while the friend is typing; cleared by a message or a short pause. */
@@ -95,7 +96,7 @@ interface ChatState {
   receiveResponse: (from: string, accepted: boolean) => void;
   receiveCancel: (from: string) => void;
   setStatus: (status: PeerStatus) => void;
-  setSafetyCode: (code: string | null) => void;
+  setSafetyCode: (code: SafetyCode) => void;
 
   // The direct text channel (ChatInbox wires it to the connection).
   attachChannel: (channel: ChatChannel) => void;

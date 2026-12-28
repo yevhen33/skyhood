@@ -1,6 +1,6 @@
 import type { PeerSignal } from '../api/chat';
 import { currentIceServers } from '../api/iceServers';
-import { computeSafetyCode, extractFingerprint } from './safetyCode';
+import { extractFingerprint, type Fingerprints } from './safetyCode';
 
 /**
  * One WebRTC connection between two friends (#317, part of #76). The caller (who asked) makes the
@@ -17,10 +17,8 @@ export interface PeerSessionOptions {
   /** Sends one piece of setup to the other side (via signal_peer). */
   send: (signal: PeerSignal) => void;
   onStatus: (status: PeerStatus) => void;
-  /** The open data channel, for the text UI (#318). */
-  onChannel: (channel: RTCDataChannel) => void;
-  /** The safety code to compare, once the connection is up (#319). Null if it can't be read. */
-  onSafetyCode?: (code: string | null) => void;
+  /** The data channel, for the text UI (#318), and what the safety code is made of (#319). */
+  onChannel: (channel: RTCDataChannel, readFingerprints: () => Fingerprints | null) => void;
   /** Only connect through a relay, which hides the user's IP from the other person (#320). */
   relayOnly?: boolean;
   /** Injected in tests; defaults to a real connection with the loaded ICE servers. */
@@ -77,28 +75,21 @@ export function startPeerSession({
   send,
   onStatus,
   onChannel,
-  onSafetyCode,
   relayOnly = false,
   createConnection
 }: PeerSessionOptions): PeerSession {
   const pc = (createConnection ?? (() => defaultConnection(relayOnly)))();
   let closed = false;
-  let codeDone = false;
   let hasRemote = false;
 
-  const reportSafetyCode = (): void => {
-    if (codeDone || !onSafetyCode) return;
-    const local = pc.localDescription?.sdp;
-    const remote = pc.remoteDescription?.sdp;
-    if (!local || !remote) return;
-    codeDone = true;
-    void computeSafetyCode(local, remote)
-      .then(code => {
-        if (!closed) onSafetyCode(code);
-      })
-      .catch(() => {
-        if (!closed) onSafetyCode(null);
-      });
+  /** Of the two ends as this connection uses them; known once the channel is open. */
+  const readFingerprints = (): Fingerprints | null => {
+    const local = extractFingerprint(pc.localDescription?.sdp ?? '');
+    const remote = extractFingerprint(pc.remoteDescription?.sdp ?? '');
+    if (!local || !remote) return null;
+    return role === 'caller'
+      ? { caller: local, callee: remote }
+      : { caller: remote, callee: local };
   };
 
   pc.onconnectionstatechange = () => {
@@ -106,7 +97,6 @@ export function startPeerSession({
     switch (pc.connectionState) {
       case 'connected':
         onStatus('connected');
-        reportSafetyCode();
         break;
       case 'failed':
         onStatus('failed');
@@ -127,7 +117,7 @@ export function startPeerSession({
   };
 
   if (role === 'caller') {
-    onChannel(pc.createDataChannel('chat'));
+    onChannel(pc.createDataChannel('chat'), readFingerprints);
     void (async () => {
       await pc.setLocalDescription(await pc.createOffer());
       await sendLocal('offer');
@@ -135,7 +125,7 @@ export function startPeerSession({
   } else {
     pc.ondatachannel = event => {
       pc.ondatachannel = null;
-      onChannel(event.channel);
+      onChannel(event.channel, readFingerprints);
     };
   }
 
