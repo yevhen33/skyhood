@@ -64,6 +64,8 @@ const RUBBER_BAND = 0.55;
 const SEARCH_GAP = 16;
 /** By then iOS has decided where to move the screen for a field that got the focus. */
 const FOCUS_MS = 100;
+/** The least height of a screen, px, on which a dialog that covers it has a header. */
+const MIN_HEADER_SCREEN = 240;
 const FITTED_STYLES = [
   'top',
   'bottom',
@@ -130,8 +132,9 @@ function isOnBackdrop({ target, currentTarget, clientX, clientY }: MouseEvent): 
   return !(clientX > left && clientX < right && clientY > top && clientY < bottom);
 }
 
-/** Whether the finger has something to scroll there: the dialog or a part of it. */
+/** Whether the finger has something to scroll there: a long text in a field, the dialog or a part of it. */
 function hasScroll(target: EventTarget | null, dialog: HTMLDialogElement): boolean {
+  if (target instanceof HTMLInputElement && target.scrollWidth > target.clientWidth) return true;
   let element = target instanceof Element ? target : null;
   while (element && dialog.contains(element)) {
     if (
@@ -164,6 +167,9 @@ function fitAboveKeyboard(dialog: HTMLDialogElement, isFullScreen: boolean): () 
       style.margin = isSheet ? '0' : '';
       style.maxWidth = isSheet ? 'none' : '';
       style.borderRadius = isSheet ? '0' : '';
+      // A phone on its side with the keyboard open: the header would leave nothing of the content.
+      const header = dialog.querySelector<HTMLElement>('[data-header]');
+      if (header) header.style.display = isSheet && screen.height < MIN_HEADER_SCREEN ? 'none' : '';
     }
     style.top = isSheet ? `${screen.offsetTop + gap}px` : '';
     style.bottom = isSheet ? 'auto' : '';
@@ -383,9 +389,10 @@ export function Dialog({
           {/* Stays in place while the content scrolls, so the way out is always in sight. The dialog's
               scroll padding is its largest height, so it never covers a focused field. */}
           <div
+            data-header
             className={classNames(
-              'sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 py-2 sm:pt-6',
-              Boolean(headerActions) && 'border-b border-border'
+              'sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 py-2',
+              headerActions ? 'border-b border-border' : 'sm:pt-6'
             )}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
