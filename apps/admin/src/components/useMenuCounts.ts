@@ -1,25 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { startAutoRefresh } from '@/lib/autoRefresh';
-import { fetchMenuCounts, type MenuCounts } from '@/lib/menuCounts';
+import { fetchMenuCounts, mergeCounts, type MenuCounts } from '@/lib/menuCounts';
 
 /**
- * The counts from the server, kept current while the panel is open: Next.js keeps a layout as it is
- * between pages. Only the counts are loaded again, never the page, which may hold unsaved text.
+ * The counts from the server, kept current while the panel is open and on every change of `path`:
+ * Next.js keeps a layout as it is between pages. Only the counts are loaded again, never the page,
+ * which may hold unsaved text.
  */
-export function useMenuCounts(initial: MenuCounts): MenuCounts {
+export function useMenuCounts(initial: MenuCounts, path: string): MenuCounts {
   const [loaded, setLoaded] = useState({ since: initial, counts: initial });
+  const loadedPath = useRef(path);
   useEffect(() => {
-    let isCurrent = true;
-    const stop = startAutoRefresh(document, () => {
+    // Only the answer to the latest request counts: an older one may arrive after it.
+    let latest = 0;
+    const refresh = () => {
+      const request = ++latest;
       void fetchMenuCounts().then(counts => {
-        if (isCurrent && counts) setLoaded({ since: initial, counts });
+        if (request !== latest || !counts) return;
+        setLoaded(shown => ({
+          since: initial,
+          counts: mergeCounts(shown.since === initial ? shown.counts : initial, counts)
+        }));
       });
-    });
+    };
+    if (loadedPath.current !== path) {
+      loadedPath.current = path;
+      refresh();
+    }
+    const stop = startAutoRefresh(document, refresh);
     return () => {
-      isCurrent = false;
+      latest = -1;
       stop();
     };
-  }, [initial]);
+  }, [initial, path]);
   // An action rendered the layout again: its counts are newer.
   return loaded.since === initial ? loaded.counts : initial;
 }

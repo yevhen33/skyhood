@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { loadCounts, toMenuCounts } from '@/lib/loadMenuCounts';
+import { loadMenuCounts } from '@/lib/loadMenuCounts';
 import { checkStaff } from '@/lib/staff';
 
 const NO_STORE = { headers: { 'Cache-Control': 'private, no-store' } };
@@ -11,9 +11,5 @@ export async function GET(): Promise<NextResponse> {
     const status = check.error === 'not_staff' ? 403 : 503;
     return NextResponse.json({ error: check.error }, { status, ...NO_STORE });
   }
-  const { reports, messages } = await loadCounts(check.staff.role);
-  if (reports === null || messages === null) {
-    return NextResponse.json({ error: 'failed' }, { status: 503, ...NO_STORE });
-  }
-  return NextResponse.json(await toMenuCounts(reports, messages), NO_STORE);
+  return NextResponse.json(await loadMenuCounts(check.staff.role), NO_STORE);
 }

@@ -57,7 +57,7 @@ const isCurrent = (path: string, href: string): boolean =>
  */
 export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElement {
   const path = usePathname();
-  const current = useMenuCounts(counts);
+  const current = useMenuCounts(counts, path);
   return (
     <aside className="sticky top-0 flex h-dvh flex-col gap-4 border-r border-border bg-card px-1.5 py-4 lg:gap-6 lg:px-3 lg:py-6">
       <Link
@@ -82,8 +82,8 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
             section => !ADMIN_SECTIONS.includes(section.key) || staff.role === 'admin'
           ).map(section => {
             const counted = section.key === 'reports' || section.key === 'messages';
-            const count = counted ? current[section.key] : 0;
-            const badge = counted ? current[`${section.key}Label`] : undefined;
+            const item = counted ? current[section.key] : null;
+            const count = item?.count ?? 0;
             return (
               <li key={section.href}>
                 <Link
@@ -101,7 +101,7 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
                     )}
                   </span>
                   <span className="sr-only lg:not-sr-only">{text.nav[section.key]}</span>
-                  {count > 0 && <span className="sr-only">{badge}</span>}
+                  {count > 0 && <span className="sr-only">{item?.label}</span>}
                   {count > 0 && (
                     <span
                       aria-hidden="true"

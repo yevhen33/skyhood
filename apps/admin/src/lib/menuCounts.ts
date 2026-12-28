@@ -1,22 +1,36 @@
-/** New items per section, for the badges in the menu, with the words a screen reader says. */
+/** New items in a section, with the words a screen reader says. */
+export interface MenuCount {
+  count: number;
+  label: string;
+}
+
+/** The badges of the menu; null for a count that could not be loaded. */
 export interface MenuCounts {
-  reports: number;
-  messages: number;
-  reportsLabel: string;
-  messagesLabel: string;
+  reports: MenuCount | null;
+  messages: MenuCount | null;
 }
 
 export const MENU_COUNTS_PATH = '/menu-counts';
 
-export function isMenuCounts(value: unknown): value is MenuCounts {
+function isMenuCount(value: unknown): value is MenuCount | null {
+  if (value === null) return true;
+  if (typeof value !== 'object') return false;
+  const { count, label } = value as Partial<Record<keyof MenuCount, unknown>>;
+  return typeof count === 'number' && typeof label === 'string';
+}
+
+function isMenuCounts(value: unknown): value is MenuCounts {
   if (typeof value !== 'object' || value === null) return false;
-  const counts = value as Partial<Record<keyof MenuCounts, unknown>>;
-  return (
-    typeof counts.reports === 'number' &&
-    typeof counts.messages === 'number' &&
-    typeof counts.reportsLabel === 'string' &&
-    typeof counts.messagesLabel === 'string'
-  );
+  const { reports, messages } = value as Partial<Record<keyof MenuCounts, unknown>>;
+  return isMenuCount(reports) && isMenuCount(messages);
+}
+
+/** A count that could not be loaded keeps the number shown before. */
+export function mergeCounts(shown: MenuCounts, loaded: MenuCounts): MenuCounts {
+  return {
+    reports: loaded.reports ?? shown.reports,
+    messages: loaded.messages ?? shown.messages
+  };
 }
 
 /** The current counts, or null when they can't be had: the menu then keeps the ones it shows. */

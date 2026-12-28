@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchMenuCounts } from './menuCounts';
+import { fetchMenuCounts, mergeCounts } from './menuCounts';
 
-const COUNTS = { reports: 1, messages: 2, reportsLabel: ', 1 new', messagesLabel: '2 new' };
+const COUNTS = {
+  reports: { count: 1, label: ', 1 new' },
+  messages: { count: 2, label: '2 new' }
+};
 const answer = (response: Response | Error) =>
   vi.stubGlobal(
     'fetch',
@@ -20,9 +23,19 @@ describe('fetchMenuCounts', () => {
     ['the network is down', new TypeError('Failed to fetch')],
     ['the session ended', Response.json({ error: 'not_staff' }, { status: 403 })],
     ['the answer is a page', new Response('<!DOCTYPE html>')],
-    ['a count is missing', Response.json({ reports: 1 })]
+    ['a count is missing', Response.json({ reports: COUNTS.reports })]
   ])('returns nothing when %s', async (_case, response) => {
     answer(response);
     expect(await fetchMenuCounts()).toBeNull();
+  });
+});
+
+describe('mergeCounts', () => {
+  it('keeps the shown number only for the count that failed', () => {
+    const messages = { count: 3, label: '3 new' };
+    expect(mergeCounts(COUNTS, { reports: null, messages })).toEqual({
+      reports: COUNTS.reports,
+      messages
+    });
   });
 });

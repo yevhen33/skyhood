@@ -67,5 +67,6 @@ export async function countNewMessages(): Promise<number | null> {
     console.error('Counting messages failed', error.code);
     return null;
   }
-  return count ?? 0;
+  // Null without an error: an empty 404 answer, which is not "no messages".
+  return count;
 }
