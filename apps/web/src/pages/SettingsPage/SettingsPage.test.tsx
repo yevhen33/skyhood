@@ -211,6 +211,39 @@ describe('account settings', () => {
     expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
   });
 
+  it('scrolls a long list of friends to choose from, with the chosen first', async () => {
+    const user = userEvent.setup();
+    open();
+    vi.mocked(peopleApi.loadConnections).mockResolvedValue(
+      Array.from({ length: 150 }, (_, index) => ({
+        id: `f${index}`,
+        username: `f${index}`,
+        display_name: `F${index}`,
+        relation: 'friend' as const
+      }))
+    );
+    vi.mocked(presenceApi.loadOwnPresence).mockResolvedValue({
+      setting: 'chosen',
+      onlyChosen: true,
+      chosen: ['f140'],
+      topic: 'presence:1'
+    });
+    const card = within(await screen.findByRole('region', { name: 'Online status' }));
+    const group = within(await card.findByRole('group', { name: 'Friends who see it' }));
+    expect(group.getByRole('list')).toHaveClass('overflow-y-auto');
+    expect(group.getAllByRole('switch')[0]).toBe(group.getByRole('switch', { name: 'F140' }));
+    // Enter in the field filters only; it doesn't save.
+    await user.type(group.getByRole('textbox', { name: 'Find a friend' }), 'f77{Enter}');
+    await user.click(group.getByRole('switch', { name: 'F77' }));
+    expect(presenceApi.savePresence).not.toHaveBeenCalled();
+    await user.click(card.getByRole('button', { name: 'Save' }));
+    expect(presenceApi.savePresence).toHaveBeenCalledWith({
+      setting: 'chosen',
+      onlyChosen: true,
+      chosen: ['f140', 'f77']
+    });
+  });
+
   it('still reports a failure when the online status choice changes meanwhile', async () => {
     let fail: (error: Error) => void = () => {};
     vi.spyOn(console, 'error').mockImplementation(() => {});

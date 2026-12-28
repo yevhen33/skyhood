@@ -441,6 +441,8 @@ export const ruPages: PageMessages = {
     },
     inviteBefore: 'Или пригласите друга ссылкой из своего ',
     inviteLink: 'профиля',
+    find: 'Найти среди друзей',
+    findCount: count => (count === 0 ? 'Среди друзей такого нет' : `Найдено: ${count}`),
     inviteTitle: 'Ваша ссылка-приглашение',
     inviteLabel: 'Отправьте её другу: она откроет ваш профиль в его поиске',
     inviteNeedsUsername: 'Выберите имя пользователя, чтобы получить ссылку.',

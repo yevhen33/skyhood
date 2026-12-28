@@ -8,8 +8,11 @@ import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useChangeConnection, useConnections } from '../../hooks/usePeople';
+import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
+import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { experimentsEnabled } from '../../lib/experiments';
+import { sortPeople } from '../../lib/peopleList';
 import { personName, type Connection, type Person, type Relation } from '../../lib/peopleSchema';
 import { useChatStore } from '../../store/chatStore';
 import { peopleErrorText } from './peopleErrorText';
@@ -31,6 +34,8 @@ const REPORTABLE = new Set<Relation>(['request_received', 'friend', 'blocked']);
 function Friends({ me }: { me: string }): ReactElement {
   const t = usePageT();
   const text = t.friends;
+  const language = useLanguage();
+  const isWide = useMediaQuery(WIDE_QUERY);
   const connections = useConnections(me);
   const change = useChangeConnection(me);
   const online = useOnlineFriends(me);
@@ -45,7 +50,8 @@ function Friends({ me }: { me: string }): ReactElement {
   const people = connections.data ?? NO_CONNECTIONS;
   const withRelation = (relation: Relation) => people.filter(p => p.relation === relation);
   const hiddenFrom = new Set(withRelation('hidden_from').map(person => person.id));
-  const friends = withRelation('friend');
+  const requests = withRelation('request_received');
+  const friends = sortPeople(withRelation('friend'), online, language);
   const friendIds = new Set(friends.map(person => person.id));
 
   // Somebody from the last chat who isn't on a list with "Block" and "Report" any more.
@@ -64,15 +70,30 @@ function Friends({ me }: { me: string }): ReactElement {
   return (
     <>
       {/* Always mounted, so that the change is announced. */}
-      <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
-      <div className="grid content-start gap-6 lg:col-start-2 lg:row-start-1">
+      <div role="status" className="sr-only">
+        {change.isSuccess && text.done}
+      </div>
+      {requests.length > 0 && (
+        <div className="lg:col-start-1 lg:row-start-1">
+          <PeopleList
+            title={text.lists.request_received}
+            people={requests}
+            actionsFor={() => ['accept', 'decline']}
+            menuFor={() => ['block', 'report']}
+            {...list}
+          />
+        </div>
+      )}
+      {/* Before the friends: on a phone it would be far below a long list. */}
+      <div className="lg:col-start-2" style={isWide ? { gridRow: '1 / span 2' } : undefined}>
         <PeopleSearch
           relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
           {...list}
         />
       </div>
-      {/* On a phone the friends come first; on desktop the column positions are explicit (#76). */}
-      <div className="order-first grid content-start gap-6 lg:order-none lg:col-start-1 lg:row-start-1">
+      <div
+        className="grid content-start gap-6 lg:col-start-1"
+        style={isWide ? { gridRow: requests.length > 0 ? 2 : 1 } : undefined}>
         {connections.isPending && (
           <p role="status" className="text-text-muted">
             {text.loading}
@@ -83,13 +104,6 @@ function Friends({ me }: { me: string }): ReactElement {
         )}
         {connections.data && (
           <>
-            <PeopleList
-              title={text.lists.request_received}
-              people={withRelation('request_received')}
-              actionsFor={() => ['accept', 'decline']}
-              menuFor={() => ['block', 'report']}
-              {...list}
-            />
             <PeopleList
               title={text.lists.friend}
               people={friends}
@@ -103,6 +117,7 @@ function Friends({ me }: { me: string }): ReactElement {
                 </>
               }
               onlineIds={online}
+              hasSearch
               // "Message" starts a chat with a friend who is online (#76).
               actionsFor={person => (canChat && online.has(person.id) ? ['write'] : [])}
               menuFor={person => [

@@ -441,6 +441,8 @@ export const ukPages: PageMessages = {
     },
     inviteBefore: 'Або запросіть друга посиланням зі свого ',
     inviteLink: 'профілю',
+    find: 'Знайти серед друзів',
+    findCount: count => (count === 0 ? 'Серед друзів такого немає' : `Знайдено: ${count}`),
     inviteTitle: 'Ваше посилання-запрошення',
     inviteLabel: 'Надішліть його другові: воно відкриє ваш профіль у його пошуку',
     inviteNeedsUsername: 'Оберіть ім’я користувача, щоб отримати посилання.',

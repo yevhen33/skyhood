@@ -1,7 +1,7 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import * as z from 'zod/mini';
 import { HttpError } from './http';
-import { getSupabase } from './supabase';
+import { getSupabase, openConnection } from './supabase';
 
 /** Who sees that the user is online; the same values as the check in supabase/migrations. */
 export const PRESENCE_SETTINGS = ['friends', 'chosen', 'nobody'] as const;
@@ -96,13 +96,15 @@ export async function loadPresenceFriends(): Promise<PresenceFriend[]> {
 interface JoinOptions {
   onSync?: (channel: RealtimeChannel) => void;
   onJoined?: (channel: RealtimeChannel) => void;
+  /** Refused, timed out or lost, with the connection for example. */
+  onFailed?: () => void;
 }
 
 function joinChannel(
   supabase: SupabaseClient,
   topic: string,
   person: string,
-  { onSync, onJoined }: JoinOptions
+  { onSync, onJoined, onFailed }: JoinOptions
 ): RealtimeChannel {
   const channel = supabase.channel(topic, {
     // Every tab of a person tracks under their id, so several tabs count once.
@@ -113,6 +115,7 @@ function joinChannel(
   channel.on('presence', { event: 'sync' }, () => onSync?.(channel));
   channel.subscribe(status => {
     if (status === 'SUBSCRIBED') onJoined?.(channel);
+    else onFailed?.();
   });
   return channel;
 }
@@ -123,26 +126,20 @@ function joinChannel(
  */
 let leaving: Promise<unknown> = Promise.resolve();
 
-/** Errors are swallowed: a status that can't be shown is no reason to bother anyone. */
-function start(run: (supabase: SupabaseClient) => RealtimeChannel[]): () => void {
-  let isStopped = false;
-  let channels: RealtimeChannel[] = [];
-  let client: SupabaseClient | undefined;
-  getSupabase()
-    .then(async supabase => {
-      await leaving;
-      if (isStopped) return;
-      client = supabase;
-      channels = run(supabase);
-    })
-    .catch(() => {
-      // Not loaded: then nothing is shown or sent, and the account pages report the failure.
-    });
-  return () => {
-    isStopped = true;
-    const removed = channels.map(channel => client?.removeChannel(channel));
-    leaving = Promise.allSettled([leaving, ...removed]);
-  };
+/** A status that can't be shown is no reason to bother anyone, and the account pages report the rest. */
+function ignoreFailure(): void {
+  // Nothing is shown or sent then.
+}
+
+/** The main client, once the channels that are leaving have left. */
+async function getMain(): Promise<SupabaseClient> {
+  const supabase = await getSupabase();
+  await leaving;
+  return supabase;
+}
+
+function leave(supabase: SupabaseClient, channel: RealtimeChannel): void {
+  leaving = Promise.allSettled([leaving, supabase.removeChannel(channel)]);
 }
 
 /**
@@ -150,34 +147,166 @@ function start(run: (supabase: SupabaseClient) => RealtimeChannel[]): () => void
  * and when the last tab leaves, Realtime forgets it.
  */
 export function trackPresence(me: string, topic: string): () => void {
-  return start(supabase => [
-    joinChannel(supabase, topic, me, {
-      onJoined: channel => {
-        void channel.track({});
-      }
+  let isStopped = false;
+  let stop: (() => void) | undefined;
+  getMain()
+    .then(supabase => {
+      if (isStopped) return;
+      const channel = joinChannel(supabase, topic, me, {
+        onJoined: joined => {
+          void joined.track({});
+        }
+      });
+      stop = () => leave(supabase, channel);
     })
-  ]);
+    .catch(ignoreFailure);
+  return () => {
+    isStopped = true;
+    stop?.();
+  };
+}
+
+/**
+ * Realtime allows 100 channels per connection. The main one also carries the user's own channel and
+ * the chat; the rest of the friends get connections of their own. private.presence_friends() returns
+ * no more than fit into three.
+ */
+export const MAIN_CONNECTION_FRIENDS = 90;
+export const EXTRA_CONNECTION_FRIENDS = 100;
+/** Over all connections. Everyone who uses the site shares 100 a second. */
+export const JOINS_PER_SECOND = 30;
+
+interface Connection {
+  /** Its own promise for an extra one; the main client is asked for again each time. */
+  getClient: () => Promise<SupabaseClient>;
+  isExtra: boolean;
+  capacity: number;
+  topics: Set<string>;
+}
+
+interface Watched {
+  id: string;
+  connection: Connection;
+  isJoined: boolean;
+  /** Set once the channel is there. */
+  stop?: () => void;
+}
+
+export interface PresenceWatch {
+  /** Joins the channels that are new and leaves those that are gone. The rest stay as they are. */
+  update: (friends: readonly PresenceFriend[]) => void;
+  stop: () => void;
+}
+
+function openExtra(): Connection {
+  const client = openConnection();
+  // Handled where it is used; without this it would also count as unhandled.
+  client.catch(ignoreFailure);
+  return {
+    getClient: () => client,
+    isExtra: true,
+    capacity: EXTRA_CONNECTION_FRIENDS,
+    topics: new Set()
+  };
 }
 
 /** Calls back with the friends who are online now, every time that changes. */
-export function watchPresence(
-  friends: readonly PresenceFriend[],
-  onChange: (online: ReadonlySet<string>) => void
-): () => void {
+export function watchPresence(onChange: (online: ReadonlySet<string>) => void): PresenceWatch {
   const online = new Set<string>();
-  return start(supabase =>
-    friends.map(({ id, topic }) =>
-      joinChannel(supabase, topic, id, {
-        onSync: channel => {
-          const isOnline = Object.hasOwn(channel.presenceState(), id);
-          if (isOnline === online.has(id)) return;
-          if (isOnline) online.add(id);
-          else online.delete(id);
-          onChange(new Set(online));
-        }
+  const watched = new Map<string, Watched>();
+  const unanswered = new Set<Watched>();
+  let connections: Connection[] = [
+    { getClient: getMain, isExtra: false, capacity: MAIN_CONNECTION_FRIENDS, topics: new Set() }
+  ];
+  let wanted: readonly PresenceFriend[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const join = ({ id, topic }: PresenceFriend) => {
+    let connection = connections.find(({ topics, capacity }) => topics.size < capacity);
+    if (!connection) {
+      connection = openExtra();
+      connections.push(connection);
+    }
+    const { getClient, isExtra, topics } = connection;
+    topics.add(topic);
+    const entry: Watched = { id, connection, isJoined: false };
+    watched.set(topic, entry);
+    unanswered.add(entry);
+    getClient()
+      .then(supabase => {
+        // Not wanted any more by now.
+        if (watched.get(topic) !== entry) return;
+        const channel = joinChannel(supabase, topic, id, {
+          onSync: synced => {
+            if (watched.get(topic) !== entry) return;
+            const isOnline = Object.hasOwn(synced.presenceState(), id);
+            if (isOnline === online.has(id)) return;
+            if (isOnline) online.add(id);
+            else online.delete(id);
+            onChange(new Set(online));
+          },
+          onJoined: () => {
+            unanswered.delete(entry);
+            entry.isJoined = true;
+          },
+          onFailed: () => {
+            unanswered.delete(entry);
+            // Refused: supabase-js tries again, more and more slowly. Lost: it would bring back all
+            // channels in one go, so they join again through the queue.
+            if (!entry.isJoined || watched.get(topic) !== entry) return;
+            drop(topic, entry);
+            timer ??= setTimeout(joinNext, 1000);
+          }
+        });
+        entry.stop = () =>
+          isExtra ? void supabase.removeChannel(channel) : leave(supabase, channel);
       })
-    )
-  );
+      .catch(() => unanswered.delete(entry));
+  };
+
+  const joinNext = () => {
+    timer = undefined;
+    const next = wanted.filter(({ topic }) => !watched.has(topic)).slice(0, JOINS_PER_SECOND);
+    if (next.length === 0) return;
+    // Without a connection they would pile up and go out together once it is there.
+    if (unanswered.size === 0) next.forEach(join);
+    timer = setTimeout(joinNext, 1000);
+  };
+
+  const drop = (topic: string, entry: Watched) => {
+    const { connection, stop } = entry;
+    watched.delete(topic);
+    unanswered.delete(entry);
+    stop?.();
+    connection.topics.delete(topic);
+    if (!connection.isExtra || connection.topics.size > 0) return;
+    connections = connections.filter(other => other !== connection);
+    connection
+      .getClient()
+      .then(supabase => supabase.removeAllChannels().then(() => supabase.realtime.disconnect()))
+      .catch(ignoreFailure);
+  };
+
+  const update = (friends: readonly PresenceFriend[]) => {
+    wanted = friends;
+    const topics = new Set(friends.map(friend => friend.topic));
+    const ids = new Set(friends.map(friend => friend.id));
+    for (const [topic, entry] of watched) if (!topics.has(topic)) drop(topic, entry);
+    // Somebody who only moved to a new channel stays online until that one says otherwise.
+    const gone = [...online].filter(id => !ids.has(id));
+    gone.forEach(id => online.delete(id));
+    if (gone.length > 0) onChange(new Set(online));
+    if (timer === undefined) joinNext();
+  };
+
+  return {
+    update,
+    stop: () => {
+      wanted = [];
+      clearTimeout(timer);
+      for (const [topic, entry] of watched) drop(topic, entry);
+    }
+  };
 }
 
 /** Calls back with the signed-in user's id, or null, now and after every change. */

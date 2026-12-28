@@ -44,11 +44,14 @@ export function Popover({
 }: PopoverProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    // At the end of a list that scrolls, the panel would be cut off.
+    panelRef.current?.scrollIntoView({ block: 'nearest' });
     function handlePointerDown(event: PointerEvent): void {
       if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
     }
@@ -120,6 +123,7 @@ export function Popover({
       )}
       {isOpen && (
         <div
+          ref={panelRef}
           id={panelId}
           role="group"
           aria-label={label}
