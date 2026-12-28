@@ -16,9 +16,15 @@ describe('safetyCode', () => {
     expect(extractFingerprint('v=0\r\na=setup:actpass\r\n')).toBeNull();
   });
 
+  it('trusts only one SHA-256 fingerprint', () => {
+    expect(extractFingerprint(sdp(FP_A) + sdp(FP_A))).toBe('AABBCCDDEEFF00112233445566778899');
+    expect(extractFingerprint(sdp(FP_A) + sdp(FP_B))).toBeNull();
+    expect(extractFingerprint(sdp(FP_A).replace('sha-256', 'sha-1'))).toBeNull();
+  });
+
   it('builds a grouped digit code', async () => {
     const code = await computeSafetyCode(sdp(FP_A), sdp(FP_B));
-    expect(code).toMatch(/^\d{5} \d{5} \d{5}$/);
+    expect(code).toMatch(/^\d{5}( \d{5}){5}$/);
   });
 
   it('gives both sides the same code regardless of order', async () => {

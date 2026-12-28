@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { MAX_PHOTO_BYTES } from './image';
+import { isAllowedPhoto, MAX_PHOTO_BYTES } from './image';
 
 /**
  * The protocol over the direct WebRTC data channel (#318, #321, part of #76). Everything here goes
@@ -91,8 +91,10 @@ export function openChatChannel(
         handlers.onEnd();
         break;
       case 'photo':
-        // Guard against an oversized or absurd header before buffering anything.
+        // Guard against an oversized or absurd header before buffering anything, and against a page or an
+        // SVG that would run as ours when the "photo" is opened in a new tab.
         if (
+          isAllowedPhoto(message.data.mime) &&
           message.data.size > 0 &&
           message.data.size <= MAX_PHOTO_BYTES &&
           message.data.chunks > 0 &&

@@ -35,7 +35,11 @@ export function ChatActions({ safetyCode, friendName, onEnd }: ChatActionsProps)
             {friendName && <p className="mb-2 text-sm wrap-anywhere text-text">{friendName}</p>}
             <p className="text-sm font-medium text-text">{t.safety.label}</p>
             <p className="mt-1">{t.safety.hint}</p>
-            <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+            <p className="mt-1 font-mono text-sm text-text">
+              {/* Two even lines. The space keeps the groups apart for a screen reader. */}
+              <span className="block">{safetyCode.slice(0, 18)}</span>
+              <span className="block">{safetyCode.slice(18)}</span>
+            </p>
             {canHideAddress && <RelaySwitch />}
           </div>
         </Popover>

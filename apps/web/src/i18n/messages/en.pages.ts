@@ -593,6 +593,13 @@ export const enPages = {
       deletionAfter:
         '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends, and an account with an open report only after our moderators have decided on it.'
     },
+    chat: {
+      title: 'Chat with friends',
+      messages:
+        'Messages and photos go encrypted straight from your browser to your friend’s. They don’t pass through our server and we never store them: they are gone when either of you ends the chat or closes the tab. The location and other hidden details are removed from a photo before it is sent. Your friend can still copy or photograph what they see.',
+      connection:
+        'To connect the two of you directly, your friend’s browser learns your IP address, and yours learns theirs. The request to chat and the connection details, with the IP addresses, go through our database provider (Supabase) and are deleted within about ten minutes. To find out your address from outside, your browser asks a public server of Google, which sees your IP address but not who you chat with.'
+    },
     ownerTitle: 'Who is responsible',
     ownerBefore: 'Skyhood is run by ',
     ownerContact:
