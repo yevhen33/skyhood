@@ -53,7 +53,7 @@ export default async function MessagesPage({
   const tab = isInboxTab(params.tab) ? params.tab : 'new';
   const before = parseBefore(params.before);
   let page: MessagePage | null;
-  let newCount = 0;
+  let newCount: number | null = 0;
   try {
     [page, newCount] = await Promise.all([loadMessages(tab, before), countNewMessages()]);
   } catch (error) {
@@ -87,7 +87,7 @@ export default async function MessagesPage({
                   FOCUS_RING
                 )}>
                 {text.tabs[value]}
-                {value === 'new' && newCount > 0 && (
+                {value === 'new' && newCount !== null && newCount > 0 && (
                   <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs text-on-primary">
                     <span aria-hidden="true">{newCount}</span>
                     <span className="sr-only">{text.newCount(newCount)}</span>

@@ -96,7 +96,7 @@ export async function loadReportQueue(tab: ReportTab): Promise<ReportQueue> {
 }
 
 /** For the badge in the sidebar: people with new reports. */
-export async function countNewReports(): Promise<number> {
+export async function countNewReports(): Promise<number | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('reports')
@@ -106,7 +106,7 @@ export async function countNewReports(): Promise<number> {
   if (error) {
     // Only a badge: the page itself shows the failure.
     console.error('Counting reports failed', error.code);
-    return 0;
+    return null;
   }
   return new Set(data.map(row => row.reported_id as string)).size;
 }

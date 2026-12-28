@@ -56,7 +56,7 @@ export async function loadMessages(status: InboxTab, before: number | null): Pro
   };
 }
 
-export async function countNewMessages(): Promise<number> {
+export async function countNewMessages(): Promise<number | null> {
   const supabase = await createClient();
   const { count, error } = await supabase
     .from('contact_messages')
@@ -65,7 +65,8 @@ export async function countNewMessages(): Promise<number> {
   if (error) {
     // Only a badge: the page itself shows the failure.
     console.error('Counting messages failed', error.code);
-    return 0;
+    return null;
   }
-  return count ?? 0;
+  // Null without an error: an empty 404 answer, which is not "no messages".
+  return count;
 }
