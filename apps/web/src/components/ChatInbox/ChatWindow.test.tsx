@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/utils';
 import { useChatStore } from '../../store/chatStore';
+import { ChatActions } from './ChatActions';
 import { ChatWindow } from './ChatWindow';
 
 function fakeChannel() {
@@ -21,9 +22,7 @@ beforeEach(() => {
 
 const props = {
   friendName: 'Ann',
-  safetyCode: null,
-  reconnecting: false,
-  onEnd: vi.fn()
+  reconnecting: false
 };
 
 it('shows the conversation and sends a new line', async () => {
@@ -85,7 +84,13 @@ it('shows an empty-state hint before anyone writes', () => {
 });
 
 it('shows the safety code and pauses sending while reconnecting', async () => {
-  renderWithProviders(<ChatWindow {...props} safetyCode="12345 67890 13579" reconnecting />);
+  renderWithProviders(
+    <ChatWindow
+      {...props}
+      actions={<ChatActions safetyCode="12345 67890 13579" onEnd={vi.fn()} />}
+      reconnecting
+    />
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
@@ -94,8 +99,17 @@ it('shows the safety code and pauses sending while reconnecting', async () => {
 
 it('ends the chat, and leaves reporting and blocking to the friends page', async () => {
   const onEnd = vi.fn();
-  renderWithProviders(<ChatWindow {...props} onEnd={onEnd} />);
+  renderWithProviders(
+    <ChatWindow {...props} actions={<ChatActions safetyCode={null} onEnd={onEnd} />} />
+  );
   expect(screen.queryByRole('button', { name: /Report|Block|More/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'End' }));
   expect(onEnd).toHaveBeenCalledOnce();
+});
+
+it('repeats a name too long for the header with the safety code', async () => {
+  const name = 'Oleksandra-Konstantynopolska Verkhnodniprovska';
+  renderWithProviders(<ChatActions safetyCode="12345" friendName={name} onEnd={vi.fn()} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
+  expect(screen.getByText(name)).toBeInTheDocument();
 });

@@ -43,3 +43,6 @@ export function buttonClassName(variant: ButtonVariant, className?: string): str
 
 /** The surface of a card, for elements that aren't a titled section. */
 export const CARD = 'rounded-lg border border-border bg-card font-sans text-text';
+
+/** Phones, also on their side: where a dialog with `isFullScreenOnPhone` takes the whole screen. */
+export const FULL_SCREEN_QUERY = '(max-width: 39.99rem), (max-height: 30rem)';

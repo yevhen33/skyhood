@@ -5,16 +5,14 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
-  type ReactElement
+  type ReactElement,
+  type ReactNode
 } from 'react';
-import { Button, classNames, FOCUS_RING, IconButton, Popover } from '@skyhood/ui';
+import { classNames, FOCUS_RING, IconButton } from '@skyhood/ui';
 import { useLanguage, useT } from '../../i18n';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
 import { useChatStore } from '../../store/chatStore';
-import { useChatPrefsStore } from '../../store/chatPrefsStore';
-import { hasRelay } from '../../api/iceServers';
-import { RelaySwitch } from './RelaySwitch';
 import { Icon } from '../Icon/Icon';
 
 /** The friend's "typing" fades after this long with nothing more from them. */
@@ -24,20 +22,14 @@ const TYPING_SEND_EVERY_MS = 1500;
 
 interface ChatWindowProps {
   friendName: string;
-  /** A code both people can compare to be sure no one is in the middle, or null. */
-  safetyCode: string | null;
+  /** Above the messages, when the header of the chat doesn't have them. */
+  actions?: ReactNode;
   /** The connection dropped and is trying to come back; sending is paused. */
   reconnecting: boolean;
-  onEnd: () => void;
 }
 
 /** The open conversation over the direct channel (#318–#321). Nothing here is stored. */
-export function ChatWindow({
-  friendName,
-  safetyCode,
-  reconnecting,
-  onEnd
-}: ChatWindowProps): ReactElement {
+export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProps): ReactElement {
   const t = useT().chat;
   const language = useLanguage();
   const messages = useChatStore(state => state.messages);
@@ -49,8 +41,6 @@ export function ChatWindow({
   const notifyTyping = useChatStore(state => state.notifyTyping);
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
   const photoError = useChatStore(state => state.photoError);
-  // Once: turning it off must not take the switch away.
-  const [canHideAddress] = useState(() => hasRelay() || useChatPrefsStore.getState().relayOnly);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
@@ -132,24 +122,8 @@ export function ChatWindow({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <div className="-ml-3 flex items-center justify-between gap-2">
-        {safetyCode ? (
-          <Popover variant="icon" label={t.safety.label} trigger={<Icon name="shield" />}>
-            <div className="max-h-[calc(20dvh+5.5rem)] w-64 overflow-y-auto p-2 text-xs text-text-secondary">
-              <p className="text-sm font-medium text-text">{t.safety.label}</p>
-              <p className="mt-1">{t.safety.hint}</p>
-              <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
-              {canHideAddress && <RelaySwitch />}
-            </div>
-          </Popover>
-        ) : (
-          <span />
-        )}
-        <Button variant="text" onClick={onEnd}>
-          {t.window.end}
-        </Button>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {actions && <div className="-ml-3 flex items-center justify-between gap-2">{actions}</div>}
 
       {reconnecting && (
         <p role="status" className="rounded-md bg-sunken px-3 py-2 text-sm text-text-secondary">
@@ -160,7 +134,11 @@ export function ChatWindow({
       <ul
         ref={listRef}
         aria-label={t.window.log(friendName)}
-        className="grid min-h-[20dvh] grid-cols-1 content-start gap-2 overflow-y-auto">
+        className={classNames(
+          'grid flex-1 grid-cols-1 content-start gap-2 overflow-y-auto overscroll-contain',
+          // On a phone the keyboard may leave less than that.
+          actions ? 'min-h-[20dvh]' : 'min-h-0'
+        )}>
         {messages.length === 0 && <li className="text-sm text-text-secondary">{t.window.empty}</li>}
         {messages.map(message => (
           <li
@@ -233,6 +211,8 @@ export function ChatWindow({
           aria-label={t.window.send}
           title={t.window.send}
           disabled={reconnecting || draft.trim() === ''}
+          // Keeps the focus in the field, so that a phone's keyboard stays open.
+          onMouseDown={event => event.preventDefault()}
           className={classNames(
             'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary transition-colors not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78 disabled:cursor-not-allowed disabled:opacity-40',
             FOCUS_RING

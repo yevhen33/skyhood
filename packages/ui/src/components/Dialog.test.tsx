@@ -198,4 +198,50 @@ describe('Dialog', () => {
     unmount();
     vi.unstubAllGlobals();
   });
+
+  it('covers a phone down to the keyboard, and holds the screen when a field gets the focus', () => {
+    vi.useFakeTimers();
+    const screenPart = Object.assign(new EventTarget(), { offsetTop: 0, height: 700, scale: 1 });
+    vi.stubGlobal('visualViewport', screenPart);
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const { unmount } = render(
+      <Dialog
+        open
+        onClose={vi.fn()}
+        title="Ann"
+        hasOwnScroll
+        isFullScreenOnPhone
+        headerActions={<button type="button">End</button>}>
+        <input aria-label="Message" type="text" />
+      </Dialog>
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('data-full-screen');
+    expect(dialog.style.height).toBe('700px');
+    expect(screen.getByRole('button', { name: 'End' })).toBeInTheDocument();
+
+    const field = screen.getByLabelText('Message');
+    field.getBoundingClientRect = () => new DOMRect(0, 640, 300, 44);
+    fireEvent.mouseDown(field);
+    expect(field.style.translate).toBe('0px -640px');
+    vi.runAllTimers();
+    expect([field.style.translate, field.style.opacity]).toEqual(['', '']);
+
+    Object.assign(screenPart, { height: 377 }).dispatchEvent(new Event('resize'));
+    expect([dialog.style.top, dialog.style.height]).toEqual(['0px', '377px']);
+
+    // A long text in the field can be moved with the finger; elsewhere the page is held.
+    expect(fireEvent.touchMove(field, { touches: [{}] })).toBe(false);
+    Object.defineProperty(field, 'scrollWidth', { value: 900 });
+    expect(fireEvent.touchMove(field, { touches: [{}] })).toBe(true);
+
+    // On its side, the keyboard leaves no room for the header.
+    Object.assign(screenPart, { height: 150 }).dispatchEvent(new Event('resize'));
+    expect(screen.queryByRole('button', { name: 'End' })).not.toBeInTheDocument();
+    Object.assign(screenPart, { height: 375 }).dispatchEvent(new Event('resize'));
+    expect(screen.getByRole('button', { name: 'End' })).toBeInTheDocument();
+    unmount();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 });
