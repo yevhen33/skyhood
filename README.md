@@ -7,7 +7,7 @@ to wear. No API key needed.
 
 ## Quick start
 
-Requires Node.js ≥ 22.22.
+Requires Node.js 24, the version that CI and Vercel use too (`engines`).
 
 ```bash
 npm install
