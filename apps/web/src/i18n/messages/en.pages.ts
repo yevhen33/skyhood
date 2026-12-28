@@ -432,7 +432,6 @@ export const enPages = {
     inviteLink: 'your profile',
     find: 'Find a friend',
     findCount: (count: number) => (count === 0 ? 'No friend with this name' : `Found: ${count}`),
-    showAll: (count: number) => `Show all (${count})`,
     inviteTitle: 'Your invite link',
     inviteLabel: 'Send it to a friend: it opens your profile in their search',
     inviteNeedsUsername: 'Choose a username to get a link.',

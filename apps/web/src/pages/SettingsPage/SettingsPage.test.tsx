@@ -211,7 +211,7 @@ describe('account settings', () => {
     expect(within(card).queryByText('Saved')).not.toBeInTheDocument();
   });
 
-  it('keeps the list of chosen friends short, with the chosen first', async () => {
+  it('scrolls a long list of friends to choose from, with the chosen first', async () => {
     const user = userEvent.setup();
     open();
     vi.mocked(peopleApi.loadConnections).mockResolvedValue(
@@ -230,7 +230,7 @@ describe('account settings', () => {
     });
     const card = within(await screen.findByRole('region', { name: 'Online status' }));
     const group = within(await card.findByRole('group', { name: 'Friends who see it' }));
-    expect(group.getAllByRole('switch')).toHaveLength(20);
+    expect(group.getByRole('list')).toHaveClass('overflow-y-auto');
     expect(group.getAllByRole('switch')[0]).toBe(group.getByRole('switch', { name: 'F140' }));
     // Enter in the field filters only; it doesn't save.
     await user.type(group.getByRole('textbox', { name: 'Find a friend' }), 'f77{Enter}');

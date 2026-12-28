@@ -12,3 +12,6 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
   this.open = false;
   this.dispatchEvent(new Event('close'));
 };
+
+// jsdom doesn't implement scrolling: Popover brings its panel into view.
+Element.prototype.scrollIntoView = () => {};

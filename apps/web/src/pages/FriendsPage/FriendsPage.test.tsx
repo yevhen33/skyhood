@@ -223,7 +223,7 @@ describe('friends page', () => {
     expect(api.searchPeople).toHaveBeenCalledWith('new_one', expect.anything());
   });
 
-  it('stays short with many friends, and finds one by name', async () => {
+  it('scrolls many friends inside the card, and finds one by name', async () => {
     const many = Array.from({ length: 150 }, (_, index) => connection(`f${index}`, 'friend'));
     vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([{ id: 'f140', topic: 'x' }]);
     let goOnline: (ids: string[]) => void = () => {};
@@ -234,7 +234,8 @@ describe('friends page', () => {
     await open(many);
     const friends = list('Your friends');
     const names = () => friends.getAllByRole('listitem').map(row => row.textContent);
-    expect(names()).toHaveLength(20);
+    expect(names()).toHaveLength(150);
+    expect(friends.getByRole('list')).toHaveClass('overflow-y-auto');
     // By name, with numbers in their order.
     expect(names()[2]).toMatch(/^F2F2@f2/);
     await waitFor(() => expect(presenceApi.watchPresence).toHaveBeenCalled());
@@ -257,17 +258,13 @@ describe('friends page', () => {
     expect(friends.getByRole('status')).toHaveTextContent('No friend with this name');
     await userEvent.clear(friends.getByRole('textbox', { name: 'Find a friend' }));
 
-    await userEvent.click(friends.getByRole('button', { name: 'Show all (150)' }));
     expect(names()).toHaveLength(150);
-    expect(friends.queryByRole('button', { name: /show all/i })).not.toBeInTheDocument();
-    // The button is gone: the focus goes to the first person it has added.
-    expect(friends.getAllByRole('button', { name: /^More for/ })[20]).toHaveFocus();
   });
 
   it('has nothing extra with a few friends', async () => {
     await open(Array.from({ length: 10 }, (_, index) => connection(`f${index}`, 'friend')));
     expect(screen.queryByRole('textbox', { name: 'Find a friend' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /show all/i })).not.toBeInTheDocument();
+    expect(list('Your friends').getByRole('list')).not.toHaveClass('overflow-y-auto');
   });
 
   it('leads to the invite link on the profile while there are no friends', async () => {

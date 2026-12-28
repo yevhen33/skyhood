@@ -102,7 +102,7 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
         </div>
         {choice.setting === 'chosen' && (
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">{text.presence.chosenLabel}</legend>
+            <legend className="text-sm font-medium">{text.presence.chosenLabel}</legend>
             {friends.length === 0 ? (
               <p className="text-sm text-text-secondary">{text.presence.noFriends}</p>
             ) : (

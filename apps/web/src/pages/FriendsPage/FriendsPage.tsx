@@ -70,7 +70,9 @@ function Friends({ me }: { me: string }): ReactElement {
   return (
     <>
       {/* Always mounted, so that the change is announced. */}
-      <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
+      <div role="status" className="sr-only">
+        {change.isSuccess && text.done}
+      </div>
       {requests.length > 0 && (
         <div className="lg:col-start-1 lg:row-start-1">
           <PeopleList
