@@ -60,6 +60,14 @@ export const enPages = {
     failed: 'Could not make the picture. Please try again later.'
   },
 
+  otherCities: {
+    nearby: 'Weather in nearby cities',
+    popular: 'Weather in popular cities',
+    all: 'All cities',
+    ukraine: 'Ukraine',
+    world: 'World'
+  },
+
   news: {
     meta: page(STATIC_PAGES['/news']),
     title: 'World news',
@@ -541,6 +549,8 @@ export const enPages = {
       sentry:
         'error reports (what failed, the page path, browser and OS) and page-speed metrics for a sample of visits. No form data, location, search text, cookies or IP address is included'
     },
+    weatherBackup:
+      'If your browser can’t reach Open-Meteo, it asks our own server for the forecast and air quality of the city you open, and the server then learns which city it is. Your own location is never sent there.',
     newsText:
       'The News page asks only this site, which collects the events from public US agencies and GDACS, a service of the United Nations and the European Commission. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',

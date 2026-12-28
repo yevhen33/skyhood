@@ -1,6 +1,6 @@
 // Build-time SEO files. Used by the Vite plugin in vite.config.ts (Node), kept here to be unit-tested.
 
-import { LISTED_CITIES } from './cities.ts';
+import { LISTED_CITIES, listedCityName } from './cities.ts';
 import { alternates, localizedPath } from './languagePaths.ts';
 import {
   applyNoScript,
@@ -66,10 +66,9 @@ export function staticPageFile({ path, language }: StaticPage): string {
 
 /** Links to the listed cities, for bots that don't run JS. */
 function cityLinks(language: Language): string {
-  const column = { en: 1, uk: 2, ru: 3 } as const;
   const items = LISTED_CITIES.map(city => {
     const href = localizedPath(`/search/${city[0]}`, language);
-    const text = LINK_TEXTS[language].cityTitle(city[column[language]]);
+    const text = LINK_TEXTS[language].cityTitle(listedCityName(city, language));
     return `<li><a href="${href}">${escapeHtml(text)}</a></li>`;
   });
   const { title, description } = PAGE_TEXTS[language]['/search'];

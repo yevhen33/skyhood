@@ -11,10 +11,10 @@ test('search by keyboard, open the city, then reload the deep link', async ({ pa
 
   await expect(page).toHaveURL(/\/search\/703448$/);
   await expect(page.getByRole('heading', { name: 'Weather in Kyiv', level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle('Weather in Kyiv · Skyhood');
+  await expect(page).toHaveTitle('Kyiv weather: tomorrow and 14-day forecast · Skyhood');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
-    /^14-day forecast for Kyiv, Ukraine/
+    /^Weather in Kyiv, Ukraine now, tomorrow/
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/search\/703448$/);
 

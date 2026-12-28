@@ -7,14 +7,13 @@ import { useForecast } from '../../hooks/queries';
 import { useNow } from '../../hooks/useNow';
 import { toUserMessage } from '../../lib/errorMessages';
 import { lazyModule } from '../../lib/lazyModule';
+import { FORECAST_DAYS } from '../../lib/weatherUrls';
 import { useT } from '../../i18n';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { WeatherSkeleton } from './WeatherSkeleton';
 import { WeatherTop } from './WeatherTop';
 
 const LoadedWeather = lazyModule(lazyModules.loadedWeather);
-
-export const FORECAST_DAYS = 14;
 
 /** The space around every state of the weather screen. */
 export const WEATHER_PAGE = 'grid grid-cols-1 gap-4 pt-4 pb-12 md:gap-6 md:pt-6 md:pb-16';

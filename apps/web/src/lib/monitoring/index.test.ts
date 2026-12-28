@@ -8,7 +8,11 @@ async function loadMonitoring(dsn: string | undefined) {
 }
 
 describe('monitoring', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
 
   it('is off without a DSN: errors are only logged and Sentry is never started', async () => {
     const monitoring = await loadMonitoring(undefined);
@@ -40,5 +44,31 @@ describe('monitoring', () => {
     );
     expect(sentry.start).toHaveBeenCalledWith('https://key@o1.ingest.de.sentry.io/1');
     expect(monitoring.isMonitoringEnabled()).toBe(true);
+  });
+
+  it('waits for the first screen when there is nothing to report', async () => {
+    vi.useFakeTimers();
+    const monitoring = await loadMonitoring('https://key@o1.ingest.de.sentry.io/1');
+    monitoring.initMonitoring();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sentry.start).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(sentry.start).toHaveBeenCalledTimes(1));
+  });
+
+  it('sends an uncaught error at once, and leaves the later ones to Sentry itself', async () => {
+    const monitoring = await loadMonitoring('https://key@o1.ingest.de.sentry.io/1');
+    monitoring.initMonitoring();
+    const stopListening = vi.spyOn(window, 'removeEventListener');
+    const error = new Error('early');
+    window.dispatchEvent(new ErrorEvent('error', { error }));
+    await vi.waitFor(() =>
+      expect(sentry.capture).toHaveBeenCalledWith(error, { message: 'Uncaught error' })
+    );
+    expect(sentry.start).toHaveBeenCalledTimes(1);
+
+    for (const type of ['error', 'unhandledrejection']) {
+      expect(stopListening).toHaveBeenCalledWith(type, expect.any(Function));
+    }
   });
 });

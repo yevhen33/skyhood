@@ -2,11 +2,12 @@ import { useEffect, type ReactElement } from 'react';
 import { Link, useParams } from 'react-router';
 import { buttonClassName } from '@skyhood/ui';
 import { usePlace } from '../../hooks/queries';
+import { FORECAST_DAYS } from '../../lib/weatherUrls';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePlacesStore } from '../../store/placesStore';
 import { WeatherSkeleton } from '../../components/WeatherView/WeatherSkeleton';
 import { WeatherTop } from '../../components/WeatherView/WeatherTop';
-import { FORECAST_DAYS, WEATHER_PAGE, WeatherView } from '../../components/WeatherView/WeatherView';
+import { WEATHER_PAGE, WeatherView } from '../../components/WeatherView/WeatherView';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { HttpError } from '../../api/http';
 import { toUserMessage } from '../../lib/errorMessages';
@@ -31,7 +32,7 @@ export default function CityPage(): ReactElement {
     pageTitle = text.notFound;
   } else if (place) {
     const placeName = [place.name, place.country].filter(Boolean).join(', ');
-    pageTitle = text.weatherIn(place.name);
+    pageTitle = text.pageTitle(place.name);
     description = text.placeDescription(FORECAST_DAYS, placeName);
   }
   usePageMeta(pageTitle, description, { noIndex: id === undefined || isNotFound });

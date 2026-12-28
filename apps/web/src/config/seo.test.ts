@@ -128,7 +128,8 @@ describe('listed cities', () => {
     const ids = LISTED_CITIES.map(([id]) => id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { id, names } of [...POPULAR_IN_UKRAINE, ...POPULAR_ELSEWHERE]) {
-      expect(LISTED_CITIES).toContainEqual([id, names.en, names.uk, names.ru]);
+      const city = LISTED_CITIES.find(([listedId]) => listedId === id);
+      expect(city?.slice(0, 4)).toEqual([id, names.en, names.uk, names.ru]);
     }
   });
 

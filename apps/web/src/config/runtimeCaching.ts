@@ -35,6 +35,17 @@ export const runtimeCaching: RuntimeCaching[] = [
     }
   },
   {
+    // The same weather through our own server, where Open-Meteo is out of reach.
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === '/api/city-preview',
+    handler: 'NetworkFirst',
+    options: {
+      cacheName: 'city-weather',
+      networkTimeoutSeconds: 8,
+      cacheableResponse: { statuses: [200] },
+      expiration: { maxEntries: 20, maxAgeSeconds: DAY_SECONDS }
+    }
+  },
+  {
     // Forecasts, air quality and cities by id. Not the city search: what people type isn't kept.
     urlPattern:
       /^https:\/\/(?:(?:api|air-quality-api)\.open-meteo\.com\/|geocoding-api\.open-meteo\.com\/v1\/get\?)/,

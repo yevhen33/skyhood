@@ -30,7 +30,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*([Bb]ot|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
         }
       ],
       "destination": "/api/city-preview?id=:id"
@@ -41,7 +41,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*([Bb]ot|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
         }
       ],
       "destination": "/api/city-preview?id=:id&lang=:lang"
