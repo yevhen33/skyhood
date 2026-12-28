@@ -14,7 +14,8 @@ export default function SearchPage(): ReactElement {
   const t = useT();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
-  const hasHistory = useLocation().key !== 'default';
+  const { key, hash } = useLocation();
+  const hasHistory = key !== 'default';
   usePageMeta(t.search.meta.title, t.search.meta.description);
 
   return (
@@ -22,7 +23,8 @@ export default function SearchPage(): ReactElement {
       <h1 className="text-center text-2xl max-md:sr-only">{t.search.title}</h1>
       <SearchBox
         variant="page"
-        focusOnMount={navigationType === 'PUSH'}
+        // With a hash, the list of cities was asked for.
+        focusOnMount={navigationType === 'PUSH' && hash === ''}
         onCancel={() => void (hasHistory ? navigate(-1) : navigate('/'))}
       />
       <ErrorBoundary

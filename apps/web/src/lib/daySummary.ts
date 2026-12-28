@@ -2,7 +2,13 @@ import type { DailyForecast, HourlyForecast } from '../api/types';
 import { en, type Messages } from '../i18n/messages/en';
 import { addDays, formatDayMonth, formatTemperature } from './format';
 import { hoursForDate } from './hourly';
-import { isWetHour, kindOf, precipitationKind, type PrecipitationKind } from './precipitation';
+import {
+  isWetHour,
+  kindOf,
+  precipitationKind,
+  SHOWN_PROBABILITY,
+  type PrecipitationKind
+} from './precipitation';
 import { describeWeatherCode } from './weatherCode';
 import { WET_PROBABILITY } from './weatherLimits';
 
@@ -54,9 +60,23 @@ interface SummaryInput {
   cityName?: string;
 }
 
+/** The days have a visible chance of rain below the summary, or none is known: don't promise dry weather. */
+const isSurelyDry = (chances: (number | null | undefined)[]) =>
+  chances.length > 0 && chances.every(chance => chance != null && chance < SHOWN_PROBABILITY);
+
+function describeTomorrow(day: DailyForecast, hours: HourlyForecast[], t: Messages): string {
+  const chances = [day, ...hours].map(item => item.precipitationProbability);
+  const text =
+    wetParts(hours) || (hours.length > 0 && isSurelyDry(chances))
+      ? describeDay(day, hours, t)
+      : describeWeatherCode(day.weatherCode, t).label;
+  return text.charAt(0).toLocaleLowerCase(t.locale) + text.slice(1);
+}
+
 /**
- * The forecast in words: tomorrow and the week. What the forecast lacks is left out.
- * "Lviv tomorrow: rain in the morning, -1° to 5°. Next 7 days: warmest on 20 December, up to 8°, …"
+ * The forecast in words: tomorrow and the week from tomorrow on, because a part of today is over.
+ * What the forecast lacks is left out.
+ * "Lviv tomorrow: rain in the morning, -1° to 5°. Next 7 days: warmest on December 20, up to 8°, …"
  */
 export function summarizeDays(
   { days, hourly, today, cityName }: SummaryInput,
@@ -64,38 +84,38 @@ export function summarizeDays(
 ): string {
   const text = t.daily;
   const sentences: string[] = [];
+  const week = days.filter(day => day.date > today).slice(0, WEEK);
 
-  const date = addDays(today, 1);
-  const tomorrow = days.find(day => day.date === date);
-  if (tomorrow && tomorrow.tempMin !== null && tomorrow.tempMax !== null) {
-    const weather = describeDay(tomorrow, hoursForDate(hourly, date), t);
-    if (tomorrow.weatherCode !== null) {
-      sentences.push(
-        text.summaryTomorrow(
-          cityName,
-          weather.charAt(0).toLocaleLowerCase(t.locale) + weather.slice(1),
-          formatTemperature(tomorrow.tempMin),
-          formatTemperature(tomorrow.tempMax)
-        )
-      );
-    }
+  const [tomorrow] = week;
+  if (
+    tomorrow?.date === addDays(today, 1) &&
+    tomorrow.weatherCode !== null &&
+    tomorrow.tempMin !== null &&
+    tomorrow.tempMax !== null
+  ) {
+    sentences.push(
+      text.summaryTomorrow(
+        cityName,
+        describeTomorrow(tomorrow, hoursForDate(hourly, tomorrow.date), t),
+        formatTemperature(tomorrow.tempMin),
+        formatTemperature(tomorrow.tempMax)
+      )
+    );
   }
 
-  const week = days.slice(0, WEEK);
   const warmest = week.reduce<DailyForecast | undefined>(
     (best, day) =>
       day.tempMax !== null && (best?.tempMax == null || day.tempMax > best.tempMax) ? day : best,
     undefined
   );
   if (week.length === WEEK && warmest) {
-    const chances = week.map(day => day.precipitationProbability);
     const parts = [
       text.summaryWarmest(WEEK, formatDayMonth(warmest.date, t), formatTemperature(warmest.tempMax))
     ];
-    if (!chances.includes(null)) {
-      parts.push(
-        text.summaryWet(chances.filter(chance => (chance ?? 0) >= WET_PROBABILITY).length)
-      );
+    const chances = week.map(day => day.precipitationProbability);
+    const wetDays = chances.filter(chance => (chance ?? 0) >= WET_PROBABILITY).length;
+    if (isSurelyDry(chances) || (wetDays > 0 && !chances.includes(null))) {
+      parts.push(text.summaryWet(wetDays));
     }
     sentences.push(`${parts.join(', ')}.`);
   }

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { Card, TEXT_LINK } from '@skyhood/ui';
 import type { Place } from '../../api/types';
 import { listedCityName } from '../../config/cities';
@@ -22,7 +22,9 @@ interface OtherCitiesProps {
 export default function OtherCities({ place, className }: OtherCitiesProps): ReactElement {
   const text = usePageT().otherCities;
   const language = useLanguage();
-  const nearby = place.id === undefined ? [] : nearbyCities(place, MAX_CITIES);
+  // The home page has none, also when a city stands in for the location.
+  const isCityPage = useParams().id !== undefined;
+  const nearby = !isCityPage ? [] : nearbyCities(place, MAX_CITIES);
   const isNearby = nearby.length >= MIN_NEARBY;
   const cities = isNearby
     ? nearby.map(city => ({ id: city[0], name: listedCityName(city, language) }))
@@ -34,7 +36,7 @@ export default function OtherCities({ place, className }: OtherCitiesProps): Rea
     <Card
       title={isNearby ? text.nearby : text.popular}
       note={
-        <Link to="/search" className={TEXT_LINK}>
+        <Link to="/search#all-cities" className={TEXT_LINK}>
           {text.all}
         </Link>
       }
