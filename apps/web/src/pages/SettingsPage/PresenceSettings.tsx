@@ -2,10 +2,13 @@ import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { Button, CARD, classNames } from '@skyhood/ui';
 import type { SignedIn } from '../../api/account';
 import type { OwnPresence, PresenceChoice } from '../../api/presence';
+import { ShortList } from '../../components/ShortList/ShortList';
 import { useConnections } from '../../hooks/usePeople';
 import { useOwnPresence, useSavePresence } from '../../hooks/usePresence';
+import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { reportError } from '../../lib/monitoring';
+import { sortPeople } from '../../lib/peopleList';
 import { personName } from '../../lib/peopleSchema';
 import { SwitchRow } from './SwitchRow';
 
@@ -42,6 +45,7 @@ interface PresenceFormProps {
 
 function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
   const text = usePageT().account;
+  const language = useLanguage();
   const titleId = useId();
   // Only what is being changed here: otherwise the form follows a change made on another device.
   const [draft, setDraft] = useState<PresenceDraft | null>(null);
@@ -57,7 +61,12 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
     setDraft({ isShown, onlyChosen, chosen, ...changes });
 
   const connections = useConnections(me);
-  const friends = (connections.data ?? []).filter(person => person.relation === 'friend');
+  // By what is saved, not by the draft: a line must not jump away as it is switched.
+  const friends = sortPeople(
+    (connections.data ?? []).filter(person => person.relation === 'friend'),
+    new Set(saved.chosen),
+    language
+  );
   const save = useSavePresence(me);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -93,12 +102,14 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
         </div>
         {choice.setting === 'chosen' && (
           <fieldset>
-            <legend className="text-sm font-medium">{text.presence.chosenLabel}</legend>
+            <legend className="mb-2 text-sm font-medium">{text.presence.chosenLabel}</legend>
             {friends.length === 0 ? (
               <p className="text-sm text-text-secondary">{text.presence.noFriends}</p>
             ) : (
-              <ul className="divide-y divide-border">
-                {friends.map(friend => (
+              <ShortList
+                people={friends}
+                hasSearch
+                renderPerson={friend => (
                   <SwitchRow
                     key={friend.id}
                     title={personName(friend)}
@@ -108,8 +119,8 @@ function PresenceForm({ me, saved }: PresenceFormProps): ReactElement {
                       change({ chosen: isOn ? [...others, friend.id] : others });
                     }}
                   />
-                ))}
-              </ul>
+                )}
+              />
             )}
           </fieldset>
         )}

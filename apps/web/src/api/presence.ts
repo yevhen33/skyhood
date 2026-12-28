@@ -1,7 +1,7 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import * as z from 'zod/mini';
 import { HttpError } from './http';
-import { getSupabase } from './supabase';
+import { getSupabase, openConnection } from './supabase';
 
 /** Who sees that the user is online; the same values as the check in supabase/migrations. */
 export const PRESENCE_SETTINGS = ['friends', 'chosen', 'nobody'] as const;
@@ -123,25 +123,50 @@ function joinChannel(
  */
 let leaving: Promise<unknown> = Promise.resolve();
 
+/**
+ * Realtime allows 100 channels per connection. The main one also carries the user's own channel and
+ * the chat; the rest of the friends get connections of their own. private.presence_friends() returns
+ * no more than fit into three.
+ */
+export const MAIN_CONNECTION_FRIENDS = 90;
+export const EXTRA_CONNECTION_FRIENDS = 100;
+/** Per connection. The whole project may join 100 channels a second. */
+export const JOINS_PER_SECOND = 30;
+
+type Join = (supabase: SupabaseClient) => RealtimeChannel;
+
+interface StartOptions {
+  /** A connection of its own, closed on stop, instead of the main one. */
+  isExtra?: boolean;
+}
+
 /** Errors are swallowed: a status that can't be shown is no reason to bother anyone. */
-function start(run: (supabase: SupabaseClient) => RealtimeChannel[]): () => void {
+function start(joins: readonly Join[], { isExtra = false }: StartOptions = {}): () => void {
   let isStopped = false;
-  let channels: RealtimeChannel[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let client: SupabaseClient | undefined;
-  getSupabase()
+  const channels: RealtimeChannel[] = [];
+  const joinNext = (supabase: SupabaseClient) => {
+    const next = joins.slice(channels.length, channels.length + JOINS_PER_SECOND);
+    channels.push(...next.map(join => join(supabase)));
+    if (channels.length < joins.length) timer = setTimeout(() => joinNext(supabase), 1000);
+  };
+  (isExtra ? openConnection() : getSupabase())
     .then(async supabase => {
-      await leaving;
+      if (!isExtra) await leaving;
       if (isStopped) return;
       client = supabase;
-      channels = run(supabase);
+      joinNext(supabase);
     })
     .catch(() => {
       // Not loaded: then nothing is shown or sent, and the account pages report the failure.
     });
   return () => {
     isStopped = true;
+    clearTimeout(timer);
     const removed = channels.map(channel => client?.removeChannel(channel));
-    leaving = Promise.allSettled([leaving, ...removed]);
+    if (isExtra) void Promise.allSettled(removed).then(() => client?.realtime.disconnect());
+    else leaving = Promise.allSettled([leaving, ...removed]);
   };
 }
 
@@ -150,12 +175,13 @@ function start(run: (supabase: SupabaseClient) => RealtimeChannel[]): () => void
  * and when the last tab leaves, Realtime forgets it.
  */
 export function trackPresence(me: string, topic: string): () => void {
-  return start(supabase => [
-    joinChannel(supabase, topic, me, {
-      onJoined: channel => {
-        void channel.track({});
-      }
-    })
+  return start([
+    supabase =>
+      joinChannel(supabase, topic, me, {
+        onJoined: channel => {
+          void channel.track({});
+        }
+      })
   ]);
 }
 
@@ -165,19 +191,24 @@ export function watchPresence(
   onChange: (online: ReadonlySet<string>) => void
 ): () => void {
   const online = new Set<string>();
-  return start(supabase =>
-    friends.map(({ id, topic }) =>
-      joinChannel(supabase, topic, id, {
-        onSync: channel => {
-          const isOnline = Object.hasOwn(channel.presenceState(), id);
-          if (isOnline === online.has(id)) return;
-          if (isOnline) online.add(id);
-          else online.delete(id);
-          onChange(new Set(online));
-        }
-      })
-    )
+  const joins = friends.map(
+    ({ id, topic }): Join =>
+      supabase =>
+        joinChannel(supabase, topic, id, {
+          onSync: channel => {
+            const isOnline = Object.hasOwn(channel.presenceState(), id);
+            if (isOnline === online.has(id)) return;
+            if (isOnline) online.add(id);
+            else online.delete(id);
+            onChange(new Set(online));
+          }
+        })
   );
+  const stops = [start(joins.slice(0, MAIN_CONNECTION_FRIENDS))];
+  for (let at = MAIN_CONNECTION_FRIENDS; at < joins.length; at += EXTRA_CONNECTION_FRIENDS) {
+    stops.push(start(joins.slice(at, at + EXTRA_CONNECTION_FRIENDS), { isExtra: true }));
+  }
+  return () => stops.forEach(stop => stop());
 }
 
 /** Calls back with the signed-in user's id, or null, now and after every change. */

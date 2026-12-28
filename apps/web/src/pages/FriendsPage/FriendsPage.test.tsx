@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/people';
@@ -221,6 +221,53 @@ describe('friends page', () => {
     expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue('new_one');
     expect(api.searchPeople).toHaveBeenCalledTimes(1);
     expect(api.searchPeople).toHaveBeenCalledWith('new_one', expect.anything());
+  });
+
+  it('stays short with many friends, and finds one by name', async () => {
+    const many = Array.from({ length: 150 }, (_, index) => connection(`f${index}`, 'friend'));
+    vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([{ id: 'f140', topic: 'x' }]);
+    let goOnline: (ids: string[]) => void = () => {};
+    vi.mocked(presenceApi.watchPresence).mockImplementation((_friends, onChange) => {
+      goOnline = ids => act(() => onChange(new Set(ids)));
+      return () => {};
+    });
+    await open(many);
+    const friends = list('Your friends');
+    const names = () => friends.getAllByRole('listitem').map(row => row.textContent);
+    expect(names()).toHaveLength(20);
+    // By name, with numbers in their order.
+    expect(names()[2]).toMatch(/^F2F2@f2/);
+    await waitFor(() => expect(presenceApi.watchPresence).toHaveBeenCalled());
+    goOnline(['f140']);
+    expect(names()[0]).toMatch(/F140.*online/);
+
+    // Nobody moves while somebody is on a row.
+    const second = friends.getByRole('button', { name: 'More for F1' });
+    act(() => second.focus());
+    goOnline(['f140', 'f9']);
+    expect(names()[1]).toMatch(/F0/);
+    expect(second).toHaveFocus();
+    act(() => second.blur());
+    expect(names()[0]).toMatch(/F9.*online/);
+
+    await userEvent.type(friends.getByRole('textbox', { name: 'Find a friend' }), '@F14');
+    expect(friends.getByRole('status')).toHaveTextContent('Found: 11');
+    expect(names()).toHaveLength(11);
+    await userEvent.type(friends.getByRole('textbox', { name: 'Find a friend' }), 'zz');
+    expect(friends.getByRole('status')).toHaveTextContent('No friend with this name');
+    await userEvent.clear(friends.getByRole('textbox', { name: 'Find a friend' }));
+
+    await userEvent.click(friends.getByRole('button', { name: 'Show all (150)' }));
+    expect(names()).toHaveLength(150);
+    expect(friends.queryByRole('button', { name: /show all/i })).not.toBeInTheDocument();
+    // The button is gone: the focus goes to the first person it has added.
+    expect(friends.getAllByRole('button', { name: /^More for/ })[20]).toHaveFocus();
+  });
+
+  it('has nothing extra with a few friends', async () => {
+    await open(Array.from({ length: 10 }, (_, index) => connection(`f${index}`, 'friend')));
+    expect(screen.queryByRole('textbox', { name: 'Find a friend' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /show all/i })).not.toBeInTheDocument();
   });
 
   it('leads to the invite link on the profile while there are no friends', async () => {

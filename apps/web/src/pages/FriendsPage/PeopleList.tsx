@@ -9,6 +9,7 @@ import {
   usePopoverClose
 } from '@skyhood/ui';
 import { Icon } from '../../components/Icon/Icon';
+import { ShortList } from '../../components/ShortList/ShortList';
 import type { PeopleAction } from '../../api/people';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
@@ -152,6 +153,8 @@ interface PeopleListProps {
   /** Without it an empty list isn't shown at all. */
   emptyText?: ReactNode;
   onlineIds?: ReadonlySet<string>;
+  /** A field to find somebody by name, once the list is long. */
+  hasSearch?: boolean;
   isBusy: boolean;
   onAct: ActOn;
 }
@@ -163,6 +166,7 @@ export function PeopleList({
   menuFor,
   emptyText,
   onlineIds,
+  hasSearch,
   isBusy,
   onAct
 }: PeopleListProps): ReactElement | null {
@@ -176,8 +180,10 @@ export function PeopleList({
       {people.length === 0 ? (
         <p className="mt-3 text-text-secondary">{emptyText}</p>
       ) : (
-        <ul className="@container divide-y divide-border">
-          {people.map(person => (
+        <ShortList
+          people={people}
+          hasSearch={hasSearch}
+          renderPerson={person => (
             <PersonRow
               key={person.id}
               person={person}
@@ -187,8 +193,8 @@ export function PeopleList({
               isBusy={isBusy}
               onAct={onAct}
             />
-          ))}
-        </ul>
+          )}
+        />
       )}
     </section>
   );
