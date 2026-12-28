@@ -14,10 +14,12 @@ import {
 } from '@skyhood/ui';
 import { setTheme, signOut } from '@/app/actions';
 import type { Messages } from '@/i18n/en';
+import type { MenuCounts } from '@/lib/menuCounts';
 import type { StaffMember } from '@/lib/staff';
 import { THEMES, type Theme } from '@/lib/theme';
 import { AdminTag } from './AdminTag';
 import { Icon, type IconName } from './Icon';
+import { useMenuCounts } from './useMenuCounts';
 
 const SECTIONS = [
   { href: '/', key: 'overview' },
@@ -33,13 +35,13 @@ const SECTIONS = [
 export type SidebarText = Pick<
   Messages,
   'sections' | 'nav' | 'roles' | 'withSecondFactor' | 'signOut' | 'theme' | 'accountMenu'
-> & { badges: Partial<Record<'reports' | 'messages', string>> };
+>;
 
 interface SidebarProps {
   text: SidebarText;
   staff: StaffMember;
   /** New items per section, for the badges. */
-  counts: Partial<Record<'reports' | 'messages', number>>;
+  counts: MenuCounts;
   theme: Theme;
 }
 
@@ -55,6 +57,7 @@ const isCurrent = (path: string, href: string): boolean =>
  */
 export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElement {
   const path = usePathname();
+  const current = useMenuCounts(counts, path);
   return (
     <aside className="sticky top-0 flex h-dvh flex-col gap-4 border-r border-border bg-card px-1.5 py-4 lg:gap-6 lg:px-3 lg:py-6">
       <Link
@@ -79,8 +82,8 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
             section => !ADMIN_SECTIONS.includes(section.key) || staff.role === 'admin'
           ).map(section => {
             const counted = section.key === 'reports' || section.key === 'messages';
-            const count = counted ? (counts[section.key] ?? 0) : 0;
-            const badge = counted ? text.badges[section.key] : undefined;
+            const item = counted ? current[section.key] : null;
+            const count = item?.count ?? 0;
             return (
               <li key={section.href}>
                 <Link
@@ -98,7 +101,7 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
                     )}
                   </span>
                   <span className="sr-only lg:not-sr-only">{text.nav[section.key]}</span>
-                  {count > 0 && <span className="sr-only">{badge}</span>}
+                  {count > 0 && <span className="sr-only">{item?.label}</span>}
                   {count > 0 && (
                     <span
                       aria-hidden="true"
