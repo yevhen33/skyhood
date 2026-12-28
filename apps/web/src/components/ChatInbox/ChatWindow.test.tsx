@@ -87,13 +87,13 @@ it('shows the safety code and pauses sending while reconnecting', async () => {
   renderWithProviders(
     <ChatWindow
       {...props}
-      actions={<ChatActions safetyCode="12345 67890 13579 24680 11223 34455" onEnd={vi.fn()} />}
+      actions={<ChatActions safetyCode={[21, 36, 47, 47]} onEnd={vi.fn()} />}
       reconnecting
     />
   );
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
-  expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
-  expect(screen.getByText('24680 11223 34455')).toBeInTheDocument();
+  const pictures = screen.getAllByRole('listitem').map(item => item.textContent);
+  expect(pictures).toEqual(expect.arrayContaining(['🦀crab', '🍋lemon', '🚲bicycle', '🚲bicycle']));
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
   expect(screen.getByLabelText('Write a message')).toBeDisabled();
 });
@@ -110,7 +110,7 @@ it('ends the chat, and leaves reporting and blocking to the friends page', async
 
 it('repeats a name too long for the header with the safety code', async () => {
   const name = 'Oleksandra-Konstantynopolska Verkhnodniprovska';
-  renderWithProviders(<ChatActions safetyCode="12345" friendName={name} onEnd={vi.fn()} />);
+  renderWithProviders(<ChatActions safetyCode={[0, 1, 2, 3]} friendName={name} onEnd={vi.fn()} />);
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText(name)).toBeInTheDocument();
 });

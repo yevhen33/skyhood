@@ -55,7 +55,7 @@ describe('startPeerSession', () => {
     await flush();
 
     expect(pc.createDataChannel).toHaveBeenCalledWith('chat');
-    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' }, expect.any(Function));
     expect(send).toHaveBeenCalledWith({ kind: 'offer', sdp: 'local-offer' });
 
     const answer: PeerSignal = { kind: 'answer', sdp: THEIR_ANSWER };
@@ -95,7 +95,7 @@ describe('startPeerSession', () => {
       createConnection: () => pc as unknown as RTCPeerConnection
     });
     pc.ondatachannel?.({ channel: { label: 'chat' } });
-    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' }, expect.any(Function));
   });
 
   it('reports connection status', () => {
@@ -122,27 +122,26 @@ describe('startPeerSession', () => {
     expect(onStatus).not.toHaveBeenCalled();
   });
 
-  it('reports a safety code once connected, from both fingerprints', async () => {
+  it('hands over the fingerprints of both ends, by role', async () => {
     const pc = fakeConnection();
     pc.createOffer = vi.fn(() =>
       Promise.resolve({ type: 'offer', sdp: 'a=fingerprint:sha-256 AA:BB' })
     );
-    const onSafetyCode = vi.fn();
+    let read: () => unknown = () => undefined;
     const session = startPeerSession({
       role: 'caller',
       send: vi.fn(),
       onStatus: vi.fn(),
-      onChannel: vi.fn(),
-      onSafetyCode,
+      onChannel: (_channel, readFingerprints) => {
+        read = readFingerprints;
+      },
       createConnection: () => pc as unknown as RTCPeerConnection
     });
     await flush();
+    expect(read()).toBeNull();
     session.deliver({ kind: 'answer', sdp: 'a=fingerprint:sha-256 CC:DD' });
     await flush();
-    pc.becomes('connected');
-    // The code is hashed asynchronously, so wait for the callback rather than a fixed number of ticks.
-    await vi.waitFor(() => expect(onSafetyCode).toHaveBeenCalledTimes(1));
-    expect(onSafetyCode.mock.calls[0]?.[0]).toMatch(/^\d{5}( \d{5}){5}$/);
+    expect(read()).toEqual({ caller: 'AABB', callee: 'CCDD' });
   });
 
   it('takes only the first description, and none with a doubtful fingerprint', async () => {

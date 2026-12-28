@@ -76,12 +76,19 @@ export const en = {
       connected: 'You are connected. Sending messages is coming soon.',
       reconnecting: 'Connection lost. Trying to reconnect…',
       failed: 'Could not connect. Try again later.',
+      unverified:
+        'The chat was stopped: we could not check that no one is in the middle. Update Skyhood on both devices and try again.',
       closed: 'The connection ended.',
       close: 'Close'
     },
     safety: {
       label: 'Safety code',
-      hint: 'Read it out to each other. If the codes match, no one is in the middle.'
+      hint: 'Name the pictures to each other by phone or in person, not in this chat. If they are the same, in the same order, no one is in the middle.',
+      // In the order of SAFETY_EMOJI (lib/safetyCode.ts).
+      pictures:
+        'dog cat mouse rabbit fox bear panda lion pig frog monkey chicken penguin owl horse bee butterfly snail turtle snake octopus crab fish elephant camel cactus tree sunflower mushroom moon star fire snowman rainbow apple banana lemon grapes watermelon cherries strawberry carrot corn pizza cheese cake car bicycle train rocket sailboat anchor castle key bell lamp camera clock book gift balloon ball guitar crown'.split(
+          ' '
+        )
     },
     relay: {
       label: 'Hide my IP address',

@@ -127,19 +127,27 @@ export default function ChatInbox(): ReactElement | null {
         send: signal => void signalPeer(friend, signal),
         relayOnly,
         onStatus: setStatus,
-        onSafetyCode: setSafetyCode,
         // Wire the open data channel to the conversation (#318).
-        onChannel: channel =>
+        onChannel: (channel, readFingerprints) =>
           attachChannel(
-            openChatChannel(channel, {
-              onOpen: () => setStatus('connected'),
-              onText: receiveMessage,
-              onPhoto: receivePhoto,
-              onTyping: markPeerTyping,
-              onSeen: markSeen,
-              onEnd: closeConnected,
-              onClose: () => setStatus('closed')
-            })
+            openChatChannel(
+              channel,
+              {
+                onOpen: () => setStatus('connected'),
+                onText: receiveMessage,
+                onPhoto: receivePhoto,
+                onTyping: markPeerTyping,
+                onSeen: markSeen,
+                onCode: setSafetyCode,
+                onCodeBroken: () => {
+                  sessionRef.current?.close();
+                  setStatus('unverified');
+                },
+                onEnd: closeConnected,
+                onClose: () => setStatus('closed')
+              },
+              { role, readFingerprints }
+            )
           )
       });
       sessionRef.current = session;
