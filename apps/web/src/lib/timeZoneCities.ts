@@ -1,4 +1,4 @@
-import type { Language } from '../i18n/languages';
+import type { Language } from '../i18n/languages.js';
 
 // The main city of every time zone, shown before anyone tells where they are. Loaded only then, so
 // it stays out of the first bundle. Generated once from Open-Meteo's geocoder: GeoNames ids,
@@ -394,6 +394,13 @@ export interface TimeZoneCity {
   /** ISO code. */
   country: string;
   names: Record<Language, string>;
+}
+
+/** For api/city-weather.ts. */
+export function timeZoneCityIds(): number[] {
+  return CITIES.trim()
+    .split('\n')
+    .map(line => Number(line.split('|')[1]));
 }
 
 export function cityOfTimeZone(timeZone: string): TimeZoneCity | undefined {

@@ -296,7 +296,7 @@ export function useForecast(place: Place | undefined, days: number) {
     refetchInterval: FORECAST_REFRESH_MS,
     queryFn: ({ signal }) => {
       if (!place) throw new Error('Place is required');
-      return getForecast(place.latitude, place.longitude, days, units, signal);
+      return getForecast(place, days, units, signal);
     }
   });
 }
@@ -308,7 +308,7 @@ export function useAirQuality(place: Place) {
     refetchOnWindowFocus: true,
     // Air-quality models update hourly.
     refetchInterval: FORECAST_REFRESH_MS * 4,
-    queryFn: ({ signal }) => getAirQuality(place.latitude, place.longitude, signal)
+    queryFn: ({ signal }) => getAirQuality(place, signal)
   });
 }
 

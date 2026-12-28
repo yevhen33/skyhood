@@ -1,13 +1,8 @@
 import vercelConfig from '../../vercel.json';
 import { ARCHIVE_URL } from '../api/archive';
 import { BASE_MAP_ORIGIN } from '../components/RainMap/mapStyle';
-import {
-  FORECAST_URL,
-  AIR_QUALITY_URL,
-  GEOCODING_GET_URL,
-  GEOCODING_SEARCH_URL,
-  REVERSE_GEOCODE_URL
-} from '../api/openMeteo';
+import { GEOCODING_GET_URL, GEOCODING_SEARCH_URL, REVERSE_GEOCODE_URL } from '../api/openMeteo';
+import { AIR_QUALITY_URL, FORECAST_URL } from '../lib/weatherUrls';
 
 function globalHeader(key: string): string | undefined {
   return vercelConfig.headers

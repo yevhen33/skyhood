@@ -1,7 +1,6 @@
 import { HttpError, InvalidResponseError } from './http';
 import type { HourlyForecast } from './types';
 import {
-  AIR_QUALITY_URL,
   getAirQuality,
   getForecast,
   getPlaceById,
@@ -10,6 +9,7 @@ import {
   searchPlaces,
   toForecast
 } from './openMeteo';
+import { AIR_QUALITY_URL, FORECAST_DAYS } from '../lib/weatherUrls';
 import { jsonResponse, mockFetch } from '../test/utils';
 import {
   kyivResult,
@@ -121,7 +121,7 @@ describe('getForecast', () => {
       'api.open-meteo.com/v1/forecast': () => jsonResponse(makeForecastResponse(7))
     });
 
-    const forecast = await getForecast(50.45, 30.52, 7);
+    const forecast = await getForecast({ latitude: 50.45, longitude: 30.52 }, 7);
 
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(url.searchParams.get('forecast_days')).toBe('7');
@@ -171,7 +171,7 @@ describe('getAirQuality', () => {
         jsonResponse(makeAirQualityResponse({ birch_pollen: 12, grass_pollen: 0 }))
     });
 
-    const air = await getAirQuality(50.45, 30.52);
+    const air = await getAirQuality({ latitude: 50.45, longitude: 30.52 });
 
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(url.origin).toBe(new URL(AIR_QUALITY_URL).origin);
@@ -194,7 +194,9 @@ describe('getAirQuality', () => {
 
   it('rejects a malformed response', async () => {
     mockFetch({ 'air-quality': () => jsonResponse({ current: { time: 1 } }) });
-    await expect(getAirQuality(1, 2)).rejects.toBeInstanceOf(InvalidResponseError);
+    await expect(getAirQuality({ latitude: 1, longitude: 2 })).rejects.toBeInstanceOf(
+      InvalidResponseError
+    );
   });
 });
 
@@ -322,5 +324,58 @@ describe('toForecast', () => {
     expect(day?.feelsLikeMax).toBeNull();
     expect(day?.tempMin).toBeNull();
     expect(forecast.current.temperature).toBeNull();
+  });
+});
+
+describe('when Open-Meteo is out of reach', () => {
+  const LVIV = { id: 702550, latitude: 49.84, longitude: 24.03 };
+  const unreachable = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const paths = (fetchMock: ReturnType<typeof mockFetch>) =>
+    fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.startsWith('/api/'));
+
+  beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gets the weather of a city from our own server', async () => {
+    const fetchMock = mockFetch({
+      'open-meteo.com': unreachable,
+      'data=forecast': () => jsonResponse(makeForecastResponse(FORECAST_DAYS)),
+      'data=air-quality': () => jsonResponse(makeAirQualityResponse())
+    });
+    expect((await getForecast(LVIV, FORECAST_DAYS)).daily).toHaveLength(FORECAST_DAYS);
+    await getAirQuality(LVIV);
+    expect(paths(fetchMock)).toEqual([
+      '/api/city-weather?id=702550&data=forecast&temperature=celsius&windSpeed=ms&precipitation=mm',
+      '/api/city-weather?id=702550&data=air-quality'
+    ]);
+  });
+
+  it("never sends the person's own location there", async () => {
+    const fetchMock = mockFetch({ 'open-meteo.com': unreachable });
+    const here = { latitude: 49.84, longitude: 24.03 };
+    await expect(getForecast(here, FORECAST_DAYS)).rejects.toThrow('Failed to fetch');
+    await expect(getAirQuality(here)).rejects.toThrow('Failed to fetch');
+    expect(paths(fetchMock)).toEqual([]);
+  });
+
+  it('reports the first problem when our server has no answer either', async () => {
+    mockFetch({
+      'open-meteo.com': unreachable,
+      '/api/city-weather': () => jsonResponse({ error: 'unknown_city' }, 404)
+    });
+    await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toThrow('Failed to fetch');
+  });
+
+  it('does not ask our server when Open-Meteo answered with an error, or offline', async () => {
+    const answered = mockFetch({ 'open-meteo.com': () => jsonResponse({}, 500) });
+    await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toBeInstanceOf(HttpError);
+    expect(paths(answered)).toEqual([]);
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const offline = mockFetch({ 'open-meteo.com': unreachable });
+    await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toThrow('Failed to fetch');
+    expect(paths(offline)).toEqual([]);
   });
 });

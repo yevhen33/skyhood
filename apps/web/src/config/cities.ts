@@ -1,5 +1,5 @@
 // Cities that search engines are told about: the sitemap and the links in the HTML of /search.
-// Used by the build only, so it stays out of the app's JS. Ids are GeoNames ids, as Open-Meteo's
+// Used by the build and api/city-weather.ts only, so it stays out of the app's JS. Ids are GeoNames ids, as Open-Meteo's
 // geocoder returns them; look a new one up there, because many names exist more than once.
 type ListedCity = readonly [id: number, en: string, uk: string, ru: string];
 

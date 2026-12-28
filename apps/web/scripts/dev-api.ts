@@ -19,6 +19,7 @@ async function toRequest(req: Connect.IncomingMessage): Promise<Request> {
 
 const FUNCTIONS = [
   'account',
+  'city-weather',
   'contact',
   'news',
   'push-check',

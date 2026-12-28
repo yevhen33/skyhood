@@ -1,8 +1,18 @@
-import { buildUrl, fetchJson } from './http';
+import { buildUrl, fetchJson, isNetworkError, isTimeout } from './http';
 import type { TemperatureUnit, Units } from '../store/unitsStore';
 import { DEFAULT_LANGUAGE, type Language } from '../i18n/languages';
 import { hoursForDate } from '../lib/hourly';
 import { precipitationKind } from '../lib/precipitation';
+import {
+  AIR_QUALITY_URL,
+  airQualityParams,
+  cityAirQualityPath,
+  cityForecastPath,
+  FORECAST_DAYS,
+  FORECAST_URL,
+  forecastParams,
+  POLLEN_FIELDS
+} from '../lib/weatherUrls';
 import type {
   AirQuality,
   AirQualityResponse,
@@ -15,60 +25,10 @@ import type {
   PollenType
 } from './types';
 
-export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const GEOCODING_SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 export const GEOCODING_GET_URL = 'https://geocoding-api.open-meteo.com/v1/get';
 // Open-Meteo has no reverse geocoding; this endpoint is free and keyless for client-side use.
-export const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export const REVERSE_GEOCODE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
-
-const CURRENT_FIELDS = [
-  'temperature_2m',
-  'apparent_temperature',
-  'relative_humidity_2m',
-  'weather_code',
-  'is_day',
-  'wind_speed_10m',
-  'wind_direction_10m',
-  'precipitation_probability',
-  'pressure_msl',
-  'cloud_cover',
-  'visibility',
-  'wind_gusts_10m',
-  'uv_index',
-  'dew_point_2m'
-].join(',');
-
-const DAILY_FIELDS = [
-  'weather_code',
-  'temperature_2m_max',
-  'temperature_2m_min',
-  'apparent_temperature_max',
-  'apparent_temperature_min',
-  'relative_humidity_2m_max',
-  'relative_humidity_2m_min',
-  'precipitation_sum',
-  'precipitation_probability_max',
-  'wind_speed_10m_max',
-  'wind_gusts_10m_max',
-  'uv_index_max',
-  'sunrise',
-  'sunset',
-  'daylight_duration'
-].join(',');
-
-const HOURLY_FIELDS = [
-  'temperature_2m',
-  'apparent_temperature',
-  'precipitation_probability',
-  'precipitation',
-  'weather_code',
-  'wind_speed_10m',
-  'is_day',
-  'pressure_msl',
-  'uv_index',
-  'wind_gusts_10m'
-].join(',');
 
 export const MIN_SEARCH_LENGTH = 2;
 
@@ -262,27 +222,45 @@ export const METRIC_UNITS: Units = {
   pressure: 'hpa'
 };
 
+/**
+ * Loads from Open-Meteo, or else from `backupPath` on our own server. Google may not ask Open-Meteo
+ * (#351), and some networks block it.
+ */
+async function fetchWeather<T>(
+  url: string,
+  backupPath: string | undefined,
+  pickSchema: Parameters<typeof fetchJson<T>>[1],
+  signal?: AbortSignal
+): Promise<T> {
+  try {
+    return await fetchJson(url, pickSchema, signal);
+  } catch (error) {
+    // Not after a timeout: nobody should wait for a second one.
+    const isUnreachable =
+      isNetworkError(error) && !isTimeout(error) && navigator.onLine && !signal?.aborted;
+    if (!backupPath || !isUnreachable) throw error;
+    try {
+      return await fetchJson(backupPath, pickSchema, signal);
+    } catch (backupError) {
+      console.warn('The backup of the weather service failed', backupError);
+      // What went wrong first is what the person can do something about.
+      throw error;
+    }
+  }
+}
+
+/** A place with an id is a city someone picked; the person's own location has none. */
+type WeatherPlace = Pick<Place, 'id' | 'latitude' | 'longitude'>;
+
 export async function getForecast(
-  latitude: number,
-  longitude: number,
+  { id, latitude, longitude }: WeatherPlace,
   days: number,
   units: Units = METRIC_UNITS,
   signal?: AbortSignal
 ): Promise<Forecast> {
-  const data = await fetchJson(
-    buildUrl(FORECAST_URL, {
-      latitude,
-      longitude,
-      current: CURRENT_FIELDS,
-      daily: DAILY_FIELDS,
-      hourly: HOURLY_FIELDS,
-      timezone: 'auto',
-      forecast_days: days,
-      // Open-Meteo converts server-side, so the UI never does unit math.
-      temperature_unit: units.temperature,
-      wind_speed_unit: units.windSpeed,
-      precipitation_unit: units.precipitation
-    }),
+  const data = await fetchWeather(
+    buildUrl(FORECAST_URL, forecastParams(latitude, longitude, days, units)),
+    id !== undefined && days === FORECAST_DAYS ? cityForecastPath(id, units) : undefined,
     schemas => schemas.forecastResponseSchema,
     signal
   );
@@ -307,15 +285,6 @@ export async function getCurrentTemperatures(
   );
   return (Array.isArray(data) ? data : [data]).map(city => city.current.temperature_2m);
 }
-
-const POLLEN_FIELDS: Record<PollenType, keyof AirQualityResponse['current']> = {
-  alder: 'alder_pollen',
-  birch: 'birch_pollen',
-  grass: 'grass_pollen',
-  mugwort: 'mugwort_pollen',
-  olive: 'olive_pollen',
-  ragweed: 'ragweed_pollen'
-};
 
 export function toAirQuality(data: AirQualityResponse): AirQuality {
   const { current, hourly } = data;
@@ -344,30 +313,13 @@ export function toAirQuality(data: AirQualityResponse): AirQuality {
   };
 }
 
-const AIR_QUALITY_FIELDS = [
-  'european_aqi',
-  'us_aqi',
-  'pm2_5',
-  'pm10',
-  'ozone',
-  'nitrogen_dioxide',
-  ...Object.values(POLLEN_FIELDS)
-].join(',');
-
 export async function getAirQuality(
-  latitude: number,
-  longitude: number,
+  { id, latitude, longitude }: WeatherPlace,
   signal?: AbortSignal
 ): Promise<AirQuality> {
-  const data = await fetchJson(
-    buildUrl(AIR_QUALITY_URL, {
-      latitude,
-      longitude,
-      current: AIR_QUALITY_FIELDS,
-      hourly: 'european_aqi,us_aqi',
-      forecast_days: 2,
-      timezone: 'auto'
-    }),
+  const data = await fetchWeather(
+    buildUrl(AIR_QUALITY_URL, airQualityParams(latitude, longitude)),
+    id === undefined ? undefined : cityAirQualityPath(id),
     schemas => schemas.airQualityResponseSchema,
     signal
   );
