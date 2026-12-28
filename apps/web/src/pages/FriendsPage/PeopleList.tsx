@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import {
   Avatar,
   Button,
@@ -150,7 +150,7 @@ interface PeopleListProps {
   actionsFor: (person: Person) => readonly RowAction[];
   menuFor?: (person: Person) => readonly RowAction[];
   /** Without it an empty list isn't shown at all. */
-  emptyText?: string;
+  emptyText?: ReactNode;
   onlineIds?: ReadonlySet<string>;
   isBusy: boolean;
   onAct: ActOn;

@@ -223,32 +223,12 @@ describe('friends page', () => {
     expect(api.searchPeople).toHaveBeenCalledWith('new_one', expect.anything());
   });
 
-  it('shows the own invite link and copies it', async () => {
-    const writeText = vi.fn(async (_text: string) => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    await open();
-    const link = `${window.location.origin}/account/friends?add=me`;
-    expect(screen.getByRole('textbox', { name: /send it to a friend/i })).toHaveValue(link);
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByText('Copied')).toBeVisible();
-    expect(writeText).toHaveBeenCalledWith(link);
-
-    writeText.mockRejectedValueOnce(new Error('denied'));
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByText(/select the link/i)).toBeVisible();
-    vi.unstubAllGlobals();
-  });
-
-  it('asks for a username before giving a link', async () => {
-    vi.mocked(accountApi.loadAccount).mockResolvedValue({
-      signedIn: true,
-      id: 'me',
-      email: 'me@example.com',
-      profile: { username: null, display_name: 'Me', avatar: null, visibility: 'everyone' },
-      access: { status: 'active', suspended_until: null }
-    });
-    await open();
-    expect(screen.getByText(/choose a username to get a link/i)).toBeVisible();
+  it('leads to the invite link on the profile while there are no friends', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/account/friends' });
+    vi.mocked(api.loadConnections).mockResolvedValue([]);
+    const link = await screen.findByRole('link', { name: 'your profile' });
+    expect(link).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
   });
 
   it('ends the chat with a person at once when they are blocked', async () => {

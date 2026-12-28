@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useId, type ReactElement } from 'react';
-import { useController, useForm } from 'react-hook-form';
+import { useEffect, useEffectEvent, type ReactElement } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Avatar, Button, CARD, classNames, TextField } from '@skyhood/ui';
 import { AccountError, type SignedIn } from '../../api/account';
@@ -12,7 +12,6 @@ import {
   type ProfileErrorKey,
   type ProfileFormValues
 } from '../../lib/profileSchema';
-import { SwitchRow } from './SwitchRow';
 
 function translateError(key: string | undefined, t: PageMessages): string | undefined {
   return key === undefined ? undefined : t.account.errors[key as ProfileErrorKey];
@@ -27,8 +26,7 @@ function fieldOf(error: unknown): 'username' | 'displayName' | undefined {
 
 const toFormValues = (profile: SignedIn['profile']): ProfileFormValues => ({
   displayName: profile.display_name ?? '',
-  username: profile.username ?? '',
-  visibility: profile.visibility
+  username: profile.username ?? ''
 });
 
 export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
@@ -38,7 +36,6 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
   const name = account.profile.display_name ?? account.profile.username ?? account.email;
   const loaded = toFormValues(account.profile);
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -50,21 +47,16 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
     defaultValues: loaded,
     mode: 'onTouched'
   });
-  const visibilityId = useId();
-  const { field: visibility } = useController({ control, name: 'visibility' });
 
   // Follows a change made on another device, except in the fields being edited.
   const isEdited = useEffectEvent((field: keyof ProfileFormValues) => Boolean(dirtyFields[field]));
-  const { displayName, username, visibility: loadedVisibility } = loaded;
+  const { displayName, username } = loaded;
   useEffect(() => {
     if (!isEdited('displayName')) resetField('displayName', { defaultValue: displayName });
   }, [resetField, displayName]);
   useEffect(() => {
     if (!isEdited('username')) resetField('username', { defaultValue: username });
   }, [resetField, username]);
-  useEffect(() => {
-    if (!isEdited('visibility')) resetField('visibility', { defaultValue: loadedVisibility });
-  }, [resetField, loadedVisibility]);
 
   const onSubmit = async (values: ProfileFormValues) => {
     try {
@@ -123,24 +115,6 @@ export function ProfileForm({ account }: { account: SignedIn }): ReactElement {
           error={translateError(errors.username?.message, t)}
           {...register('username')}
         />
-        <div role="group" aria-labelledby={visibilityId} className="grid gap-2">
-          <p id={visibilityId} className="text-sm font-medium">
-            {text.visibility}
-          </p>
-          <ul className="divide-y divide-border">
-            <SwitchRow
-              title={text.visibilities.friends}
-              checked={visibility.value !== 'nobody'}
-              onChange={isOn => visibility.onChange(isOn ? 'friends' : 'nobody')}
-            />
-            {/* Friends are among everyone, so this one turns the other on. */}
-            <SwitchRow
-              title={text.visibilities.everyone}
-              checked={visibility.value === 'everyone'}
-              onChange={isOn => visibility.onChange(isOn ? 'everyone' : 'friends')}
-            />
-          </ul>
-        </div>
         <div className="grid">
           <Button
             type="submit"

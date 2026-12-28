@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { profileFormSchema } from './profileSchema';
 
 function parseName(displayName: string) {
-  return profileFormSchema.safeParse({ displayName, username: 'sky_fan', visibility: 'friends' });
+  return profileFormSchema.safeParse({ displayName, username: 'sky_fan' });
 }
 
 describe('profileFormSchema', () => {

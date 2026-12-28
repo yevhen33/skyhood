@@ -1,22 +1,18 @@
 import { useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
-import { Button, CARD, classNames, TEXT_LINK, TextField } from '@skyhood/ui';
-import { ACCOUNT_PATH } from '../../api/account';
+import { Button, CARD, classNames, TextField } from '@skyhood/ui';
 import { inviteLink } from '../../api/people';
-import { useAccount } from '../../hooks/useAccount';
 import { usePageT } from '../../i18n/pages';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
-/** The user's own link, which opens their profile in a friend's search. */
-export function InviteLink(): ReactElement | null {
-  const t = usePageT();
-  const text = t.friends;
-  const { data: account } = useAccount();
-  const [copyState, setCopyState] = useState<CopyState>('idle');
-  if (!account?.signedIn) return null;
+interface InviteLinkProps {
+  username: string | null;
+}
 
-  const username = account.profile.username;
+/** The user's own link, which opens their profile in a friend's search. */
+export function InviteLink({ username }: InviteLinkProps): ReactElement {
+  const text = usePageT().friends;
+  const [copyState, setCopyState] = useState<CopyState>('idle');
   const link = username ? inviteLink(username) : null;
 
   const copy = () => {
@@ -52,12 +48,7 @@ export function InviteLink(): ReactElement | null {
           </p>
         </>
       ) : (
-        <p className="text-text-secondary">
-          {text.inviteNeedsUsername}{' '}
-          <Link to={ACCOUNT_PATH} className={TEXT_LINK}>
-            {t.account.profileTitle}
-          </Link>
-        </p>
+        <p className="text-text-secondary">{text.inviteNeedsUsername}</p>
       )}
     </section>
   );
