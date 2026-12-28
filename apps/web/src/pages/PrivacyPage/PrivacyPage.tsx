@@ -129,7 +129,7 @@ export default function PrivacyPage(): ReactElement {
             <p>{text.accounts.session(SESSION_STORAGE_KEY)}</p>
             <p>
               {text.accounts.deletionBefore}
-              <Link to="/account" className={TEXT_LINK}>
+              <Link to="/account/settings" className={TEXT_LINK}>
                 {text.accounts.deletionLink}
               </Link>
               {text.accounts.deletionAfter}

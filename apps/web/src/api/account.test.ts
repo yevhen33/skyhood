@@ -5,7 +5,8 @@ import {
   signInWithGoogle,
   signOut,
   updateAvatar,
-  updateProfile
+  updateProfile,
+  updateVisibility
 } from './account';
 import { useLanguageStore } from '../store/languageStore';
 import { getSupabase } from './supabase';
@@ -162,9 +163,14 @@ describe('changing the account', () => {
     // The avatar has its own save, so the form never overwrites it.
     expect(update).toHaveBeenCalledWith({
       username: PROFILE.username,
-      display_name: PROFILE.display_name,
-      visibility: PROFILE.visibility
+      display_name: PROFILE.display_name
     });
+  });
+
+  it('saves who sees the profile, and nothing else', async () => {
+    const { update } = mockClient();
+    expect(await updateVisibility('user-1', 'friends')).toEqual(PROFILE);
+    expect(update).toHaveBeenCalledWith({ visibility: 'friends' });
   });
 
   it('saves the avatar, and null for initials', async () => {

@@ -65,7 +65,7 @@ A free Supabase project pauses after 7 days without activity, so `.github/workfl
 - A ban or suspension works at once for everything that goes through the database, also in open sessions; the session itself ends when its token expires (1 hour)
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
-To try accounts locally, at http://localhost:8008/account and `/account/friends` (from the button in the header; an invite link is `/account/friends?add=<username>`):
+To try accounts locally, at http://localhost:8008/account and `/account/friends` and `/account/settings` (from the button in the header; an invite link is `/account/friends?add=<username>`):
 
 1. In Google Cloud, create an OAuth client of type _Web application_ with the redirect URI `http://127.0.0.1:55321/auth/v1/callback`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`
@@ -129,7 +129,7 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 - **Account emails:** `api/account.ts` sends a welcome email after the first sign-in and a confirmation after an account is deleted, through the same Resend account. They need `RESEND_API_KEY` and a sender on a verified domain in `CONTACT_EMAIL_FROM`; without them nothing is sent and accounts work the same. Consent to news by email is stored in `newsletter_consents`.
 - **Queued emails:** when staff suspend, block or delete an account, or an admin starts a newsletter, the emails wait in the database. `private.request_emails` calls `api/send-emails.ts` at once and, while anything waits, every 10 minutes. It uses the address and the secret of the weather warnings below (`push_check_url`, `push_check_secret`, `PUSH_CHECK_SECRET`), so set those up even without push keys; without them nothing is sent. Resend's free plan sends 100 emails a day, so at most 50 of them are news (`private.newsletter_quota_left`). `api/unsubscribe.ts` withdraws the consent by the key in each email, also from the mail app's own button.
 
-- **Weather warnings:** people with an account can get push notifications about dangerous weather in the cities they choose on the account page. Every hour a `pg_cron` job calls `api/push-check.ts`, which reads the forecasts and sends them. To set it up:
+- **Weather warnings:** people with an account can get push notifications about dangerous weather in the cities they choose in the account settings. Every hour a `pg_cron` job calls `api/push-check.ts`, which reads the forecasts and sends them. To set it up:
   1. Run `npx web-push generate-vapid-keys` and set `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Changing them later cuts off every subscribed browser
   2. Set `PUSH_CHECK_SECRET` to a long random text, next to `VITE_SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and deploy
   3. In the SQL editor of the Supabase project, put the address and the same secret into Vault:

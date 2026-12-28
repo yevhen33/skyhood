@@ -47,8 +47,7 @@ export const profileFormSchema = z.object({
     ),
   username: z
     .string()
-    .check(z.trim(), z.toLowerCase(), z.regex(/^[a-z0-9_]{3,20}$/, error('usernameInvalid'))),
-  visibility: z.enum(VISIBILITIES)
+    .check(z.trim(), z.toLowerCase(), z.regex(/^[a-z0-9_]{3,20}$/, error('usernameInvalid')))
 });
 
 export const profileRowSchema = z.object({
@@ -64,6 +63,7 @@ export const accessRowSchema = z.object({
   suspended_until: z.nullable(z.string())
 });
 
+export type Visibility = (typeof VISIBILITIES)[number];
 export type ProfileFormValues = z.output<typeof profileFormSchema>;
 export type ProfileRow = z.output<typeof profileRowSchema>;
 export type AccessRow = z.output<typeof accessRowSchema>;

@@ -1,5 +1,7 @@
 import { useState, type ReactElement } from 'react';
-import { Button, Dialog } from '@skyhood/ui';
+import { Link } from 'react-router';
+import { Button, Dialog, TEXT_LINK } from '@skyhood/ui';
+import { ACCOUNT_PATH } from '../../api/account';
 import type { PeopleAction } from '../../api/people';
 import { useOnlineFriends } from '../../hooks/usePresence';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
@@ -12,7 +14,6 @@ import { personName, type Connection, type Person, type Relation } from '../../l
 import { useChatStore } from '../../store/chatStore';
 import { peopleErrorText } from './peopleErrorText';
 import { PeopleList, type ActOn } from './PeopleList';
-import { InviteLink } from './InviteLink';
 import { PeopleSearch } from './PeopleSearch';
 import { ReportDialog } from './ReportDialog';
 
@@ -65,7 +66,6 @@ function Friends({ me }: { me: string }): ReactElement {
       {/* Always mounted, so that the change is announced. */}
       <div role="status">{change.isSuccess && <span className="sr-only">{text.done}</span>}</div>
       <div className="grid content-start gap-6 lg:col-start-2 lg:row-start-1">
-        <InviteLink />
         <PeopleSearch
           relationOf={id => people.find(p => p.id === id && p.relation !== 'hidden_from')?.relation}
           {...list}
@@ -93,7 +93,15 @@ function Friends({ me }: { me: string }): ReactElement {
             <PeopleList
               title={text.lists.friend}
               people={friends}
-              emptyText={text.noFriends}
+              emptyText={
+                <>
+                  {text.noFriends} {text.inviteBefore}
+                  <Link to={ACCOUNT_PATH} className={TEXT_LINK}>
+                    {text.inviteLink}
+                  </Link>
+                  .
+                </>
+              }
               onlineIds={online}
               // "Message" starts a chat with a friend who is online (#76).
               actionsFor={person => (canChat && online.has(person.id) ? ['write'] : [])}

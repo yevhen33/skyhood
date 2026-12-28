@@ -3,7 +3,8 @@ import {
   profileRowSchema,
   type AccessRow,
   type ProfileFormValues,
-  type ProfileRow
+  type ProfileRow,
+  type Visibility
 } from '../lib/profileSchema';
 import type { Language } from '../i18n/languages';
 import { SIGNED_IN_EVENT } from '../lib/accounts';
@@ -12,6 +13,7 @@ import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
 export const ACCOUNT_PATH = '/account';
+export const SETTINGS_PATH = '/account/settings';
 export const ACCOUNT_API_URL = '/api/account';
 const DELETE_TIMEOUT_MS = 15_000;
 /** As long as api/account.ts welcomes a new account. */
@@ -163,8 +165,7 @@ export async function updateProfile(id: string, values: ProfileFormValues): Prom
     .from('profiles')
     .update({
       username: values.username,
-      display_name: values.displayName,
-      visibility: values.visibility
+      display_name: values.displayName
     })
     .eq('id', id)
     .select(PROFILE_COLUMNS)
@@ -173,6 +174,19 @@ export async function updateProfile(id: string, values: ProfileFormValues): Prom
     throw new AccountError(status, profileErrorCode(error), 'The profile was not saved');
   }
   // RLS answers a suspended or banned user with "no such row" instead of an error.
+  if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
+  return profileRowSchema.parse(data);
+}
+
+export async function updateVisibility(id: string, visibility: Visibility): Promise<ProfileRow> {
+  const supabase = await getSupabase();
+  const { data, error, status } = await supabase
+    .from('profiles')
+    .update({ visibility })
+    .eq('id', id)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+  if (error) throw new AccountError(status, 'failed', 'Who sees the profile was not saved');
   if (!data) throw new AccountError(403, 'notActive', 'The account is not active');
   return profileRowSchema.parse(data);
 }
