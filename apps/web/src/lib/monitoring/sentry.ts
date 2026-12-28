@@ -30,7 +30,11 @@ export function start(dsn: string): void {
       urlQueryParams: false
     },
     // Page-load spans carry Web Vitals (LCP, INP, CLS) to Sentry's performance view.
-    integrations: [browserTracingIntegration()],
+    // Without BrowserSession: it reports every visit, and the privacy page promises only a sample.
+    integrations: defaults => [
+      ...defaults.filter(({ name }) => name !== 'BrowserSession'),
+      browserTracingIntegration()
+    ],
     tracesSampleRate: tracesSampleRate(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE),
     beforeBreadcrumb: (breadcrumb: Breadcrumb) => scrubBreadcrumb(breadcrumb),
     beforeSend: (event: ErrorEvent) => scrubEvent(event),
