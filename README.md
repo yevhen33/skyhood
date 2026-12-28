@@ -7,7 +7,7 @@ to wear. No API key needed.
 
 ## Quick start
 
-Requires Node.js ≥ 22.22.
+Requires Node.js 24, the version that CI and Vercel use too (`engines`).
 
 ```bash
 npm install
@@ -44,14 +44,20 @@ The repository uses npm workspaces: the app is in `apps/web`, the shared design 
 
 ### Database
 
-Accounts (#73) are in progress: `supabase/` holds the database, and there is no hosted project yet. Weather and news don't need it.
+Accounts (#73) are in progress: `supabase/` holds the database. There are two hosted projects, both in the EU: `skyhood` for production and `skyhood-test` for the test site. Weather and news don't need it.
 
 `npm run db:start` runs it in Docker on ports 553xx, with Studio at http://localhost:55323. Each change is a new file from `npx supabase migration new <name> </dev/null` (without the redirect the command can wait for input); apply it with `npm run db:reset`, which also erases local data.
+
+After a merge into `develop`, once CI is green, `.github/workflows/migrate.yml` applies new migrations to the test project. It needs a GitHub environment `test`, with the secret `SUPABASE_DB_URL`: the **Session pooler** address from **Connect** in Supabase, with the database password in it (GitHub's machines can't reach the direct address over IPv6). Limit the environment to the branch `develop` before adding the secret: GitHub creates a missing environment without limits, and then a workflow on any branch could read it. The test site is deployed a few minutes earlier than its database, so a migration must also work with the code before and after it: add first, remove in a later pull request. Never change a migration that has been merged; write a new one. When two open pull requests replace the same function, give the one merged last the later date, or the test project keeps the older version.
+
+Production gets its migrations by hand, after a release: **Actions → Migrate the production database → Run workflow** on `main`. It only lists what is new until **apply** is ticked. It needs a GitHub environment `production`, limited to the branch `main` before the secret is added, with its own `SUPABASE_DB_URL`.
+
+A free Supabase project pauses after 7 days without activity, so `.github/workflows/keep-awake.yml` queries each hosted one daily. A failed run means that a database doesn't answer: a paused one is resumed in the Supabase dashboard.
 
 - `profiles`: username, display name (at first the one from Google), avatar (a key of our own picture, empty for initials) and visibility. Created with the account, deleted with it. The email stays in Supabase Auth
 - `user_access`: role (`user`, `moderator`, `admin`) and status (`active`, `suspended` until a date, `banned`). Users can read their own row; nobody can change it through the API
 - `friend_requests`, `friendships`, `blocks`, `profile_hidden_from`: each user sees only their own rows. Deleting a row declines or cancels a request, ends a friendship, unblocks or stops hiding
-- Functions for the app: `search_people` (start of a username, at most 10 results, 30 a minute and 500 a day), `send_friend_request` (30 a day; accepts if the other person asked first), `accept_friend_request`, `block_person` and `my_people` (friends, requests, blocked and hidden-from people with their names). A person who is hidden, blocked, banned or unknown gives the same `person_not_found`
+- Functions for the app: `count_search`, then `search_people` with the same text, within a minute (start of a username, at most 10 results, 30 a minute and 500 a day; counted in a call of its own, because a caller can make a call that returns rows fail, which undoes the count), `send_friend_request` (30 a day; accepts if the other person asked first), `accept_friend_request`, `block_person` and `my_people` (friends, requests, blocked and hidden-from people with their names). A person who is hidden, blocked, banned or unknown gives the same `person_not_found`. `send_friend_request` and `report_person` return a refusal instead of raising it, so that an ordinary refused attempt counts too
 - Online status (#143): each person tracks on a private Realtime channel `presence:<id>:<epoch>` while Skyhood is open in a tab in use, and friends listen there. Policies on `realtime.messages` let only the owner track and only allowed friends listen, both ways: a friend sees you only if you both show your status to each other. `profiles.presence` (`friends`, `chosen`, `nobody`) and `presence_chosen` keep the setting, changed through `set_presence`; `presence_friends` lists the channels the caller may join. Realtime checks the policies only on join and token refresh, so taking a right away moves channels to a new epoch: changing the setting, unfriending, blocking, hiding the profile and suspending or banning; clients read their channels again every minute. Nothing about being online is stored, so there is no "last seen". Production needs **Realtime → Settings → Allow public access to channels** turned off
 - `reports`: reasons and notes for moderators. Users send them with `report_person` (10 a day) and can't read them. A report is open, in progress (taken by a staff member) or closed with a decision and a reason
 - Moderation (#75): staff call `take_reports`, `close_reports` (no violation, hide the name, suspend for 1, 7 or 30 days, ban), `suspend_person`, `ban_person`, `lift_restriction`, `hide_name` and, admins only, `set_role` and `delete_person`. A moderator acts only on users, an admin also on moderators; nobody on themselves, and the last admin keeps the role and the account. Staff need a second factor (`aal2`) for any of it, including reading reports, profiles and access
@@ -59,13 +65,13 @@ Accounts (#73) are in progress: `supabase/` holds the database, and there is no 
 - A ban or suspension works at once for everything that goes through the database, also in open sessions; the session itself ends when its token expires (1 hour)
 - New tables and functions are private until a migration grants access. `supabase/tests` checks the rights of guests, users, moderators and admins
 
-To try accounts locally, at http://localhost:8008/account and `/account/friends` (nothing links to them yet; an invite link is `/account/friends?add=<username>`):
+To try accounts locally, at http://localhost:8008/account and `/account/friends` (from the button in the header; an invite link is `/account/friends?add=<username>`):
 
 1. In Google Cloud, create an OAuth client of type _Web application_ with the redirect URI `http://127.0.0.1:55321/auth/v1/callback`
 2. Put its `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env.local` in the repository root, then run `npm run db:stop` and `npm run db:start`
 3. Copy `VITE_SUPABASE_URL` (API URL), `VITE_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` there from `npx supabase status`, and restart `npm run dev`
 
-Without these variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it, and is the only code that uses the secret key. A hosted project also needs its `https://` origin in `connect-src` in `vercel.json`. Before sign-in opens to the public, the site needs terms of use with a minimum age.
+`VITE_ACCOUNTS_HIDDEN=true` hides the button in the header from everyone who isn't signed in, while `/account` works: for trying accounts on the live site first. Without the Supabase variables the pages don't exist and the Supabase client is never downloaded. `api/account.ts` deletes the account of the person who calls it. It uses the secret key, as do `api/contact.ts` (stores messages) and `api/push-check.ts` (weather warnings); nothing else does. A hosted project also needs its `https://` and `wss://` origins in `connect-src` in `vercel.json` (a test lists them). To run the permission tests on it: `npx supabase test db --remote=<project ref>`; they undo everything they write, but count rows, so run them while the project has no users.
 
 Appoint the first admin by hand, in the SQL editor:
 
@@ -90,7 +96,7 @@ Installed automatically by `npm install`.
 
 ### Performance budgets
 
-CI fails when the build goes over budget (`scripts/check-bundle-size.mjs`): initial JS ≤ 125 kB gzip, initial CSS ≤ 8 kB, forms chunk ≤ 20 kB. A Lighthouse job (`lighthouserc.json`, mobile, 3 runs) requires Performance ≥ 90, Accessibility ≥ 95, CLS < 0.1 and LCP < 3.5 s, and warns above the 2.5 s LCP target (simulated slow 4G with live weather APIs varies by ±0.1–0.3 s between runs, so the hard limit catches regressions rather than noise). Both post their numbers to the job summary.
+CI fails when the build goes over budget (`scripts/check-bundle-size.mjs`): initial JS ≤ 125 kB gzip, initial CSS ≤ 9 kB, forms chunk ≤ 20 kB. A Lighthouse job (`lighthouserc.json`, mobile, 3 runs) requires Performance ≥ 90, Accessibility ≥ 95, CLS < 0.1 and LCP < 3.5 s, and warns above the 2.5 s LCP target (simulated slow 4G with live weather APIs varies by ±0.1–0.3 s between runs, so the hard limit catches regressions rather than noise). Both post their numbers to the job summary.
 
 To stay within the budget, new pages and large features are lazy routes and bring their own texts: put them in `*.pages.ts` and read them with `usePageT()`, not in the main dictionaries, which every visitor downloads.
 
@@ -98,12 +104,12 @@ To stay within the budget, new pages and large features are lazy routes and brin
 
 Two branches deploy:
 
-| Branch              | Where                                                            | What gets there                                     |
-| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------- |
-| `develop` (default) | test site: https://skyhood-dev.vercel.app, behind Vercel sign-in | every merged pull request                           |
-| `main`              | production: https://skyhood.app                                  | releases: a pull request from `develop` into `main` |
+| Branch              | Where                                                    | What gets there                                     |
+| ------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| `develop` (default) | test site: https://dev.skyhood.app, open but not indexed | every merged pull request                           |
+| `main`              | production: https://skyhood.app                          | releases: a pull request from `develop` into `main` |
 
-Every pull request also gets its own preview. In Vercel, the production branch is `main`, and **Settings → Domains** assigns the free address to the Git branch `develop`. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
+Only these two branches are deployed (`git.deploymentEnabled` in each app's `vercel.json`): the free plan limits deployments per day, and every push used one for each app. Look at a pull request locally. To deploy another branch, allow it there in that branch. In Vercel, the production branch is `main`, and **Settings → Domains** assigns `dev.skyhood.app` to the Git branch `develop`, and **Settings → Deployment Protection → Exceptions** opens it to people without a Vercel account. Vercel itself lets search engines index such an address, so `vercel.json` sends `X-Robots-Tag: noindex` there. The address is also in the redirect URLs of the test site's Supabase project. Variables of the test site are **Preview** variables limited to `develop`; it should use its own Supabase project, never production's.
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 
@@ -117,16 +123,30 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 
 - **Shared links:** the address names the sender's language (`/uk/search/702550`, `/uk` for the home page). Links of the old kind (`?lang=uk`) still work. Bots get the title in that language from `api/city-preview.ts` and a picture with the city's name from `api/share-picture.ts`. After a design change, run `node scripts/generate-share-pictures.mjs` in `apps/web`.
 
-- **Contact form:** `api/contact.ts` stores each message in `contact_messages` when `VITE_SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set, and then emails the owner only a notice without the message (linking `SKYHOOD_ADMIN_URL`, if set). Without Supabase, or when storing fails, the message is emailed in full through Resend, as before.
-- **News:** `api/news.ts` combines earthquakes (USGS), storms and volcanoes (NASA EONET), floods, wildfires and droughts (GDACS) and the El Niño status (NOAA) into one list, without keys or settings. GDACS data is under CC BY 4.0, and the page credits it: `docs/permissions/gdacs.md`. Vercel's CDN keeps the answer for 15 minutes, so visitors rarely reach the sources. If one source fails, the list says which is missing. The importance rules are constants at the top of the file; the reasons are in #67 and #121. With Supabase set, it also reads the staff's decisions (`public_news_decisions`: event ids only, within 2 seconds): hidden events are left out and up to 3 pinned ones come first, so a decision reaches visitors within the 15 minutes of the cache. Without an answer from Supabase the news goes out as it is and is cached for 2 minutes. `npm run dev` serves it too, `npm run preview` doesn't.
-- **Contact forms:** `api/contact.ts` sends submissions by email through [Resend](https://resend.com). Set `RESEND_API_KEY` and `CONTACT_EMAIL_TO` (server-only; never prefix them with `VITE_`). Without a verified domain, `CONTACT_EMAIL_TO` must be the address of your Resend account; with one, set `CONTACT_EMAIL_FROM` too. Unset, the forms show an error. `npm run dev` serves the function locally with the values from `.env.local` in the repository root; `npm run preview` doesn't. The function checks the origin, size and fields and has a honeypot, but doesn't limit how often it's called: add a rate limit for `/api/contact` in the Vercel project's Firewall (the Hobby plan includes one such rule).
+- **Precipitation map:** `api/rain-map.ts` lists the hours and `api/rain-tile.ts` draws a tile from the ECMWF IFS model (about 9 km, hourly) in Open-Meteo's open data on AWS, without keys. The tiles exist for zoom 3 only and never change, so Vercel's CDN keeps them for two days; a new one takes 4 small requests. Files hold the sum of the hour that ends at their time, so an hour is read from the file of the next. `@openmeteo/file-reader` is under GPL-2.0 and must stay on the server (a test checks it). The base map is OpenFreeMap through MapLibre, loaded only when someone scrolls to the map; disputed borders are left out. The forecast mixes several models, so the two can differ. `npm run dev` serves it too, `npm run preview` doesn't.
+- **News:** `api/news.ts` combines earthquakes (USGS), storms and volcanoes (NASA EONET), floods, wildfires and droughts (GDACS) and the El Niño status (NOAA) into one list, without keys or settings. GDACS data is under CC BY 4.0, and the page credits it: `docs/permissions/gdacs.md`. Vercel's CDN keeps the answer for 15 minutes, so visitors rarely reach the sources. If one source fails, the list says which is missing. The importance rules are constants at the top of the file; the reasons are in #67 and #121. With Supabase set, it also reads the staff's decisions (`public_news_decisions`: event ids only, within 2 seconds): hidden events are left out and up to 3 pinned ones come first, so a decision reaches visitors after the 15 minutes of the cache. With few visitors it takes up to 75: an old list is still answered for an hour while it's being renewed. Without an answer from Supabase the news goes out as it is and is cached for 2 minutes. `npm run dev` serves it too, `npm run preview` doesn't.
+- **Contact forms:** `api/contact.ts` stores each message in `contact_messages` when `VITE_SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set, and then emails the owner only a notice without the message (linking `SKYHOOD_ADMIN_URL`, if set). Without Supabase, or when storing fails, the message is emailed in full. Emails go through [Resend](https://resend.com): set `RESEND_API_KEY` and `CONTACT_EMAIL_TO` (server-only; never prefix them with `VITE_`). Without a verified domain, `CONTACT_EMAIL_TO` must be the address of your Resend account; with one, set `CONTACT_EMAIL_FROM` too. Unset, the forms show an error. `npm run dev` serves the function locally with the values from `.env.local` in the repository root; `npm run preview` doesn't. The function checks the origin, size and fields and has a honeypot. It takes 5 messages in 10 minutes and 8 a day from one visitor, and 20 an hour and 80 a day from everyone (`src/lib/contactLimit.ts`), on any host. Visitors are told apart by the last address in `X-Forwarded-For`, as on Vercel; on a host with more proxies in front, or none, set their number in `CONTACT_TRUSTED_PROXIES`. The visitor's address is only kept in memory, so that count starts again with each copy of the function; the total is also kept by the database. A rate limit for `/api/contact` in the Vercel project's Firewall is a useful extra: it stops a flood before the function runs.
+- **Account emails:** `api/account.ts` sends a welcome email after the first sign-in and a confirmation after an account is deleted, through the same Resend account. They need `RESEND_API_KEY` and a sender on a verified domain in `CONTACT_EMAIL_FROM`; without them nothing is sent and accounts work the same. Consent to news by email is stored in `newsletter_consents`.
+- **Queued emails:** when staff suspend, block or delete an account, or an admin starts a newsletter, the emails wait in the database. `private.request_emails` calls `api/send-emails.ts` at once and, while anything waits, every 10 minutes. It uses the address and the secret of the weather warnings below (`push_check_url`, `push_check_secret`, `PUSH_CHECK_SECRET`), so set those up even without push keys; without them nothing is sent. Resend's free plan sends 100 emails a day, so at most 50 of them are news (`private.newsletter_quota_left`). `api/unsubscribe.ts` withdraws the consent by the key in each email, also from the mail app's own button.
+
+- **Weather warnings:** people with an account can get push notifications about dangerous weather in the cities they choose on the account page. Every hour a `pg_cron` job calls `api/push-check.ts`, which reads the forecasts and sends them. To set it up:
+  1. Run `npx web-push generate-vapid-keys` and set `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Changing them later cuts off every subscribed browser
+  2. Set `PUSH_CHECK_SECRET` to a long random text, next to `VITE_SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and deploy
+  3. In the SQL editor of the Supabase project, put the address and the same secret into Vault:
+
+     ```sql
+     select vault.create_secret('https://<site>/api/push-check', 'push_check_url');
+     select vault.create_secret('<PUSH_CHECK_SECRET>', 'push_check_secret');
+     ```
+
+  Without the keys nobody is offered warnings, and without the Vault entries the job does nothing.
 
 - **Visit counts:** Vercel Web Analytics, without cookies (`src/lib/visits.ts`). Click **Enable** under _Analytics_ in the Vercel project first; its script exists from the next deployment on. Only Vercel's production build counts (`VITE_COUNT_VISITS`, `false` turns it off). The browser reports the type of page (`/search/[id]`), never the city, query strings or usernames. The free plan has 50,000 page views a month and shows the last month. The privacy page describes it only in builds where it's on.
 - **Error reporting (optional):** set `VITE_SENTRY_DSN` to send uncaught errors, error-boundary crashes and unexpected query errors (e.g. an API that changed shape) to Sentry, plus Web Vitals for a sample of visits (`VITE_SENTRY_TRACES_SAMPLE_RATE`, default 0.1). Unset, Sentry isn't even downloaded. Events are scrubbed in the browser: no user or IP, cookies, headers or query strings (which hold coordinates and search text), and no console breadcrumbs. Also enable _Prevent storing of IP addresses_ in the Sentry project. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, hidden source maps are uploaded and then deleted from `dist/`, so they are never served. The privacy page lists Sentry only in builds where it's enabled. See `.env.example`.
 
 ### Admin panel
 
-`apps/admin` is a separate Next.js app for moderators and admins (#75), with its own Vercel project: **Root Directory** `apps/admin`, framework Next.js, the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and its address in the Supabase project's redirect URLs (`https://<admin address>/auth/callback`).
+`apps/admin` is a separate Next.js app for moderators and admins (#75), with its own Vercel project: **Root Directory** `apps/admin` (`vercel.json` there installs from the root: on its own Vercel leaves out the root's tools, and `husky` fails), the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and its address in the Supabase project's redirect URLs (`https://<admin address>/auth/callback`).
 
 - **Sign-in:** Google, then a code from an authenticator app (TOTP). The first time, staff scan a QR code to add it. Without the second factor the database refuses staff everything, so the panel can't be opened with a stolen password alone
 - **Who gets in:** `src/proxy.ts` checks every request: guests go to `/sign-in`, signed-in people who aren't active moderators or admins to `/no-access`, staff without the second factor to `/mfa`. The database checks the role and the factor again on every call (#168)
@@ -137,6 +157,7 @@ The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/w
 - **Action log** (`/log`): every entry of `moderation_actions`, newest first, 50 per page. Filters by staff member, person (username), action and dates live in the address, so a filtered view can be shared; the user card links to its person's log. The panel only reads: staff have no write access to the log, and not even the database owner can change it
 - **News** (`/news`): the events of the site's `/api/news` (address in `SKYHOOD_WEB_URL`), with Pin, Hide and Unpin, and the hidden ones with Bring back. Every decision needs a reason, goes through `pin_news_event`, `hide_news_event` or `clear_news_decision` and is logged; `news_decisions` keeps the event id, a title and who decided
 - **Messages** (`/messages`, admins only, since they hold email addresses): feedback and ideas from the contact forms in the tabs New, Read and Archive, with Reply (mailto), Keep and Delete. `contact_messages` is written only by `api/contact.ts` with the secret key; a daily `pg_cron` job deletes messages 90 days after arrival unless an admin kept them, and a kept one stays until deleted
+- **Newsletter** (`/newsletter`, admins only): one draft in three languages. "Send to everyone" works only after a test of exactly the same texts has reached the admin, goes only to people who turned the news on, and can't be stopped. The list shows how many were sent
 - **Locally:** `npm run db:start`, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (or the `VITE_` ones) from `npx supabase status` into `.env.local`, then `npm run admin`. Google sign-in needs the OAuth client from "Database" above. Make yourself an admin with the SQL there
 
 If a deployment breaks production, follow `docs/rollback.md`.
@@ -145,11 +166,11 @@ If a deployment breaks production, follow `docs/rollback.md`.
 
 ## Features
 
-1. **Home**: weather where you are (browser geolocation): now, the next 24 hours, 14 days with details of each, air quality and pollen, sunrise and sunset. One line says when rain or snow starts or ends, another what to wear and take along, a third the best time for a walk. The sky behind it follows the weather and the time of day. If you deny location access, it falls back to Kyiv and tells you why.
+1. **Home**: weather where you are (browser geolocation): now, the next 24 hours, 14 days with details of each, air quality and pollen, sunrise and sunset. One line says when rain or snow starts or ends, another what to wear and take along, a third the best time for a walk. The sky behind it follows the weather and the time of day. If you deny location access, it shows your first favorite city, or else the main city of your time zone, or else Kyiv, and tells you why.
 2. **Search**: city autocomplete from the 2nd character, with keyboard navigation (↑/↓/Enter/Esc). A panel under the header field on desktop, a full screen on phones (`/search`). Favorite and recent cities show their current temperatures; favorites can be reordered and removed, with Undo.
 3. **City page** (`/search/:id`): the same screen for a city, which can be added to favorites.
-4. **News**: strong earthquakes, hurricanes and volcanic eruptions around the world, with a filter kept in the address, and the state of El Niño. Titles are in the user's language; place names stay in English, as the sources give them. It can show only events around the user or a saved city; the distance is computed in the browser, so no coordinates are sent. The weather screen has a card when something important happened nearby. The last list opens offline and says how old it is.
-5. **About**: what the app does, GitHub links and two collapsible forms (feedback and ideas) with validation, emailed to the site owner by the `api/contact.ts` function. Nothing is stored.
+4. **News**: strong earthquakes, hurricanes, volcanic eruptions, floods, wildfires and droughts around the world, with a filter kept in the address, and the state of El Niño. Titles are in the user's language; place names stay in English, as the sources give them. It can show only events around the user or a saved city; the distance is computed in the browser, so no coordinates are sent. The weather screen has a card when something important happened nearby. The last list opens offline and says how old it is.
+5. **About**: what the app does, GitHub links and two collapsible forms (feedback and ideas) with validation. With Supabase set, the `api/contact.ts` function stores the messages for the admin panel and deletes them after 90 days unless an admin keeps them; without it, it emails them to the site owner.
 6. **Light / dark / system theme**: remembered in `localStorage` and applied before first paint, with no flash.
 7. **English, Ukrainian and Russian**: the first visit follows the browser language (English if the app doesn't have it); the choice in the header's settings is remembered in `localStorage` (`skyhood:language`). Dates, numbers, units, weather descriptions and city names (Open-Meteo and BigDataCloud are asked for the same language) all follow it. English ships in the main bundle; the other dictionaries are separate chunks, and the one needed is loaded before the first render. Texts of the News, About, Privacy, Terms and 404 pages (`en.pages.ts`, `uk.pages.ts`, `ru.pages.ts`) load with those pages.
 8. **Installable and offline-ready (PWA)**: a service worker (`vite-plugin-pwa`) precaches the app shell; API responses are cached network-first as an offline fallback. The last forecasts are persisted (`skyhood:query-cache`, 24 h, reset on every new build), so they open instantly and offline. A toast offers to reload when a new version is deployed. The service worker only runs in production builds (`npm run build && npm run preview`).
@@ -183,7 +204,7 @@ src/
   app/          App shell, routes, QueryClient
   components/   UI components (one folder each: .tsx + tests)
   hooks/        Data hooks (react-query), theme, language, debounce
-  i18n/         Languages and the en / ru message dictionaries (ru is typed against en)
+  i18n/         Languages and the en / uk / ru message dictionaries (uk and ru are typed against en)
   lib/          Pure helpers: formatting, WMO weather codes, geolocation, storage
   pages/        Route components (lazy-loaded except Home)
   store/        Zustand stores: theme, language, units, places
@@ -194,4 +215,5 @@ src/
 ## Data sources
 
 - Weather and geocoding: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
+- Precipitation map: ECMWF IFS (CC BY 4.0) through Open-Meteo; base map [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © OpenStreetMap contributors (ODbL)
 - City name from coordinates: [BigDataCloud](https://www.bigdatacloud.com/) client-side reverse geocoding

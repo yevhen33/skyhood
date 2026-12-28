@@ -1,5 +1,5 @@
 import 'server-only';
-import { isPersonId, nextDay, type LogFilters } from './logFilters';
+import { isPersonId, isUsername, nextDay, type LogFilters } from './logFilters';
 import { createClient } from './supabase/server';
 import { startOfDay } from './time';
 
@@ -79,6 +79,8 @@ export async function loadLogPage(filters: LogFilters): Promise<LogPage> {
   if (filters.person !== undefined) {
     if (isPersonId(filters.person)) {
       personId = filters.person;
+    } else if (!isUsername(filters.person)) {
+      return { rows: [], nextBefore: null, personUnknown: true };
     } else {
       const { data, error } = await supabase
         .from('profiles')

@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Button, Dialog } from '@skyhood/ui';
+import { useQuery } from '@tanstack/react-query';
+import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
+import { canRelay, loadIceServers } from '../../api/iceServers';
+import { loadConnections } from '../../api/people';
+import { watchSignedInUser } from '../../api/presence';
+import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
+import { useT } from '../../i18n';
+import { personName } from '../../lib/peopleSchema';
+import { openChatChannel } from '../../lib/chatChannel';
+import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
+import { useChatStore, type Outgoing } from '../../store/chatStore';
+import { useChatPrefsStore } from '../../store/chatPrefsStore';
+import { Icon } from '../Icon/Icon';
+import { ToastArea } from '../ToastArea/ToastArea';
+import { ChatBubble } from './ChatBubble';
+import { ChatConnection } from './ChatConnection';
+import { ChatWindow } from './ChatWindow';
+
+/** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
+const WAIT_MS = 30_000;
+/** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
+const RESOLVED_MS = 6_000;
+/** A connection that isn't made by then never will be: the friend has left or can't be reached. */
+const CONNECT_MS = 30_000;
+/** A dropped connection has this long to come back before the chat ends. */
+const RECONNECT_MS = 20_000;
+
+/**
+ * Listens for chat asks on the user's own private channel and shows them, and tracks the user's own
+ * ask to a friend (#316, part of #76). Loaded by the layout only when signed in and the chat
+ * experiment is on. Nothing here is stored: everything lives in memory and is gone when the tab is.
+ */
+export default function ChatInbox(): ReactElement | null {
+  const t = useT().chat;
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => watchSignedInUser(setMe), []);
+
+  const incoming = useChatStore(state => state.incoming);
+  const outgoing = useChatStore(state => state.outgoing);
+  const connectedWith = useChatStore(state => state.connectedWith);
+  const role = useChatStore(state => state.role);
+  const status = useChatStore(state => state.status);
+  const safetyCode = useChatStore(state => state.safetyCode);
+  const receiveRequest = useChatStore(state => state.receiveRequest);
+  const receiveResponse = useChatStore(state => state.receiveResponse);
+  const receiveCancel = useChatStore(state => state.receiveCancel);
+  const setStatus = useChatStore(state => state.setStatus);
+  const setSafetyCode = useChatStore(state => state.setSafetyCode);
+  const attachChannel = useChatStore(state => state.attachChannel);
+  const receiveMessage = useChatStore(state => state.receiveMessage);
+  const receivePhoto = useChatStore(state => state.receivePhoto);
+  const markPeerTyping = useChatStore(state => state.markPeerTyping);
+  const markSeen = useChatStore(state => state.markSeen);
+  const minimized = useChatStore(state => state.minimized);
+  const minimize = useChatStore(state => state.minimize);
+  const answer = useChatStore(state => state.answer);
+  const withdraw = useChatStore(state => state.withdraw);
+  const expireOutgoing = useChatStore(state => state.expireOutgoing);
+  const clearOutgoing = useChatStore(state => state.clearOutgoing);
+  const clearIncoming = useChatStore(state => state.clearIncoming);
+  const closeConnected = useChatStore(state => state.closeConnected);
+  const leaveUnconnected = useChatStore(state => state.leaveUnconnected);
+  const endChat = useChatStore(state => state.endChat);
+  const endChatWith = useChatStore(state => state.endChatWith);
+  const rememberPartner = useChatStore(state => state.rememberPartner);
+  const reset = useChatStore(state => state.reset);
+
+  const sessionRef = useRef<PeerSession | null>(null);
+  // Signals that arrive before the session is created wait here, then are delivered in order.
+  const pendingSignalsRef = useRef<PeerSignal[]>([]);
+
+  // Warm the ICE-server cache so a connection can read it without waiting (#320).
+  useEffect(() => {
+    void loadIceServers();
+  }, []);
+
+  // Listen on the inbox while signed in; forget everything when the user leaves.
+  useEffect(() => {
+    if (me === null) {
+      reset();
+      return;
+    }
+    // Somebody else signed in, perhaps in another tab: nothing of the first person's chats is theirs.
+    if (useChatStore.getState().me !== me) reset();
+    useChatStore.setState({ me });
+    return watchChatInbox(me, {
+      onRequest: receiveRequest,
+      onResponse: receiveResponse,
+      onCancel: receiveCancel,
+      // Connection setup only reaches the session for the friend it is from. If the session isn't
+      // ready yet, hold the signal and deliver it once it is, so an early offer is never lost.
+      onSignal: (from, signal) => {
+        if (useChatStore.getState().connectedWith !== from) return;
+        if (sessionRef.current) sessionRef.current.deliver(signal);
+        else pendingSignalsRef.current.push(signal);
+      }
+    });
+  }, [me, receiveRequest, receiveResponse, receiveCancel, reset]);
+
+  // Open the direct WebRTC connection once an ask is accepted (#317).
+  useEffect(() => {
+    if (connectedWith === null || role === null) return;
+    if (!peerConnectionSupported()) {
+      setStatus('failed');
+      return;
+    }
+    const friend = connectedWith;
+    let cancelled = false;
+    pendingSignalsRef.current = [];
+
+    // Wait for the ICE servers first, so a relay-only connection actually has a TURN server. The
+    // relay preference is read here, at the start, so toggling it never disturbs a live chat.
+    void loadIceServers().finally(() => {
+      if (cancelled) return;
+      const { relayOnly } = useChatPrefsStore.getState();
+      // Never directly instead: that would show the address the user wanted to hide.
+      if (relayOnly && !canRelay()) {
+        setStatus('failed');
+        return;
+      }
+      const session = startPeerSession({
+        role,
+        send: signal => void signalPeer(friend, signal),
+        relayOnly,
+        onStatus: setStatus,
+        onSafetyCode: setSafetyCode,
+        // Wire the open data channel to the conversation (#318).
+        onChannel: channel =>
+          attachChannel(
+            openChatChannel(channel, {
+              onOpen: () => setStatus('connected'),
+              onText: receiveMessage,
+              onPhoto: receivePhoto,
+              onTyping: markPeerTyping,
+              onSeen: markSeen,
+              onEnd: closeConnected,
+              onClose: () => setStatus('closed')
+            })
+          )
+      });
+      sessionRef.current = session;
+      // Deliver anything that arrived while the ICE servers were loading.
+      for (const signal of pendingSignalsRef.current) session.deliver(signal);
+      pendingSignalsRef.current = [];
+    });
+
+    return () => {
+      cancelled = true;
+      sessionRef.current?.close();
+      sessionRef.current = null;
+      pendingSignalsRef.current = [];
+    };
+  }, [
+    connectedWith,
+    role,
+    setStatus,
+    setSafetyCode,
+    attachChannel,
+    receiveMessage,
+    receivePhoto,
+    markPeerTyping,
+    markSeen,
+    closeConnected
+  ]);
+
+  useEffect(() => {
+    if (connectedWith === null || status !== 'connecting') return;
+    const timer = setTimeout(() => setStatus('failed'), CONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [connectedWith, status, setStatus]);
+
+  // A dropped connection ends the chat if it doesn't come back in time (#319).
+  useEffect(() => {
+    if (status !== 'reconnecting') return;
+    const timer = setTimeout(closeConnected, RECONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [status, closeConnected]);
+
+  // Names are fetched only while something is on screen; the cache is shared with the friends page.
+  const active = incoming ?? outgoing?.to ?? connectedWith;
+  const connections = useQuery({
+    queryKey: [...PEOPLE_QUERY_KEY, me],
+    queryFn: loadConnections,
+    enabled: me !== null && active !== null
+  });
+  // For the friends page, in case this person removes the user from their friends.
+  const partner = connections.data?.find(({ id }) => id === connectedWith);
+  useEffect(() => {
+    if (connectedWith === null) return;
+    if (partner) rememberPartner(partner);
+    else if (useChatStore.getState().lastPartner?.id !== connectedWith)
+      rememberPartner({ id: connectedWith, username: null, display_name: null });
+  }, [connectedWith, partner, rememberPartner]);
+  const nameOf = (id: string): string => {
+    const person = connections.data?.find(({ id: friend }) => friend === id);
+    return person ? personName(person) : t.someone;
+  };
+
+  // Blocked, perhaps in another tab: that ends the chat with them. Only by a fresh list: an old one
+  // may still have a block that was lifted in another tab.
+  const isBlocked =
+    connections.isSuccess &&
+    connections.fetchStatus === 'idle' &&
+    connections.data.some(({ id, relation }) => id === connectedWith && relation === 'blocked');
+  useEffect(() => {
+    if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
+  }, [isBlocked, connectedWith, endChatWith]);
+
+  // The user's own ask runs out of time.
+  useEffect(() => {
+    if (outgoing?.status !== 'pending') return;
+    const timer = setTimeout(expireOutgoing, WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [outgoing, expireOutgoing]);
+
+  // A resolved ask clears itself after a moment.
+  useEffect(() => {
+    if (!outgoing || outgoing.status === 'pending') return;
+    const timer = setTimeout(clearOutgoing, RESOLVED_MS);
+    return () => clearTimeout(timer);
+  }, [outgoing, clearOutgoing]);
+
+  // An unanswered incoming ask disappears.
+  useEffect(() => {
+    if (incoming === null) return;
+    const timer = setTimeout(clearIncoming, WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [incoming, clearIncoming]);
+
+  return (
+    <>
+      {/* An ask needs an explicit choice: the overlay can't decline it (#76). */}
+      <Dialog
+        open={incoming !== null}
+        onClose={() => void answer(false)}
+        dismissible={false}
+        title={incoming ? t.request.title(nameOf(incoming)) : ''}>
+        {incoming && (
+          <>
+            <p className="text-text-secondary">{t.request.text}</p>
+            <div className="flex gap-3">
+              <Button variant="secondary" className="flex-1" onClick={() => void answer(false)}>
+                {t.request.decline}
+              </Button>
+              <Button className="flex-1" onClick={() => void answer(true)}>
+                {t.request.accept}
+              </Button>
+            </div>
+          </>
+        )}
+      </Dialog>
+
+      {connectedWith && (
+        // The overlay can't close a chat; the header button minimizes it, and "End" ends it.
+        <Dialog
+          open={!minimized}
+          onClose={minimize}
+          dismissible={false}
+          title={t.connected.title(nameOf(connectedWith))}
+          closeLabel={t.window.minimize}
+          closeIcon={<Icon name="chevron-down" />}
+          hasOwnScroll>
+          {status === 'connected' || status === 'reconnecting' ? (
+            <ChatWindow
+              friendName={nameOf(connectedWith)}
+              safetyCode={safetyCode}
+              reconnecting={status === 'reconnecting'}
+              onEnd={endChat}
+            />
+          ) : (
+            <ChatConnection status={status} onClose={leaveUnconnected} />
+          )}
+        </Dialog>
+      )}
+
+      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
+
+      <ToastArea>
+        <div role="status">
+          {outgoing && (
+            <div className="pointer-events-auto mt-2 flex items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-sm text-text shadow-popover">
+              <p>{outgoingText(outgoing, nameOf, t)}</p>
+              {outgoing.status === 'pending' && (
+                <Button variant="text" onClick={() => void withdraw()}>
+                  {t.outgoing.cancel}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </ToastArea>
+    </>
+  );
+}
+
+type ChatText = ReturnType<typeof useT>['chat'];
+
+function outgoingText(outgoing: Outgoing, nameOf: (id: string) => string, t: ChatText): string {
+  const name = nameOf(outgoing.to);
+  switch (outgoing.status) {
+    case 'pending':
+      return t.outgoing.waiting(name);
+    case 'declined':
+      return t.outgoing.declined(name);
+    case 'timeout':
+      return t.outgoing.timeout(name);
+    case 'unavailable':
+      return t.outgoing.unavailable(name);
+    case 'too_many':
+      return t.outgoing.tooMany;
+  }
+}

@@ -1,4 +1,6 @@
 import vercelConfig from '../../vercel.json';
+import { ARCHIVE_URL } from '../api/archive';
+import { BASE_MAP_ORIGIN } from '../components/RainMap/mapStyle';
 import {
   FORECAST_URL,
   AIR_QUALITY_URL,
@@ -27,10 +29,12 @@ describe('production security headers (vercel.json)', () => {
     const connectSrc = cspDirective('connect-src');
     for (const url of [
       FORECAST_URL,
+      ARCHIVE_URL,
       GEOCODING_SEARCH_URL,
       GEOCODING_GET_URL,
       AIR_QUALITY_URL,
-      REVERSE_GEOCODE_URL
+      REVERSE_GEOCODE_URL,
+      BASE_MAP_ORIGIN
     ]) {
       expect(connectSrc).toContain(new URL(url).origin);
     }
@@ -41,6 +45,27 @@ describe('production security headers (vercel.json)', () => {
     for (const host of ['*.ingest.sentry.io', '*.ingest.us.sentry.io', '*.ingest.de.sentry.io']) {
       expect(connectSrc).toContain(`https://${host}`);
     }
+  });
+
+  it('allows each Supabase project over https and wss (online status), and no other', () => {
+    const supabase = cspDirective('connect-src').filter(source => source.includes('supabase'));
+    const hosts = [
+      // skyhood, for production.
+      'qmqnhhxcvhemvghydgda.supabase.co',
+      // skyhood-test, for the test site.
+      'ezixlxmyyfpfaotkmxwu.supabase.co'
+    ];
+    expect(supabase).toEqual(hosts.flatMap(host => [`https://${host}`, `wss://${host}`]));
+  });
+
+  it('allows blob: images, for photos received over the chat (#321)', () => {
+    expect(cspDirective('img-src')).toContain('blob:');
+  });
+
+  it('keeps camera and microphone switched off (the chat needs neither; #322)', () => {
+    const policy = globalHeader('Permissions-Policy') ?? '';
+    expect(policy).toContain('camera=()');
+    expect(policy).toContain('microphone=()');
   });
 
   it('keeps scripts same-origin with no inline or eval escape hatches', () => {
@@ -83,4 +108,17 @@ describe('production security headers (vercel.json)', () => {
     // Pages still revalidate on every load.
     expect(cacheRules.some(rule => new RegExp(`^${rule.source}$`).test('/about'))).toBe(true);
   });
+});
+
+it('keeps the test site, and only it, out of search engines', () => {
+  const rules = vercelConfig.headers.filter(rule =>
+    rule.headers.some(header => header.key === 'X-Robots-Tag')
+  );
+  expect(rules).toEqual([
+    {
+      source: '/(.*)',
+      has: [{ type: 'host', value: 'dev.skyhood.app' }],
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+    }
+  ]);
 });

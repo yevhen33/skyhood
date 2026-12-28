@@ -7,26 +7,46 @@ export function stripQuery(url: string): string {
   return end === -1 ? url : url.slice(0, end);
 }
 
+/** The address of a city's page tells which city someone looks at. */
+function hideCity(text: string): string {
+  return text.replace(/(\/search\/)[^/?#\s]+/g, '$1[id]');
+}
+
+/**
+ * Sentry describes an element with its labels, and ours name friends and cities. Everything from the
+ * first label on goes: a label can hold any character, so its end can't be found.
+ */
+function cutLabels(text: string): string {
+  return text.replace(/\[(?:aria-label|title|alt|name|type)=.*$/s, '');
+}
+
+const scrubUrl = (url: string): string => hideCity(stripQuery(url));
+
 export interface BreadcrumbLike {
   category?: string;
   message?: string;
   data?: Record<string, unknown>;
 }
 
-/** Drops console breadcrumbs and strips query strings from request breadcrumbs. */
+/** Drops console breadcrumbs, labels of clicked elements, query strings and cities. */
 export function scrubBreadcrumb<T extends BreadcrumbLike>(breadcrumb: T): T | null {
   // Console output can include anything the app logged, form data included.
   if (breadcrumb.category === 'console') return null;
-  if (!breadcrumb.data) return breadcrumb;
+  const scrubbed: T = { ...breadcrumb };
+  if (breadcrumb.category?.startsWith('ui.') && breadcrumb.message !== undefined) {
+    scrubbed.message = cutLabels(breadcrumb.message);
+  }
+  if (!breadcrumb.data) return scrubbed;
 
   const data = { ...breadcrumb.data };
   for (const key of ['url', 'from', 'to']) {
-    if (typeof data[key] === 'string') data[key] = stripQuery(data[key]);
+    if (typeof data[key] === 'string') data[key] = scrubUrl(data[key]);
   }
-  return { ...breadcrumb, data };
+  return { ...scrubbed, data };
 }
 
 export interface EventLike {
+  transaction?: string;
   request?: {
     url?: string;
     query_string?: unknown;
@@ -36,7 +56,7 @@ export interface EventLike {
   };
   user?: unknown;
   breadcrumbs?: BreadcrumbLike[];
-  contexts?: { culture?: Record<string, unknown> } & Record<string, unknown>;
+  contexts?: Record<string, unknown>;
 }
 
 /**
@@ -45,18 +65,18 @@ export interface EventLike {
  */
 const NO_USER = { geo: {} };
 
-/** No user or location, no cookies or headers, no query strings, scrubbed breadcrumbs. */
+/** No user or location, no cookies or headers, no query strings or cities, scrubbed breadcrumbs. */
 export function scrubEvent<T extends EventLike>(event: T): T {
   const scrubbed: T = { ...event, user: NO_USER };
-  if (event.contexts?.culture) {
-    // The time zone tells the region the person is in.
-    const culture = { ...event.contexts.culture };
-    delete culture.timezone;
-    scrubbed.contexts = { ...event.contexts, culture };
+  if (event.transaction !== undefined) scrubbed.transaction = scrubUrl(event.transaction);
+  if (event.contexts) {
+    // The time zone and the locale tell the region the person is in.
+    scrubbed.contexts = { ...event.contexts };
+    delete scrubbed.contexts.culture;
   }
   if (event.request) {
     scrubbed.request = {
-      url: event.request.url === undefined ? undefined : stripQuery(event.request.url)
+      url: event.request.url === undefined ? undefined : scrubUrl(event.request.url)
     };
   }
   if (event.breadcrumbs) {
@@ -68,42 +88,34 @@ export function scrubEvent<T extends EventLike>(event: T): T {
 }
 
 export interface SpanLike {
-  /** Classic span JSON (spans inside transaction events). */
-  description?: string;
-  data?: Record<string, unknown>;
-  /** Streamed span JSON (beforeSendSpan). */
   name?: string;
   attributes?: Record<string, unknown>;
 }
 
 const URL_KEYS = new Set(['url', 'http.url', 'url.full']);
 const QUERY_KEYS = new Set(['http.query', 'url.query']);
+/** The region the person is in (time zone, locale), and details of the device and its connection. */
+const DROPPED_GROUPS = ['culture.', 'device.', 'network.connection.'];
 
-function scrubSpanFields(fields: Record<string, unknown> | undefined) {
-  if (!fields) return fields;
-  return Object.fromEntries(
-    Object.entries(fields)
-      .filter(([key]) => !QUERY_KEYS.has(key))
-      .map(([key, value]) => [
-        key,
-        URL_KEYS.has(key) && typeof value === 'string' ? stripQuery(value) : value
-      ])
-  );
+const isKept = (key: string): boolean =>
+  !QUERY_KEYS.has(key) && !DROPPED_GROUPS.some(group => key.startsWith(group));
+
+function scrubAttribute(key: string, value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  // Any of them can hold an element or a page: the slowest click, the largest picture, the page's name.
+  return URL_KEYS.has(key) ? scrubUrl(value) : hideCity(cutLabels(value));
 }
 
-/** Request spans (http.client) are named after the full URL, coordinates included. */
+/** Spans are named after a page, a request with its full URL, or an element. */
 export function scrubSpan<T extends SpanLike>(span: T): T {
   const scrubbed: T = { ...span };
-  if (span.description !== undefined) scrubbed.description = stripQuery(span.description);
-  if (span.name !== undefined) scrubbed.name = stripQuery(span.name);
-  if (span.data) scrubbed.data = scrubSpanFields(span.data);
-  if (span.attributes) scrubbed.attributes = scrubSpanFields(span.attributes);
-  return scrubbed;
-}
-
-/** Transaction events: the page-load span tree plus the usual event fields. */
-export function scrubTransaction<T extends EventLike & { spans?: SpanLike[] }>(event: T): T {
-  const scrubbed = scrubEvent(event);
-  if (event.spans) scrubbed.spans = event.spans.map(span => scrubSpan(span));
+  if (span.name !== undefined) scrubbed.name = scrubUrl(cutLabels(span.name));
+  if (span.attributes) {
+    scrubbed.attributes = Object.fromEntries(
+      Object.entries(span.attributes)
+        .filter(([key]) => isKept(key))
+        .map(([key, value]) => [key, scrubAttribute(key, value)])
+    );
+  }
   return scrubbed;
 }

@@ -5,6 +5,7 @@ import {
   loadPresenceFriends,
   savePresence,
   watchPresence,
+  type OwnPresence,
   type PresenceChoice
 } from '../api/presence';
 import { PEOPLE_QUERY_KEY } from './usePeople';
@@ -52,13 +53,19 @@ export function useOwnPresence(me: string | null) {
   });
 }
 
-export function useSavePresence() {
+export function useSavePresence(me: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (presence: PresenceChoice) => savePresence(presence),
-    // The tracker moves to its new channel, or stops, and the friends hidden now go quiet: seeing
-    // goes both ways.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PRESENCE_QUERY_KEY })
+    onSuccess: (_result, presence) => {
+      queryClient.setQueryData<OwnPresence>(
+        ownPresenceKey(me),
+        own => own && { ...own, ...presence }
+      );
+      // The tracker moves to its new channel, or stops, and the friends hidden now go quiet: seeing
+      // goes both ways. People who are no friends any more were left out of the choice.
+      return queryClient.invalidateQueries({ queryKey: PRESENCE_QUERY_KEY });
+    }
   });
 }
 

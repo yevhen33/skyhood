@@ -26,7 +26,7 @@ beforeAll(() =>
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: FIXTURE_NOW });
   useUnitsStore.setState(METRIC_UNITS);
-  usePlacesStore.setState({ favorites: [], recents: [], lastRemoved: null });
+  usePlacesStore.setState({ favorites: [], recents: [], lastRemoved: null, refused: null });
   useLanguageStore.setState({ language: 'en' });
 });
 
@@ -56,6 +56,16 @@ if (!window.matchMedia) {
     })
   });
 }
+
+// Nor IntersectionObserver: nothing ever scrolls into view, unless a test installs its own.
+window.IntersectionObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+} as unknown as typeof IntersectionObserver;
 
 // jsdom has <dialog> but not its methods. Focus and Escape need a real browser.
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {

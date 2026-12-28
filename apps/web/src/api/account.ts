@@ -5,20 +5,24 @@ import {
   type ProfileFormValues,
   type ProfileRow
 } from '../lib/profileSchema';
+import type { Language } from '../i18n/languages';
 import { SIGNED_IN_EVENT } from '../lib/accounts';
+import { useLanguageStore } from '../store/languageStore';
 import { HttpError } from './http';
 import { getSupabase } from './supabase';
 
 export const ACCOUNT_PATH = '/account';
 export const ACCOUNT_API_URL = '/api/account';
 const DELETE_TIMEOUT_MS = 15_000;
+/** As long as api/account.ts welcomes a new account. */
+const WELCOME_WITHIN_MS = 24 * 60 * 60 * 1000;
 
 const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
 const PROFILE_COLUMNS = 'username, display_name, avatar, visibility';
 
 export type AccountErrorCode =
-  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'failed';
+  'usernameTaken' | 'usernameReserved' | 'nameReserved' | 'notActive' | 'reported' | 'failed';
 
 /** An HttpError, so that React Query retries it like the other APIs; only `failed` is reported. */
 export class AccountError extends HttpError {
@@ -58,6 +62,30 @@ function clearCallback(): void {
   window.history.replaceState(window.history.state, '', url);
 }
 
+/** Whom the server has already answered about the welcome email since the page was opened. */
+let welcomedId: string | null = null;
+
+/**
+ * Asks for the welcome email while the account is new, at every start of the app: an attempt that
+ * failed is made up for. The server sends only one and reports its own failures: the person can do
+ * nothing about them, and nothing waits for this.
+ */
+function requestWelcome(id: string, createdAt: string, accessToken: string): void {
+  if (welcomedId === id || !(Date.now() - Date.parse(createdAt) < WELCOME_WITHIN_MS)) return;
+  welcomedId = id;
+  const askAgain = () => {
+    if (welcomedId === id) welcomedId = null;
+  };
+  const { language } = useLanguageStore.getState();
+  fetch(`${ACCOUNT_API_URL}?language=${language}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    keepalive: true
+  }).then(response => {
+    if (response.status !== 204) askAgain();
+  }, askAgain);
+}
+
 export async function loadAccount(): Promise<Account> {
   const isFailedCallback = new URLSearchParams(window.location.search).has('error');
   const supabase = await getSupabase();
@@ -77,7 +105,7 @@ export async function loadAccount(): Promise<Account> {
 
   // Pages that wait for a session, such as the online status, can start now.
   window.dispatchEvent(new Event(SIGNED_IN_EVENT));
-  const { id, email } = data.session.user;
+  const { id, email, created_at: createdAt } = data.session.user;
   const [profile, access] = await Promise.all([
     supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle(),
     supabase.from('user_access').select('status, suspended_until').eq('user_id', id).maybeSingle()
@@ -90,6 +118,7 @@ export async function loadAccount(): Promise<Account> {
     return { signedIn: false, signInFailed: false };
   }
 
+  requestWelcome(id, createdAt, data.session.access_token);
   return {
     signedIn: true,
     id,
@@ -162,42 +191,43 @@ export async function updateAvatar(id: string, avatar: string | null): Promise<P
   return profileRowSchema.parse(data);
 }
 
-export async function deleteAccount(): Promise<void> {
+/** `language` is for the email that confirms it. */
+export async function deleteAccount(language: Language): Promise<void> {
   const supabase = await getSupabase();
   const { data } = await supabase.auth.getSession();
-  const response = await fetch(ACCOUNT_API_URL, {
+  const response = await fetch(`${ACCOUNT_API_URL}?language=${language}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
     signal: AbortSignal.timeout(DELETE_TIMEOUT_MS)
   });
   // 204 and nothing else: a captive portal can answer 200 with its own page.
   if (response.status !== 204) {
-    const isRestricted =
-      response.status === 403 &&
-      (await response.json().then(
-        (body: unknown) =>
-          typeof body === 'object' &&
-          body !== null &&
-          'error' in body &&
-          body.error === 'restricted',
-        () => false
-      ));
-    throw isRestricted
-      ? new AccountError(403, 'notActive', 'A restricted account is not deleted')
-      : new AccountError(response.status, 'failed', 'The account was not deleted');
+    const reason = await response.json().then(
+      (body: unknown) =>
+        typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined,
+      () => undefined
+    );
+    const code =
+      reason === 'restricted' ? 'notActive' : reason === 'reported' ? 'reported' : 'failed';
+    throw new AccountError(response.status, code, 'The account was not deleted');
   }
   await supabase.auth.signOut({ scope: 'local' });
 }
 
-/** Calls back when the session ends by itself or in another tab. Returns the unsubscriber. */
-export function onSignedOut(callback: () => void): () => void {
+/**
+ * Calls back with null when the session ends by itself or in another tab, and with the user's id
+ * after a sign-in, also one in another tab. Returns the unsubscriber.
+ */
+export function onUserChange(callback: (id: string | null) => void): () => void {
   let isStopped = false;
   let unsubscribe: (() => void) | undefined;
   getSupabase()
     .then(supabase => {
       if (isStopped) return;
-      const { data } = supabase.auth.onAuthStateChange(event => {
-        if (event === 'SIGNED_OUT') callback();
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') callback(null);
+        // Also sent whenever the tab is looked at again, for the same user.
+        if (event === 'SIGNED_IN' && session) callback(session.user.id);
       });
       unsubscribe = () => data.subscription.unsubscribe();
     })

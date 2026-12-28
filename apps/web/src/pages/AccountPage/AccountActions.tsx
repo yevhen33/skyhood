@@ -1,22 +1,17 @@
-import { useState, type ReactElement } from 'react';
-import { Button, CARD, classNames, Dialog } from '@skyhood/ui';
-import { AccountError } from '../../api/account';
-import { useDeleteAccount, useSignOut } from '../../hooks/useAccount';
+import type { ReactElement } from 'react';
+import { Button, CARD, classNames } from '@skyhood/ui';
+import { useSignOut } from '../../hooks/useAccount';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { usePageT } from '../../i18n/pages';
 
 interface AccountActionsProps {
   email: string;
-  /** Not while the account is suspended or banned: the server refuses it too. */
-  canDelete: boolean;
 }
 
-/** Signing out and, after a confirmation, deleting the account. */
-export function AccountActions({ email, canDelete }: AccountActionsProps): ReactElement {
+/** The address the person signs in with, and signing out. */
+export function AccountActions({ email }: AccountActionsProps): ReactElement {
   const text = usePageT().account;
   const signOut = useSignOut();
-  const remove = useDeleteAccount();
-  const [isConfirming, setIsConfirming] = useState(false);
   const isWide = useMediaQuery(WIDE_QUERY);
 
   return (
@@ -28,43 +23,19 @@ export function AccountActions({ email, canDelete }: AccountActionsProps): React
         <p className="wrap-anywhere">{email}</p>
         <p className="text-sm text-text-secondary">{text.emailNote}</p>
       </div>
-      <div className="flex flex-wrap gap-3">
-        {/* Wide screens have it in the sidebar, under the person's name. */}
-        {!isWide && (
-          <Button variant="secondary" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-            {text.signOut}
-          </Button>
-        )}
-        {canDelete && (
-          <Button variant="text" onClick={() => setIsConfirming(true)}>
-            {text.delete}
-          </Button>
-        )}
-      </div>
+      {/* Wide screens have it in the sidebar, under the person's name. */}
+      {!isWide && (
+        <Button
+          variant="secondary"
+          className="justify-self-stretch sm:justify-self-start"
+          disabled={signOut.isPending}
+          onClick={() => signOut.mutate()}>
+          {text.signOut}
+        </Button>
+      )}
       <p role="status" className="text-sm text-danger empty:sr-only">
         {signOut.isError && text.failed}
       </p>
-
-      <Dialog
-        open={isConfirming}
-        onClose={() => setIsConfirming(false)}
-        title={text.deleteTitle}
-        closeLabel={text.cancel}>
-        <p className="text-text-secondary">{text.deleteText}</p>
-        <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
-          {text.deleteConfirm}
-        </Button>
-        <p role="status" className="text-sm empty:sr-only">
-          {remove.isPending && text.deleting}
-          {remove.isError && (
-            <span className="text-danger">
-              {remove.error instanceof AccountError && remove.error.code === 'notActive'
-                ? text.deleteRestricted
-                : text.failed}
-            </span>
-          )}
-        </p>
-      </Dialog>
     </section>
   );
 }

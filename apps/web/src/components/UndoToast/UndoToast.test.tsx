@@ -16,7 +16,19 @@ describe('UndoToast', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
     vi.useRealTimers();
-    act(() => usePlacesStore.setState({ favorites: [], lastRemoved: null }));
+    act(() => usePlacesStore.setState({ favorites: [], lastRemoved: null, refused: null }));
+  });
+
+  it('says that the list is full, and goes away by itself', () => {
+    render(<UndoToast />);
+    act(() => {
+      for (let id = 1; id <= 12; id++) usePlacesStore.getState().toggleFavorite({ ...kyiv, id });
+      usePlacesStore.getState().toggleFavorite({ ...kyiv, id: 13 });
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('You already have 12 favorite cities.');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('goes away after ten seconds', () => {

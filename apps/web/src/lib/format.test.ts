@@ -112,6 +112,8 @@ describe('describeTemperature', () => {
     [3.4, '3 degrees Celsius'],
     [-2.6, 'minus 3 degrees Celsius'],
     [-0.2, '0 degrees Celsius'],
+    [1, '1 degree Celsius'],
+    [-1.3, 'minus 1 degree Celsius'],
     [null, 'not available']
   ])('describes %s', (value, expected) => {
     expect(describeTemperature(value)).toBe(expected);

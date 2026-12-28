@@ -19,5 +19,14 @@ export function hasStoredSession(): boolean {
   }
 }
 
+/**
+ * Whether the header leads to the account. Hidden while accounts are tried out on the live site: then
+ * only people who know the address, or have signed in there, see them.
+ */
+export function hasAccountEntry(): boolean {
+  if (import.meta.env.VITE_ACCOUNTS_HIDDEN === 'true') return hasStoredSession();
+  return isAccountsEnabled();
+}
+
 /** Sent on `window` once a sign-in has finished in this tab: the session is stored by then. */
 export const SIGNED_IN_EVENT = 'skyhood:signed-in';

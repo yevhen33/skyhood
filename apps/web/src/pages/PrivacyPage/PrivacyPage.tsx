@@ -9,6 +9,7 @@ import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
+import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
 import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -25,6 +26,7 @@ interface ThirdParty {
 
 const THIRD_PARTIES: ThirdParty[] = [
   { id: 'openMeteo', name: 'Open-Meteo', href: 'https://open-meteo.com/en/terms' },
+  { id: 'openFreeMap', name: 'OpenFreeMap', href: 'https://openfreemap.org/privacy/' },
   {
     id: 'bigDataCloud',
     name: 'BigDataCloud',
@@ -43,7 +45,8 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: LOCATION_ALLOWED_STORAGE_KEY, purpose: 'locationAllowed' },
   { key: INSTALL_STORAGE_KEY, purpose: 'install' },
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
-  { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' }
+  { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' },
+  ...(isPushEnabled() ? [{ key: PUSH_STORAGE_KEY, purpose: 'push' } as const] : [])
 ];
 
 interface ExternalLinkProps {
@@ -106,8 +109,15 @@ export default function PrivacyPage(): ReactElement {
             <p>{text.accounts.data}</p>
             <p>{text.accounts.friends}</p>
             <p>{text.accounts.presence}</p>
+            {isPushEnabled() && <p>{text.accounts.alerts}</p>}
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
+            <p>
+              {text.accounts.emailsBefore}
+              <ExternalLink href="https://resend.com/legal/privacy-policy">Resend</ExternalLink>
+              {text.accounts.emailsAfter}
+            </p>
+            <p>{text.accounts.newsletter}</p>
             <p>
               {text.accounts.storageBefore}
               <ExternalLink href="https://supabase.com/privacy">Supabase</ExternalLink>
@@ -126,6 +136,7 @@ export default function PrivacyPage(): ReactElement {
 
         <Section title={text.messagesTitle}>
           <p>{text.messagesContent}</p>
+          <p>{text.messagesLimit}</p>
           {/* With accounts the message is stored for the admin panel and only a notice is emailed (#174). */}
           {isAccountsEnabled() ? (
             <>

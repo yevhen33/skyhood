@@ -12,6 +12,8 @@ import { isUnexpectedQueryError } from '../app/queryClient';
 
 // Not among the persisted queries (queryClient.ts): names of friends stay out of the browser's storage.
 export const PEOPLE_QUERY_KEY = ['people'];
+/** Here, not in useAlerts.ts: signing out needs it without the rest. */
+export const ALERTS_QUERY_KEY = [...PEOPLE_QUERY_KEY, 'alerts'];
 
 export function useConnections(me: string) {
   return useQuery({

@@ -3,8 +3,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type PointerEvent,
   type ReactElement,
@@ -13,13 +15,32 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
+import { classNames } from './classNames.ts';
+import { IconButton } from './IconButton.tsx';
 
 interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  /** Text of the button that closes the dialog. */
-  closeLabel: string;
+  /** Text of the button that closes the dialog. Not shown when dismissible is false. */
+  closeLabel?: string;
+  /** Shown instead of that text, which stays the name of the button. */
+  closeIcon?: ReactNode;
+  /**
+   * Whether the backdrop, a pull-down, the header button or Escape close it (default true). False
+   * for a dialog that needs an explicit choice, so none of those dismiss it; close it with `open`.
+   */
+  dismissible?: boolean;
+  /**
+   * For a field with results under it: on phones the sheet keeps one height, down to the keyboard,
+   * whatever it holds. Otherwise its size would change with every letter.
+   */
+  hasSearch?: boolean;
+  /**
+   * For content with a scrolling part of its own, such as a chat. It gets the height that is left, so
+   * that only this part scrolls: the content has to be a flex column with `min-h-0`.
+   */
+  hasOwnScroll?: boolean;
   children: ReactNode;
 }
 
@@ -32,6 +53,11 @@ const CLOSE_DISTANCE = 0.3;
 /** Pulling the sheet up meets this resistance: it follows the finger less and less. */
 const RUBBER_BAND = 0.55;
 
+/** What a sheet with a search leaves free above it, px. */
+const SEARCH_GAP = 16;
+/** The one height of a window with a search. */
+const SEARCH_WINDOW_HEIGHT = '30rem';
+
 /** Tailwind's `sm`: from here up the dialog is a window, not a sheet. */
 const WINDOW_QUERY = '(min-width: 40rem)';
 
@@ -42,6 +68,8 @@ interface Drag {
   lastTime: number;
   velocity: number;
 }
+
+const neverChanges = () => () => {};
 
 function rubberBand(offset: number, height: number): number {
   return (offset * height * RUBBER_BAND) / (height + RUBBER_BAND * Math.abs(offset));
@@ -77,12 +105,66 @@ function afterTransition(dialog: HTMLDialogElement, done: () => void): () => voi
   return stop;
 }
 
+/** The backdrop belongs to the dialog, and so does the empty space under short content. */
+function isOnBackdrop({ target, currentTarget, clientX, clientY }: MouseEvent): boolean {
+  if (target !== currentTarget) return false;
+  const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+  return !(clientX > left && clientX < right && clientY > top && clientY < bottom);
+}
+
+/**
+ * Keeps the sheet inside the part of the screen above the keyboard. CSS can't: the keyboard covers
+ * the page without making it smaller. Returns a function that stops it.
+ */
+function fitAboveKeyboard(dialog: HTMLDialogElement): () => void {
+  const screen = window.visualViewport;
+  if (!screen) return () => {};
+  const isWindow = window.matchMedia(WINDOW_QUERY);
+  const fit = () => {
+    // Zoomed in by the person: then the page is moved around, and the sheet with it.
+    if (screen.scale > 1.01) return;
+    const { style } = dialog;
+    const isSheet = !isWindow.matches;
+    style.top = isSheet ? `${screen.offsetTop + SEARCH_GAP}px` : '';
+    style.bottom = isSheet ? 'auto' : '';
+    style.height = isSheet ? `${screen.height - SEARCH_GAP}px` : SEARCH_WINDOW_HEIGHT;
+    style.maxHeight = isSheet ? 'none' : '';
+  };
+  // With the keyboard open, iOS moves the page behind when the finger has nothing else to scroll.
+  const holdPage = (event: TouchEvent) => {
+    const canScroll = event.target !== dialog && dialog.scrollHeight > dialog.clientHeight;
+    const isZoomed = screen.scale > 1.01;
+    if (!canScroll && !isZoomed && event.cancelable && event.touches.length === 1)
+      event.preventDefault();
+  };
+  fit();
+  dialog.addEventListener('touchmove', holdPage, { passive: false });
+  screen.addEventListener('resize', fit);
+  screen.addEventListener('scroll', fit);
+  return () => {
+    dialog.removeEventListener('touchmove', holdPage);
+    screen.removeEventListener('resize', fit);
+    screen.removeEventListener('scroll', fit);
+    for (const name of ['top', 'bottom', 'height', 'max-height']) dialog.style.removeProperty(name);
+  };
+}
+
 /**
  * A modal: a sheet at the bottom of a phone, which can be pulled down to close it, and a centered
  * window from `sm` up. The native <dialog> traps and returns focus and handles Escape, so there's
  * no library that would add <style> tags, which our CSP blocks.
  */
-export function Dialog({ open, onClose, title, closeLabel, children }: DialogProps): ReactElement {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  closeLabel,
+  closeIcon,
+  dismissible = true,
+  hasSearch = false,
+  hasOwnScroll = false,
+  children
+}: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -91,6 +173,13 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
   const pressedBackdropRef = useRef(false);
   const cancelCloseRef = useRef<() => void>(() => {});
   const titleId = useId();
+  // False on the server (the admin app), which has no body to portal into, and in the browser's first
+  // render of that page, which has to match. In an app without server rendering it's true at once.
+  const canPortal = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false
+  );
   // The content stays while the sheet slides away, after `open` has turned false.
   const [wasShown, setWasShown] = useState(open);
   if (open && !wasShown) setWasShown(true);
@@ -123,13 +212,21 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
       delete dialog.dataset.offscreen;
       setWasShown(false);
     });
-  }, [open]);
+  }, [open, canPortal]);
+
+  // Before it is shown, and until it has slid away.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return dialog && hasSearch && isShown ? fitAboveKeyboard(dialog) : undefined;
+  }, [hasSearch, isShown, canPortal]);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // A cancelled file picker inside the dialog bubbles the same event.
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
-    onClose();
+    // A non-dismissible dialog needs an explicit choice: Escape must not trigger onClose, which here
+    // could be a destructive action (declining a chat request).
+    if (dismissible) onClose();
   };
 
   // Browsers may close the dialog without asking, for example on a second Escape.
@@ -138,22 +235,21 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     if (open) onClose();
   };
 
-  // The content fills the dialog, padding included, so a click that hits the dialog itself is on
-  // the backdrop.
   const handleBackdropPress = (event: PointerEvent<HTMLDialogElement>) => {
-    pressedBackdropRef.current = event.target === event.currentTarget;
+    pressedBackdropRef.current = isOnBackdrop(event);
   };
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     const pressedBackdrop = pressedBackdropRef.current;
     pressedBackdropRef.current = false;
-    if (event.target === event.currentTarget && pressedBackdrop) onClose();
+    if (dismissible && pressedBackdrop && isOnBackdrop(event)) onClose();
   };
 
   // Dragging the top of the sheet: it follows the finger 1:1, without the CSS transition.
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const dialog = ref.current;
     // Only touch and pen: a mouse uses the button, and from `sm` up it's a window, not a sheet.
-    if (!dialog || event.pointerType === 'mouse' || 'offscreen' in dialog.dataset) return;
+    if (!dialog || !dismissible || event.pointerType === 'mouse' || 'offscreen' in dialog.dataset)
+      return;
     if (window.matchMedia(WINDOW_QUERY).matches) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -195,9 +291,7 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
     else dialog.style.translate = '';
   };
 
-  // Server rendering (the admin app): there is no body to portal into until the browser takes over,
-  // and a closed dialog shows nothing anyway.
-  if (typeof document === 'undefined') return <></>;
+  if (!canPortal) return <></>;
 
   // Next to the app, so it doesn't inherit the colors of the place it was opened from.
   return createPortal(
@@ -210,23 +304,33 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
       onClose={handleClose}
       onPointerDown={handleBackdropPress}
       onClick={handleClick}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[75dvh] w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0">
+      className={classNames(
+        // The whole height of a phone on its side: 75% would leave no room for the part that scrolls.
+        hasOwnScroll ? 'max-h-[min(100dvh,50dvh+13rem)] open:flex' : 'max-h-[75dvh]',
+        'fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0'
+      )}>
       {isShown && (
         // The safe area is padding of the content, not of the dialog: a tap there isn't on the backdrop.
-        <div className="grid grid-cols-1 gap-4 px-6 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))] sm:pb-6">
+        <div
+          className={classNames(
+            hasOwnScroll ? 'flex w-full min-w-0 flex-col' : 'grid grid-cols-1',
+            'gap-4 px-6 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))] sm:pb-6'
+          )}>
           {/* Stays in place while the content scrolls, so the way out is always in sight. The dialog's
               scroll padding is its largest height, so it never covers a focused field. */}
           <div
-            className="sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 pt-2 pb-2 sm:pt-6"
+            className="sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 py-2 sm:pt-6"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}>
-            {/* The grabber: a hint that the sheet can be pulled down. */}
-            <div
-              aria-hidden="true"
-              className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
-            />
+            {/* The grabber: a hint that the sheet can be pulled down. Only when it can. */}
+            {dismissible && (
+              <div
+                aria-hidden="true"
+                className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
+              />
+            )}
             <div className="flex items-center justify-between gap-4">
               <h2
                 ref={titleRef}
@@ -235,9 +339,16 @@ export function Dialog({ open, onClose, title, closeLabel, children }: DialogPro
                 className="line-clamp-3 font-sans text-lg font-medium outline-none">
                 {title}
               </h2>
-              <Button variant="text" onClick={onClose}>
-                {closeLabel}
-              </Button>
+              {closeLabel &&
+                (closeIcon ? (
+                  <IconButton label={closeLabel} onClick={onClose}>
+                    {closeIcon}
+                  </IconButton>
+                ) : (
+                  <Button variant="text" onClick={onClose}>
+                    {closeLabel}
+                  </Button>
+                ))}
             </div>
           </div>
           {children}

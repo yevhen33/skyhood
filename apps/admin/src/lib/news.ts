@@ -14,7 +14,7 @@ export interface NewsDecision {
   decidedBy: string | null;
 }
 
-/** The News page as people see it now: the CDN may keep it up to 15 minutes. */
+/** The News page as people see it now: the CDN keeps it for 15 minutes, up to 75 with few visitors. */
 export async function loadFeed(): Promise<FeedEvent[]> {
   const base = readWebUrl();
   if (!base) throw new Error('SKYHOOD_WEB_URL is not set');

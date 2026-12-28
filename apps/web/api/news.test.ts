@@ -350,6 +350,15 @@ describe('applyDecisions', () => {
     expect(pinned?.id).toBe('EONET_1');
     expect(applyDecisions(storms, [])[0]).not.toHaveProperty('otherIds');
   });
+
+  it('applies to an earthquake whose main id has changed', () => {
+    const { properties, ...rest } = quake('aka2');
+    const features = [{ ...rest, properties: { ...properties, ids: ',us1,aka2,' } }];
+    const quakes = toEarthquakes({ features }, NOW);
+    expect(quakes[0]).toMatchObject({ id: 'aka2', otherIds: ['us1'] });
+    expect(applyDecisions(quakes, [{ event_id: 'us1', decision: 'hidden' }])).toEqual([]);
+    expect(applyDecisions(quakes, [])[0]).not.toHaveProperty('otherIds');
+  });
 });
 
 describe('GET /api/news', () => {
@@ -526,7 +535,7 @@ describe('GET /api/news', () => {
     expect(await response.json()).toEqual({ error: 'unavailable' });
   });
 
-  it('keeps floods and the first fires when a later wildfire page fails', async () => {
+  it('keeps floods and the first fires when a later wildfire page fails, and says so', async () => {
     const fires = Array.from({ length: 100 }, (_, i) =>
       gdacs({ type: 'WF', id: i, alert: 'Orange', hectares: 10 })
     );
@@ -539,8 +548,10 @@ describe('GET /api/news', () => {
         throw new TypeError('fetch failed');
       }
     });
-    const body = newsResponseSchema.parse(await (await get()).json());
-    expect(body.unavailable).toEqual([]);
+    const response = await get();
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+    const body = newsResponseSchema.parse(await response.json());
+    expect(body.unavailable).toEqual(['gdacs']);
     expect(body.events.some(event => event.type === 'flood')).toBe(true);
     expect(body.events.some(event => event.type === 'wildfire')).toBe(true);
   });
@@ -574,6 +585,8 @@ describe('GET /api/news', () => {
       expect.objectContaining({ pagenumber: '3' })
     ]);
     expect(new Headers(asked[0]?.[1]?.headers).get('User-Agent')).toMatch(/^Skyhood/);
+    // One deadline for all pages of fires.
+    expect(new Set(asked.slice(1).map(([, init]) => init?.signal)).size).toBe(1);
   });
 
   it('does not let a made-up parameter past the cache', async () => {

@@ -4,8 +4,10 @@ import {
   kyivResult,
   lvivResult,
   makeAirQualityResponse,
+  makeArchiveResponse,
   makeForecastResponse,
   makeNewsResponse,
+  makeRainMapResponse,
   makeSpaceWeatherResponse
 } from '../src/test/fixtures';
 
@@ -44,6 +46,10 @@ async function mockApis(page: Page): Promise<string[]> {
   await page.route('https://air-quality-api.open-meteo.com/v1/air-quality?**', route =>
     route.fulfill(json(makeAirQualityResponse({ birch_pollen: 25 })))
   );
+  // The fixture's high is 0.4 °C: warmer than usual.
+  await page.route('https://archive-api.open-meteo.com/v1/archive?**', route =>
+    route.fulfill(json(makeArchiveResponse(-5)))
+  );
   await page.route('https://geocoding-api.open-meteo.com/v1/search?**', route =>
     route.fulfill(json({ results: [kyivResult, lvivResult] }))
   );
@@ -70,6 +76,23 @@ async function mockApis(page: Page): Promise<string[]> {
   await page.route('**/api/news', route => route.fulfill(json(makeNewsResponse())));
   await page.route('**/api/space-weather', route =>
     route.fulfill(json(makeSpaceWeatherResponse()))
+  );
+
+  await page.route('**/api/rain-map', route => route.fulfill(json(makeRainMapResponse())));
+  await page.route('**/api/rain-tile?**', route =>
+    route.fulfill({ status: 200, contentType: 'image/png', path: 'public/pwa-64x64.png' })
+  );
+  // An empty base map: a style without countries still draws the rain.
+  await page.route('https://tiles.openfreemap.org/**', route =>
+    route.request().url().endsWith('/planet')
+      ? route.fulfill(
+          json({
+            tilejson: '3.0.0',
+            tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'],
+            maxzoom: 14
+          })
+        )
+      : route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' })
   );
 
   return unexpected;

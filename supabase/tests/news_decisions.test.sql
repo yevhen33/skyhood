@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -78,7 +81,7 @@ select results_eq(
 
 select pg_temp.sign_in('u');
 select is_empty($$ select * from public.news_decisions $$, 'users cannot read the decisions');
-reset role;
+set local role postgres;
 set local role anon;
 select results_eq($$ select event_id, decision from public.public_news_decisions() order by event_id $$,
   $$ values ('GDACS_FL_1', 'pinned'), ('us7000abcd', 'pinned') $$,

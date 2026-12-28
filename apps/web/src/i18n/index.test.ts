@@ -52,6 +52,46 @@ describe('changeLanguage', () => {
   });
 });
 
+describe('a dictionary that fails at the start', () => {
+  async function startInRussian() {
+    let failures = 1;
+    vi.resetModules();
+    vi.doMock('./messages/ru', () =>
+      failures-- > 0
+        ? Promise.reject(new Error('chunk 404'))
+        : vi.importActual<typeof RuMessages>('./messages/ru')
+    );
+    const i18n = await vi.importActual<typeof I18n>('.');
+    const { useLanguageStore } =
+      await vi.importActual<typeof LanguageStore>('../store/languageStore');
+    useLanguageStore.getState().setLanguage('ru');
+    await expect(i18n.loadMessages('ru')).rejects.toThrow();
+    i18n.startInEnglish();
+    return { i18n, useLanguageStore };
+  }
+
+  it('leaves the app in English, and the language can be picked again', async () => {
+    const { i18n, useLanguageStore } = await startInRussian();
+    expect(useLanguageStore.getState().language).toBe('en');
+    await i18n.changeLanguage('ru');
+    expect(useLanguageStore.getState()).toMatchObject({ language: 'ru', unavailable: undefined });
+  });
+
+  it('comes by itself with the connection', async () => {
+    const { useLanguageStore } = await startInRussian();
+    window.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(useLanguageStore.getState().language).toBe('ru'));
+  });
+
+  it('does not undo a choice made in the meantime', async () => {
+    const { i18n, useLanguageStore } = await startInRussian();
+    await i18n.changeLanguage('en');
+    window.dispatchEvent(new Event('online'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(useLanguageStore.getState().language).toBe('en');
+  });
+});
+
 describe('texts of secondary pages', () => {
   afterEach(() => {
     vi.doUnmock('./messages/ru.pages');

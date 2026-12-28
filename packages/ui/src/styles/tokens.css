@@ -21,6 +21,8 @@
   --sky-accent: light-dark(#1f5bff, #8fb0ff);
   --sky-accent-soft: light-dark(#eaf0ff, #1b2a55);
   --sky-sun: light-dark(#ffb300, #ffc22e);
+  --sky-map-land: light-dark(#f7f7f5, #131c33);
+  --sky-map-water: light-dark(#dfe7f2, #0b1222);
   --sky-moon: light-dark(#1f5bff, #ffffff);
   --sky-moon-disc: light-dark(#c7d7ff, #7fa0ff);
   --sky-good: light-dark(#1b7a4b, #6fcf9b);

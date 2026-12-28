@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 export { newsResponseSchema } from '../lib/newsSchema';
+export { rainMapResponseSchema } from '../lib/rainMapSchema';
 export { spaceWeatherResponseSchema } from '../lib/spaceWeatherSchema';
 
 /*
@@ -34,6 +35,11 @@ export const cityTemperaturesResponseSchema = z.union([
 export const geocodingSearchResponseSchema = z.object({
   results: z.optional(z.array(geocodingResultSchema))
 });
+
+/** One object per period asked for. */
+export const archiveResponseSchema = z.array(
+  z.object({ daily: z.object({ temperature_2m_max: nullableNumbers }) })
+);
 
 // Open-Meteo returns null where a model has no data (often the last days of a long range).
 export const forecastResponseSchema = z.object({

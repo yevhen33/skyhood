@@ -3,6 +3,7 @@ import type { Units } from '../store/unitsStore';
 import { isWetHour, precipitationKind } from './precipitation';
 import { toCelsius, toMetresPerSecond } from './units';
 import { describeWeatherCode } from './weatherCode';
+import { STRONG_GUSTS } from './weatherLimits';
 
 export type Clothing = 'freezing' | 'cold' | 'cool' | 'mild' | 'warm' | 'hot';
 export type Hint =
@@ -22,8 +23,6 @@ const CLOTHING: [below: number, clothing: Clothing][] = [
   [28, 'warm']
 ];
 
-/** Strong enough to break umbrellas and branches, m/s. */
-const STRONG_GUSTS = 15;
 const HIGH_UV = 6;
 const FREEZING_CODES = [56, 57, 66, 67];
 /** Late in the evening "today" is too short to plan for. */

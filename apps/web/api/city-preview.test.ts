@@ -45,6 +45,14 @@ describe('city preview function', () => {
     expect(ogTitle(html)).toBe('Weather in Lviv, Ukraine · Skyhood');
     expect(html).toContain('<title>Weather in Lviv, Ukraine · Skyhood</title>');
     expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
+    const breadcrumb = JSON.parse(
+      (html.match(/application\/ld\+json">(\{"@context"[^]*?BreadcrumbList[^]*?\})<\/script>/) ??
+        [])[1] ?? 'null'
+    ) as { itemListElement: { position: number; name: string; item: string }[] };
+    expect(breadcrumb.itemListElement.map(i => [i.position, i.name, i.item])).toEqual([
+      [1, 'Skyhood', 'https://weather.example/'],
+      [2, 'Lviv, Ukraine', 'https://weather.example/search/702550']
+    ]);
     expect(html).toContain('<div id="root"></div>');
 
     const geocoderUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));
@@ -143,6 +151,17 @@ describe('city preview function', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('fetch failed')))
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await preview('702550');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it.each([404, 500])('does not tell search engines that a city is gone on a %i', async status => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Error', { status }))
     );
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = await preview('702550');

@@ -1,5 +1,17 @@
 {
   "files": [],
+  // Only for Vercel: it compiles each function in api/ with this file and doesn't follow the
+  // references. The projects below have their own options.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.api.json" },

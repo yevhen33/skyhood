@@ -1,3 +1,5 @@
+import { parseBefore } from './paging';
+
 /** Everything the database may write into the log, in the order the filter lists them. */
 export const LOG_ACTIONS = [
   'close_reports',
@@ -22,10 +24,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Usernames are lowercase in the database; people type them any way.
 const USERNAME = /^[a-z0-9_]{1,20}$/;
+const MAX_PERSON_LENGTH = 40;
 
 export interface LogFilters {
   staff?: string;
-  /** A username without @, or an id when the link comes from a person without one. */
+  /**
+   * A username without @, or an id when the link comes from a person without one. Whatever else was
+   * typed stays too: dropping it would show the whole log as if it were the answer.
+   */
   person?: string;
   action?: LogAction;
   /** Days as YYYY-MM-DD, both included. */
@@ -46,25 +52,26 @@ function isDay(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-/** Anything malformed in the address is dropped, never sent to the database. */
+/** Anything malformed in the address is dropped; only `person` is kept, see there. */
 export function parseLogFilters(params: Params): LogFilters {
   const filters: LogFilters = {};
   const staff = one(params.staff);
   if (UUID.test(staff)) filters.staff = staff;
-  const person = one(params.person).replace(/^@/, '').toLowerCase();
-  if (UUID.test(person) || USERNAME.test(person)) filters.person = person;
+  const person = one(params.person).slice(0, MAX_PERSON_LENGTH).replace(/^@/, '').toLowerCase();
+  if (person) filters.person = person;
   const action = one(params.action);
   if (isLogAction(action)) filters.action = action;
   const from = one(params.from);
   if (isDay(from)) filters.from = from;
   const to = one(params.to);
   if (isDay(to)) filters.to = to;
-  const before = Number(one(params.before));
-  if (Number.isSafeInteger(before) && before > 0) filters.before = before;
+  const before = parseBefore(params.before);
+  if (before !== null) filters.before = before;
   return filters;
 }
 
 export const isPersonId = (person: string): boolean => UUID.test(person);
+export const isUsername = (person: string): boolean => USERNAME.test(person);
 
 /** The day after `day`, for an end that includes the whole day. */
 export function nextDay(day: string): string {

@@ -1,5 +1,7 @@
 import { useState, type ReactElement } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog.tsx';
 
@@ -26,6 +28,41 @@ async function openDialog() {
 }
 
 describe('Dialog', () => {
+  it('closes with an icon that keeps the name of the button', async () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Chat" closeLabel="Minimize" closeIcon={<svg />}>
+        <p>Messages</p>
+      </Dialog>
+    );
+    const button = screen.getByRole('button', { name: 'Minimize' });
+    expect(button).not.toHaveTextContent('Minimize');
+    await userEvent.click(button);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])('takes over a page from the server, open: %s', async open => {
+    const page = (
+      <main>
+        <Dialog open={open} onClose={() => {}} title="Settings" closeLabel="Done">
+          <p>Units</p>
+        </Dialog>
+        <p>Page</p>
+      </main>
+    );
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(page);
+    expect(container.innerHTML).toBe('<main><p>Page</p></main>');
+
+    const onRecoverableError = vi.fn();
+    const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('dialog', { name: 'Settings' })).toHaveLength(open ? 1 : 0);
+    act(() => root.unmount());
+    container.remove();
+  });
+
   it('moves focus to the title, so a tap shows no focus outline on the close button', async () => {
     await openDialog();
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus();
@@ -57,6 +94,23 @@ describe('Dialog', () => {
     const { dialog } = await openDialog();
     fireEvent.pointerDown(screen.getByText('Units'));
     fireEvent.click(dialog);
+    expect(screen.getByText('Units')).toBeInTheDocument();
+  });
+
+  it('when not dismissible, ignores the backdrop and Escape and shows no close button', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Dialog open onClose={onClose} title="Request" dismissible={false}>
+        <p>Units</p>
+      </Dialog>
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Request' });
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    await user.click(dialog);
+    // Escape must not close it either: a non-dismissible dialog needs an explicit choice.
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText('Units')).toBeInTheDocument();
   });
 
@@ -115,5 +169,33 @@ describe('Dialog', () => {
       touch(grip, 'pointerup', 140, 2000);
       expect(screen.getByText('Units')).toBeInTheDocument();
     });
+  });
+
+  it('keeps a search above the keyboard, at one height, on phones', () => {
+    const onClose = vi.fn();
+    const screenPart = Object.assign(new EventTarget(), { offsetTop: 0, height: 700, scale: 1 });
+    vi.stubGlobal('visualViewport', screenPart);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const dialog = (open: boolean) => (
+      <Dialog open={open} onClose={onClose} title="Cities" closeLabel="Done" hasSearch>
+        <input type="search" aria-label="Find" />
+      </Dialog>
+    );
+    const { unmount } = render(dialog(true));
+    const { style } = screen.getByRole('dialog');
+    expect([style.top, style.height]).toEqual(['16px', '684px']);
+    Object.assign(screenPart, { offsetTop: 40, height: 400 }).dispatchEvent(new Event('resize'));
+    expect([style.top, style.height]).toEqual(['56px', '384px']);
+    // The empty space under short content is not the backdrop.
+    const sheet = screen.getByRole('dialog');
+    sheet.getBoundingClientRect = () => new DOMRect(0, 56, 390, 384);
+    fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 });
+    fireEvent.click(sheet, { clientX: 100, clientY: 300 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(sheet, { clientX: 100, clientY: 20 });
+    fireEvent.click(sheet, { clientX: 100, clientY: 20 });
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+    vi.unstubAllGlobals();
   });
 });

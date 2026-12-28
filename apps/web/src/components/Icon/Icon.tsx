@@ -45,6 +45,12 @@ const PATHS = {
       <path d="M12 12v7a2 2 0 0 0 4 0" />
     </>
   ),
+  bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 21h4" />,
+  moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z" />,
+  storm: (
+    <path d="M7 14.5a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.3 1.5 3.3 3.3 0 0 1-.3 6.5M12.5 11 10 15.5h4L11.5 20" />
+  ),
+  frost: <path d="M12 3v18M4.200 7.5l15.600 9M19.800 7.5l-15.600 9" />,
   wind: <path d="M3 9h11a2.7 2.7 0 1 0-2.6-3.6M3 13h15.5a2.7 2.7 0 1 1-2.6 3.6M3 17h7" />,
   uv: (
     <>
@@ -64,7 +70,12 @@ const PATHS = {
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  checks: <path d="M1.5 12.5 6 17l9.5-9.5M12 16l1 1 9.5-9.5" />,
+  expand: <path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6" />,
+  play: <path d="M8 5.5v13L18.5 12Z" fill="currentColor" />,
+  pause: <path d="M8.500 6v12M15.500 6v12" strokeWidth={3} />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  shield: <path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6Z" />,
   gauge: <path d="M4.6 18a9 9 0 1 1 14.8 0M12 14l3.5-4.5" />,
   eye: (
     <>
@@ -94,6 +105,18 @@ const PATHS = {
       <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 13.8a6.5 6.5 0 0 1 3.5 5.7" />
     </>
   ),
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  send: (
+    <>
+      <path d="M21 4 3 11l6.5 2.5L12 20z" />
+      <path d="M21 4 9.5 13.5" />
+    </>
+  ),
+  attach: (
+    <path d="M18.5 10.5 10 19a4 4 0 0 1-5.7-5.7l9-9a2.7 2.7 0 0 1 3.8 3.8l-9 9a1.4 1.4 0 0 1-2-2l8.3-8.3" />
+  ),
+  chat: <path d="M4 5.5h16v10H10l-4 3.5v-3.5H4z" />,
   // Round caps turn the zero-length lines into dots.
   more: <path d="M5.5 12h0M12 12h0M18.5 12h0" strokeWidth={3} />
 } as const;

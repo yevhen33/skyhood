@@ -7,7 +7,10 @@ export const LANGUAGE_STORAGE_KEY = 'skyhood:language';
 
 interface LanguageState {
   language: Language;
+  /** The chosen language when its texts didn't load at the start; English stands in for it. */
+  unavailable?: Language;
   setLanguage: (language: Language) => void;
+  standInEnglish: () => void;
 }
 
 function browserLocale(): string | undefined {
@@ -20,26 +23,33 @@ function browserLocale(): string | undefined {
  */
 const linkedLanguage = typeof window === 'undefined' ? undefined : addressLanguage(window.location);
 
-let hasStoredChoice = false;
+let storedChoice: Language | undefined;
 
 export const useLanguageStore = create<LanguageState>()(
   persist(
     set => ({
       // First visit: follow the browser. After that the stored choice wins.
       language: linkedLanguage ?? detectLanguage(browserLocale()),
-      setLanguage: language => set({ language })
+      setLanguage: language => {
+        storedChoice = language;
+        set({ language, unavailable: undefined });
+      },
+      standInEnglish: () => set(state => ({ language: 'en', unavailable: state.language }))
     }),
     {
       name: LANGUAGE_STORAGE_KEY,
-      partialize: state => ({ language: state.language }),
+      // The next visit tries the choice again.
+      partialize: ({ language, unavailable }) => ({
+        language: unavailable ? (storedChoice ?? unavailable) : language
+      }),
       // A corrupted or no-longer-supported stored value falls back to the detected language.
       merge: (persisted, current) => {
         const stored =
           typeof persisted === 'object' && persisted !== null && 'language' in persisted
             ? persisted.language
             : undefined;
-        hasStoredChoice = isLanguage(stored);
-        return isLanguage(stored) && !linkedLanguage ? { ...current, language: stored } : current;
+        storedChoice = isLanguage(stored) ? stored : undefined;
+        return storedChoice && !linkedLanguage ? { ...current, language: storedChoice } : current;
       }
     }
   )
@@ -48,4 +58,4 @@ export const useLanguageStore = create<LanguageState>()(
 // Without a choice of their own, people keep the language they came with. Otherwise the installed app
 // or the return from Google would switch them to the browser's, and the settings would show their
 // language as chosen already.
-if (linkedLanguage && !hasStoredChoice) useLanguageStore.getState().setLanguage(linkedLanguage);
+if (linkedLanguage && !storedChoice) useLanguageStore.getState().setLanguage(linkedLanguage);

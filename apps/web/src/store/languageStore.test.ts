@@ -41,6 +41,17 @@ describe('useLanguageStore', () => {
     expect(stored?.state).toEqual({ language: 'uk' });
   });
 
+  it('keeps the choice while English stands in for it', () => {
+    const { setLanguage, standInEnglish } = useLanguageStore.getState();
+    setLanguage('uk');
+    standInEnglish();
+    expect(useLanguageStore.getState().language).toBe('en');
+    const stored = () => JSON.parse(localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? 'null').state;
+    expect(stored()).toEqual({ language: 'uk' });
+    setLanguage('en');
+    expect(stored()).toEqual({ language: 'en' });
+  });
+
   it('ignores an unsupported stored language', async () => {
     localStorage.setItem(
       LANGUAGE_STORAGE_KEY,

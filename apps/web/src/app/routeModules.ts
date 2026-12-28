@@ -14,8 +14,8 @@ async function withPageMessages<T>(page: Promise<T>): Promise<T> {
 }
 
 /**
- * Lazy route modules. Calling a loader again returns the same promise (ES module cache),
- * so prefetching early just makes the later lazy() render instant.
+ * Lazy route modules. A loaded module comes from the ES module cache, so prefetching early just
+ * makes the later render instant.
  */
 export const routeModules = {
   search: () => import('../pages/SearchPage/SearchPage'),
@@ -26,6 +26,7 @@ export const routeModules = {
   terms: () => withPageMessages(import('../pages/TermsPage/TermsPage')),
   account: () => withPageMessages(import('../pages/AccountPage/AccountPage')),
   friends: () => withPageMessages(import('../pages/FriendsPage/FriendsPage')),
+  unsubscribe: () => withPageMessages(import('../pages/UnsubscribePage/UnsubscribePage')),
   notFound: () => withPageMessages(import('../pages/NotFoundPage/NotFoundPage'))
 } as const;
 
@@ -35,7 +36,9 @@ export const lazyModules = {
   settingsPanel: () => import('../components/SettingsMenu/SettingsPanel'),
   settingsSheet: () => import('../components/SettingsMenu/SettingsSheet'),
   loadedWeather: () => import('../components/WeatherView/LoadedWeather'),
-  nearbyNews: () => withPageMessages(import('../components/NearbyNews/NearbyNews'))
+  nearbyNews: () => withPageMessages(import('../components/NearbyNews/NearbyNews')),
+  rainMap: () => withPageMessages(import('../components/RainMap/RainMap')),
+  usualDetails: () => withPageMessages(import('../components/UsualDialog/UsualDetails'))
 } as const;
 
 const PATH_MODULES: Record<string, keyof typeof routeModules> = {
@@ -43,12 +46,13 @@ const PATH_MODULES: Record<string, keyof typeof routeModules> = {
   '/news': 'news',
   '/about': 'about',
   '/privacy': 'privacy',
-  '/terms': 'terms'
+  '/terms': 'terms',
+  '/account': 'account'
 };
 
 export function prefetch(name: string, load: () => Promise<unknown>): void {
   load().catch((error: unknown) => {
-    // A failed prefetch is harmless: navigating retries the import and the error boundary reports it.
+    // A failed prefetch is harmless: opening the page loads it again, and the error boundary reports it.
     console.warn(`Prefetching ${name} failed`, error);
   });
 }

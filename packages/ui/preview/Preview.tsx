@@ -12,6 +12,7 @@ import {
   RadioPills,
   SegmentedControl,
   Select,
+  Switch,
   TextArea,
   TextField
 } from '../src/index.ts';
@@ -93,6 +94,11 @@ function ThemePanel({ theme }: ThemePanelProps): ReactElement {
         inputProps={{ name: `rating-${theme}` }}
       />
       <Checkbox label="I agree" />
+      <div className="flex gap-4">
+        <Switch aria-label="Off" />
+        <Switch aria-label="On" defaultChecked />
+        <Switch aria-label="Disabled" disabled />
+      </div>
       <Checkbox label="I agree" error="You need to agree" />
       <TextField label="Name" required />
       <TextField label="Email" type="email" defaultValue="anna@" error="Enter a valid email" />

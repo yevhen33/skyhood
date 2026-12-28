@@ -1,34 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { gate, toAal, type Visitor } from './gate';
+import { gateBySession, toAal, type Session } from './gate';
 
-const guest: Visitor = { signedIn: false, isStaff: false, aal: 'aal1' };
-const user: Visitor = { signedIn: true, isStaff: false, aal: 'aal1' };
-const staffWithoutCode: Visitor = { signedIn: true, isStaff: true, aal: 'aal1' };
-const staff: Visitor = { signedIn: true, isStaff: true, aal: 'aal2' };
+const guest: Session = { signedIn: false, aal: 'aal1' };
+const oneFactor: Session = { signedIn: true, aal: 'aal1' };
+const signedIn: Session = { signedIn: true, aal: 'aal2' };
 
-describe('gate', () => {
+describe('gateBySession', () => {
   it.each([
     ['a guest', guest, '/reports', '/sign-in'],
     ['a guest', guest, '/sign-in', null],
     ['a guest', guest, '/auth/callback', null],
     ['a guest', guest, '/mfa', '/sign-in'],
-    ['a user who is not staff', user, '/', '/no-access'],
-    ['a user who is not staff', user, '/mfa', '/no-access'],
-    ['a user who is not staff', user, '/no-access', null],
-    ['staff without the second factor', staffWithoutCode, '/users', '/mfa'],
-    ['staff without the second factor', staffWithoutCode, '/mfa', null],
-    ['staff', staff, '/reports', null],
-    ['staff', staff, '/', null],
-    ['staff', staff, '/sign-in', '/'],
-    ['staff', staff, '/mfa', '/'],
-    ['staff', staff, '/no-access', '/']
-  ] as const)('%s on %s goes to %s', (_who, visitor, path, target) => {
-    expect(gate(path, visitor)).toBe(target);
+    ['one factor', oneFactor, '/users', '/mfa'],
+    ['one factor', oneFactor, '/mfa', null],
+    ['one factor', oneFactor, '/sign-in', '/mfa'],
+    // The role is the layout's and the database's job, so /no-access and the pages are let through.
+    ['signed in', signedIn, '/reports', null],
+    ['signed in', signedIn, '/', null],
+    ['signed in', signedIn, '/no-access', null],
+    ['signed in', signedIn, '/sign-in', '/'],
+    ['signed in', signedIn, '/mfa', '/']
+  ] as const)('%s on %s goes to %s', (_who, session, path, target) => {
+    expect(gateBySession(path, session)).toBe(target);
   });
 
   it('does not take a lookalike path for a public one', () => {
-    expect(gate('/sign-in-please', guest)).toBe('/sign-in');
-    expect(gate('/auth/callbackx', guest)).toBe('/sign-in');
+    expect(gateBySession('/sign-in-please', guest)).toBe('/sign-in');
+    expect(gateBySession('/auth/callbackx', guest)).toBe('/sign-in');
   });
 
   it('treats anything but aal2 as one factor', () => {

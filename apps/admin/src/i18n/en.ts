@@ -10,11 +10,13 @@ export const en = {
     users: 'Users',
     news: 'News',
     messages: 'Messages',
+    newsletter: 'Newsletter',
     log: 'Action log'
   },
   roles: { moderator: 'Moderator', admin: 'Admin' },
   withSecondFactor: 'signed in with 2FA',
   signOut: 'Sign out',
+  accountMenu: 'Account menu',
   theme: { legend: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
   signIn: {
     title: 'Staff sign-in',
@@ -123,7 +125,7 @@ export const en = {
     effects: {
       lift: 'The person can use their account again at once.',
       hide_name: 'The name is removed. The person can choose a new one.',
-      ban: 'The person can no longer use their account or delete it. An admin can lift the ban.',
+      ban: 'The person can no longer use their account or delete it. Staff can lift the ban later.',
       delete:
         'The profile and everything connected to it are deleted at once. This cannot be undone. The log keeps the decision.'
     },
@@ -133,6 +135,7 @@ export const en = {
     accountCreated: 'Account created',
     system: 'System',
     deletedStaff: 'Deleted account',
+    longerStays: (label: string) => `${label} (the longer suspension stays)`,
     logActions: {
       take_reports: (count: number) =>
         plural('en', count, { one: 'Took 1 report', other: `Took ${count} reports` }),
@@ -166,7 +169,7 @@ export const en = {
     openCard: 'Open the user card'
   },
   news: {
-    lead: 'The events people see on the News page now. A decision reaches the site within 15 minutes.',
+    lead: 'The events people see on the News page now. A decision reaches the site in about 15 minutes, or in up to 75 when it has few visitors.',
     currentTitle: 'On the page now',
     currentLead: 'Pinned events first, then major and recent ones. At most 3 can be pinned.',
     oldPinsTitle: 'Pinned, not in the list above',
@@ -187,7 +190,7 @@ export const en = {
     },
     major: 'Major',
     pinned: 'Pinned',
-    hiddenSoon: 'Hidden, leaves the site within 15 minutes',
+    hiddenSoon: 'Hidden, leaves the site soon',
     source: 'Source',
     decidedBy: (who: string, when: string) => `${who} · ${when}`,
     actions: { pin: 'Pin', hide: 'Hide', unpin: 'Unpin', unhide: 'Bring back' },
@@ -198,10 +201,10 @@ export const en = {
       unhide: (title: string) => `Bring back “${title}”?`
     },
     effects: {
-      pin: 'The event goes to the top of the News page within 15 minutes.',
-      hide: 'The event leaves the News page within 15 minutes. You can bring it back.',
-      unpin: 'The event takes its usual place within 15 minutes.',
-      unhide: 'The event returns to the News page within 15 minutes, if its source still has it.'
+      pin: 'The event will soon be at the top of the News page.',
+      hide: 'The event will soon leave the News page. You can bring it back.',
+      unpin: 'The event will soon take its usual place.',
+      unhide: 'The event will soon return to the News page, if its source still has it.'
     }
   },
   overview: {
@@ -226,6 +229,7 @@ export const en = {
     lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
     adminsOnly: 'Only admins read messages: they contain email addresses.',
     tabsLabel: 'Messages by status',
+    pagesLabel: 'Pages of messages',
     tabs: { new: 'New', read: 'Read', archived: 'Archive' },
     newCount: (count: number) =>
       plural('en', count, { one: '1 new message', other: `${count} new messages` }),
@@ -296,6 +300,30 @@ export const en = {
     allOfPerson: 'The whole log about this person',
     loadFailed: 'The log did not load. Reload the page in a minute.'
   },
+  newsletter: {
+    lead: 'News by email for people who turned it on on their account page. Written in three languages; everyone gets theirs.',
+    adminsOnly: 'Only admins can write newsletters.',
+    loadFailed: 'The newsletters did not load. Reload the page.',
+    subscribers: (count: number) =>
+      count === 1 ? '1 person gets the news now.' : `${count} people get the news now.`,
+    startEffect: (count: number) =>
+      `It goes to everyone who agreed (now: ${count}), up to 50 a day. This can’t be stopped or taken back.`,
+    sentTitle: 'Sent',
+    progress: (sent: number, recipients: number) => `sent ${sent} of ${recipients}`,
+    form: {
+      title: 'Draft',
+      languages: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },
+      subject: 'Subject',
+      body: 'Text',
+      bodyHint: 'An empty line starts a new paragraph. Addresses with https:// become links.',
+      intents: { save: 'Save draft', test: 'Save and send me a test', start: 'Send to everyone' },
+      done: {
+        save: 'The draft is saved.',
+        test: 'Three emails, one per language, are on their way to you.'
+      },
+      startTitle: 'Send to everyone?'
+    }
+  },
   actionErrors: {
     not_staff: 'Your session no longer has staff access. Sign in again.',
     second_factor_required: 'Sign in again with your authenticator app.',
@@ -319,6 +347,9 @@ export const en = {
     no_decision: 'This decision is already gone. Reload the page.',
     message_not_found: 'This message is already gone. Reload the page.',
     invalid_status: 'That did not work. Reload the page.',
+    invalid_newsletter: 'Fill in the subject and the text in every language.',
+    test_first: 'First send yourself a test of exactly these texts and wait for all three emails.',
+    no_subscribers: 'Nobody has turned the news on yet.',
     failed: 'That did not work. Try again in a minute.'
   }
 };

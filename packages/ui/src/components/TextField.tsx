@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { classNames, FOCUS_RING } from './classNames.ts';
+import { classNames } from './classNames.ts';
 
 interface FieldText {
   label: string;
@@ -19,10 +19,9 @@ type TextFieldProps = FieldText & ComponentProps<'input'>;
 type SelectProps = FieldText & ComponentProps<'select'>;
 type TextAreaProps = FieldText & ComponentProps<'textarea'>;
 
-const CONTROL = classNames(
-  'w-full rounded-md border border-border-strong bg-card px-4 py-3 font-sans text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-danger',
-  FOCUS_RING
-);
+// The focus is in base.css.
+const CONTROL =
+  'w-full rounded-md border border-border-strong bg-card px-4 py-3 font-sans text-base text-text transition-colors placeholder:text-text-muted enabled:hover:border-text disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-danger';
 
 const hintId = (id: string): string => `${id}-hint`;
 const errorId = (id: string): string => `${id}-error`;
@@ -119,13 +118,27 @@ export function Select({
   const fieldId = id ?? ownId;
   return (
     <Field id={fieldId} label={label} hint={hint} error={error} required={rest.required}>
-      <select
-        {...rest}
-        id={fieldId}
-        className={classNames(CONTROL, 'cursor-pointer', className)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describe(fieldId, { label, hint, error }, describedBy)}
-      />
+      {/* Our own arrow: the browser's is too close to the edge. */}
+      <span className="relative grid">
+        <select
+          {...rest}
+          id={fieldId}
+          className={classNames(
+            CONTROL,
+            'cursor-pointer appearance-none truncate pr-12',
+            className
+          )}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describe(fieldId, { label, hint, error }, describedBy)}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4">
+          <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-text-muted stroke-2">
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </span>
     </Field>
   );
 }

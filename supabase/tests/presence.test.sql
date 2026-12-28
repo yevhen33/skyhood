@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -29,8 +32,9 @@ insert into public.presence_chosen (owner_id, friend_id) values (pg_temp.id('c')
 update public.user_access set status = 'banned' where user_id = pg_temp.id('e');
 insert into public.profile_hidden_from (owner_id, hidden_from_id) values (pg_temp.id('f'), pg_temp.id('a'));
 
-select policies_are('realtime', 'messages', array['listen to allowed presence', 'track own presence'],
-  'Realtime has only the presence policies');
+select policies_are('realtime', 'messages',
+  array['listen to allowed presence', 'track own presence', 'receive own chat'],
+  'Realtime has the presence policies, alongside the chat one');
 select is(private.presence_topic_owner(pg_temp.topic('a')), pg_temp.id('a'), 'the current topic');
 select is(private.presence_topic_owner(pg_temp.topic('a') || 'x'), null,
   'a topic with anything after it belongs to nobody');
@@ -102,13 +106,43 @@ select is_empty($$ select * from public.presence_friends() $$, 'and I see nobody
 select ok(not private.may_track_presence(pg_temp.topic('a')), 'and do not track');
 select pg_temp.sign_in('b');
 select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'nobody sees me');
+select pg_temp.sign_in('a');
+select public.set_presence('nobody', array[pg_temp.id('b'), pg_temp.id('9')]);
+select results_eq($$ select friend_id from public.presence_chosen $$, array[pg_temp.id('b')],
+  'hiding can keep the choice, for friends only');
+select pg_temp.sign_in('b');
+select ok(not private.may_listen_to_presence(pg_temp.topic('a')), 'which shows me to nobody');
+select is_empty($$ select id from public.presence_friends() where id = pg_temp.id('a') $$, 'at all');
 select throws_ok($$ select public.set_presence('everyone', null) $$, 'PT400', 'invalid_presence',
   'only known settings');
+
+-- Hiding remembers "only chosen friends", even with nobody chosen
+select pg_temp.sign_in('a');
+select public.set_presence('friends', null);
+select public.set_presence('nobody', null);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'hidden from all friends');
+select public.set_presence('chosen', '{}');
+select public.set_presence('nobody', null);
+select ok((select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'hidden while only chosen friends saw it');
+select public.set_presence('nobody', '{}', false);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'changed to all friends in the same save as hiding');
+select public.set_presence('nobody', '{}', true);
+select ok((select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'or to only chosen ones, with nobody chosen yet');
+select public.set_presence('friends', null, true);
+select ok(not (select presence_only_chosen from public.profiles where id = pg_temp.id('a')),
+  'the setting itself comes first');
+select throws_ok(
+  $$ update public.profiles set presence_only_chosen = false where id = pg_temp.id('a') $$,
+  '42501', null, 'which only set_presence changes');
 
 -- An ended friendship takes the choice with it
 select pg_temp.sign_in('a');
 select public.set_presence('chosen', array[pg_temp.id('b')]);
-reset role;
+set local role postgres;
 create temp table before_unfriending as select pg_temp.topic('a') as a, pg_temp.topic('b') as b;
 delete from public.friendships where pg_temp.id('b') in (user_a, user_b);
 select is_empty($$ select * from public.presence_chosen where friend_id = pg_temp.id('b') $$,
@@ -139,7 +173,7 @@ select ok((select a <> pg_temp.topic('a') from before_repeating), 'a friend who 
 update before_repeating set a = pg_temp.topic('a');
 select public.set_presence('nobody', null);
 select ok((select a = pg_temp.topic('a') from before_repeating), 'and saving the same again does not');
-reset role;
+set local role postgres;
 update private.rate_limits set hits = 30, window_start = now()
 where user_id = pg_temp.id('d') and action = 'set_presence_hour';
 insert into private.rate_limits (user_id, action, hits) values (pg_temp.id('d'), 'hide_from:' || pg_temp.id('a'), 5);
@@ -154,7 +188,7 @@ select pg_temp.sign_in('e');
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',
   'a banned person cannot change it');
 
-reset role;
+set local role postgres;
 set local role anon;
 select throws_ok($$ select * from public.presence_friends() $$, '42501', null, 'guests get nothing');
 

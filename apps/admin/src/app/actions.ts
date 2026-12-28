@@ -98,7 +98,9 @@ export async function confirmMfaSetup(_state: MfaState, formData: FormData): Pro
 export async function verifyMfa(_state: MfaState, formData: FormData): Promise<MfaState> {
   const supabase = await createClient();
   const factors = await supabase.auth.mfa.listFactors();
-  const factor = factors.data?.totp.find(item => item.status === 'verified');
+  // Not a wrong code: the code wasn't looked at.
+  if (factors.error) return { status: 'failed' };
+  const factor = factors.data.totp.find(item => item.status === 'verified');
   const status = await checkCode(factor?.id, formData);
   if (status === 'idle') redirect('/');
   return { status };

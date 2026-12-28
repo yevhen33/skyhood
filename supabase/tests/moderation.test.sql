@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -22,6 +25,15 @@ $$;
 grant execute on function pg_temp.id(text), pg_temp.sign_in(text, text) to authenticated;
 
 -- Reports about u from v and w.
+-- A search as the app does it: counted first.
+create function pg_temp.search(query text) returns table (username text) language plpgsql as $$
+begin
+  perform public.count_search(query);
+  return query select p.username from public.search_people(query) as p;
+end;
+$$;
+grant execute on function pg_temp.search(text) to authenticated;
+
 set local role authenticated;
 select pg_temp.sign_in('v', 'aal1');
 select public.report_person(pg_temp.id('u'), 'harassment', 'rude messages');
@@ -109,7 +121,7 @@ select throws_ok($$ select public.lift_restriction(pg_temp.id('u'), 'again') $$,
 select lives_ok($$ select public.ban_person(pg_temp.id('u'), 'spam bot') $$, 'm bans u');
 
 select pg_temp.sign_in('u', 'aal1');
-select throws_ok($$ select public.search_people('rud') $$, 'PT403', 'account_not_active',
+select throws_ok($$ select pg_temp.search('rud') $$, 'PT403', 'account_not_active',
   'a ban works at once, also for an open session');
 
 select pg_temp.sign_in('a');
@@ -127,7 +139,7 @@ select lives_ok($$ select public.set_role(pg_temp.id('b'), 'user', 'left the tea
 
 -- The last admin
 
-reset role;
+set local role postgres;
 select throws_ok($$ update public.user_access set role = 'user' where user_id = pg_temp.id('a') $$, 'PT409',
   'last_admin', 'the last admin keeps the role, even in the database');
 select throws_ok($$ delete from auth.users where id = pg_temp.id('a') $$, 'PT409', 'last_admin',
@@ -159,7 +171,7 @@ select results_eq('select count(*)::int from public.moderation_actions', array[9
 select throws_ok($$ delete from public.moderation_actions $$, '42501', null, 'but cannot delete it');
 select throws_ok($$ update public.moderation_actions set reason = 'nothing happened' $$, '42501', null,
   'or change it');
-reset role;
+set local role postgres;
 select throws_ok($$ update public.moderation_actions set reason = 'nothing happened' $$, 'PT403', 'log_is_read_only',
   'not even the database owner rewrites it');
 select throws_ok($$ delete from public.moderation_actions $$, 'PT403', 'log_is_read_only', 'or deletes it');
@@ -172,7 +184,7 @@ select results_eq(
 
 -- From the code review (#178)
 
-reset role;
+set local role postgres;
 update public.profiles set username = 'bee' where id = pg_temp.id('b');
 set local role authenticated;
 select pg_temp.sign_in('w', 'aal1');
@@ -192,23 +204,23 @@ select throws_ok($$ select public.take_reports(pg_temp.id('m')) $$, 'PT403', 'no
 select pg_temp.sign_in('a');
 select results_eq($$ select public.take_reports(pg_temp.id('m')) $$, array[1], 'an admin takes them');
 
-reset role;
+set local role postgres;
 update public.user_access set status = 'suspended', suspended_until = now() - interval '1 day'
 where user_id = pg_temp.id('v');
 set local role authenticated;
 select pg_temp.sign_in('v');
 select ok((select count(*) from public.user_access) > 1, 'a moderator whose suspension ran out reads again');
 
-reset role;
+set local role postgres;
 insert into public.friend_requests (from_user, to_user) values (pg_temp.id('w'), pg_temp.id('b'));
 update public.user_access set status = 'banned' where user_id = pg_temp.id('w');
 set local role authenticated;
 select pg_temp.sign_in('b', 'aal1');
 select throws_ok($$ select public.accept_friend_request(pg_temp.id('w')) $$, 'PT404', 'request_not_found',
   'a request from a banned person cannot be accepted');
-select throws_ok($$ select public.send_friend_request(pg_temp.id('w')) $$, 'PT404', 'person_not_found',
+select is(public.send_friend_request(pg_temp.id('w')), 'person_not_found',
   'and asking them back does not make friends');
-reset role;
+set local role postgres;
 select results_eq($$ select count(*)::int from public.friendships $$, array[0], 'no friendship was made');
 
 -- Fixes before accounts open (#220). Now a: admin; m, v: moderators; b: user; w: banned.
@@ -223,6 +235,24 @@ select throws_ok($$ select public.suspend_person(pg_temp.id('w'), 1, 'spam') $$,
   'a suspension does not take the place of a ban');
 select results_eq($$ select status from public.user_access where user_id = pg_temp.id('w') $$, array['banned'],
   'the ban stays');
+
+-- A second suspension never lets anyone back earlier.
+select public.suspend_person(pg_temp.id('x'), 7, 'spam');
+select public.suspend_person(pg_temp.id('x'), 1, 'spam again');
+select results_eq($$ select suspended_until = now() + interval '7 days' from public.user_access where user_id = pg_temp.id('x') $$,
+  array[true], 'a shorter suspension leaves the longer one in place');
+select public.suspend_person(pg_temp.id('x'), 30, 'more spam');
+select results_eq($$ select suspended_until = now() + interval '30 days' from public.user_access where user_id = pg_temp.id('x') $$,
+  array[true], 'a longer one extends it');
+select public.lift_restriction(pg_temp.id('x'), 'appeal accepted');
+select public.suspend_person(pg_temp.id('x'), 1, 'spam');
+select results_eq($$ select suspended_until = now() + interval '1 day' from public.user_access where user_id = pg_temp.id('x') $$,
+  array[true], 'after a lift it counts from now');
+select results_eq(
+  $$ select details from public.moderation_actions where action = 'suspend' and target_id = pg_temp.id('x') order by id $$,
+  $$ values ('{"days": 7}'::jsonb), ('{"days": 1, "longer_stays": true}'), ('{"days": 30}'), ('{"days": 1}') $$,
+  'the log says when the longer suspension stayed');
+select public.lift_restriction(pg_temp.id('x'), 'test over');
 
 select throws_ok('select reporter_id from public.reports', '42501', null, 'staff do not learn who reported');
 select is_empty($$ select id from public.reports where reported_id = pg_temp.id('m') $$,
@@ -257,25 +287,25 @@ select pg_temp.sign_in('m');
 select throws_ok($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, 'PT409',
   'taken_by_someone_else', 'm has lost them');
 
-reset role;
+set local role postgres;
 update public.reports set assigned_to = pg_temp.id('m') where reported_id = pg_temp.id('x');
 update public.user_access set role = 'user' where user_id = pg_temp.id('m');
 set local role authenticated;
 select pg_temp.sign_in('v');
 select results_eq($$ select public.take_reports(pg_temp.id('x')) $$, array[1],
   'anyone takes reports left by someone who is no longer staff');
-reset role;
+set local role postgres;
 update public.reports set assigned_to = null where reported_id = pg_temp.id('x');
 set local role authenticated;
 select results_eq($$ select public.take_reports(pg_temp.id('x')) $$, array[1], 'or by a deleted account');
-reset role;
+set local role postgres;
 update public.user_access set status = 'banned', suspended_until = null where user_id = pg_temp.id('v');
 set local role authenticated;
 select pg_temp.sign_in('a');
 select results_eq($$ select public.close_reports(pg_temp.id('x'), 'no_violation', 'fine') $$, array[1],
   'and reports of a restricted moderator are decided at once');
 
-reset role;
+set local role postgres;
 update public.user_access set status = 'banned' where user_id = pg_temp.id('c');
 select throws_ok($$ update public.user_access set role = 'user' where user_id = pg_temp.id('a') $$, 'PT409',
   'last_admin', 'a banned admin does not count as the other admin');

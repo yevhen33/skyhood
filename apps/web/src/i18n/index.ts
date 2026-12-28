@@ -66,6 +66,27 @@ export async function changeLanguage(language: Language): Promise<void> {
   useLanguageStore.getState().setLanguage(language);
 }
 
+/**
+ * The dictionary didn't load at the start: the app is in English, and says so in the settings, where
+ * the language can be picked again. It also comes by itself with the connection.
+ */
+export function startInEnglish(): void {
+  useLanguageStore.getState().standInEnglish();
+  const retry = () => {
+    const { unavailable } = useLanguageStore.getState();
+    if (!unavailable) {
+      window.removeEventListener('online', retry);
+      return;
+    }
+    changeLanguage(unavailable).then(
+      () => window.removeEventListener('online', retry),
+      // Reported at the start already; the next connection is another chance.
+      (error: unknown) => console.warn('Loading the language failed again', error)
+    );
+  };
+  window.addEventListener('online', retry);
+}
+
 export function useLanguage(): Language {
   return useLanguageStore(state => state.language);
 }

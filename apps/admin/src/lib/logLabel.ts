@@ -11,6 +11,11 @@ const numberOf = (value: unknown): number => (typeof value === 'number' ? value 
 
 /** What a log entry did, in words: "Suspended for 7 days", "Closed reports: Ban". */
 export function logLabel(entry: Entry, text: Messages): string {
+  const label = actionLabel(entry, text);
+  return entry.details.longer_stays === true ? text.users.longerStays(label) : label;
+}
+
+function actionLabel(entry: Entry, text: Messages): string {
   const log = text.users.logActions;
   const { details } = entry;
   switch (entry.action) {

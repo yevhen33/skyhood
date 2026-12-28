@@ -1,6 +1,9 @@
 import { STATIC_PAGES } from '../../config/pageHead';
+import { plural } from '../languages';
 import { page } from './page';
 import type { TemperatureUnit } from '../../store/unitsStore';
+
+const LOCALE = 'en-US';
 
 const TEMPERATURE_UNIT_NAMES: Record<TemperatureUnit, string> = {
   celsius: 'Celsius',
@@ -14,7 +17,7 @@ const joinAnd = (items: string[]) =>
   [items.slice(0, -1).join(', '), ...items.slice(-1)].filter(Boolean).join(' and ');
 
 export const en = {
-  locale: 'en-US',
+  locale: LOCALE,
 
   common: {
     loading: 'Loading…',
@@ -43,6 +46,71 @@ export const en = {
     groupLabel: 'Language',
     names: { en: 'English', uk: 'Українська', ru: 'Русский' },
     short: { en: 'EN', uk: 'UA', ru: 'RU' }
+  },
+
+  accountEntry: {
+    title: 'Account',
+    signIn: 'Sign in',
+    open: (name: string) => `Account: ${name}`
+  },
+
+  chat: {
+    someone: 'A friend',
+    request: {
+      title: (name: string) => `${name} wants to chat`,
+      text: 'Only the two of you see this chat, and nothing is saved.',
+      accept: 'Accept',
+      decline: 'Decline'
+    },
+    outgoing: {
+      waiting: (name: string) => `Waiting for ${name} to answer…`,
+      cancel: 'Cancel',
+      declined: (name: string) => `${name} declined.`,
+      timeout: (name: string) => `${name} did not answer.`,
+      unavailable: (name: string) => `${name} is not available right now.`,
+      tooMany: 'Too many requests. Try again in a minute.'
+    },
+    connected: {
+      title: (name: string) => `Chat with ${name}`,
+      connecting: 'Connecting…',
+      connected: 'You are connected. Sending messages is coming soon.',
+      reconnecting: 'Connection lost. Trying to reconnect…',
+      failed: 'Could not connect. Try again later.',
+      closed: 'The connection ended.',
+      close: 'Close'
+    },
+    safety: {
+      label: 'Safety code',
+      hint: 'Read it out to each other. If the codes match, no one is in the middle.'
+    },
+    relay: {
+      label: 'Hide my IP address',
+      missing:
+        'Hiding your IP address needs a relay, and there is none right now. Turn this off to connect directly.',
+      hint: 'Connect only through a relay, so the other person never sees your address. Applies to your next chat.'
+    },
+    window: {
+      log: (name: string) => `Chat with ${name}`,
+      empty: 'Say hello. Messages are not saved anywhere.',
+      typing: (name: string) => `${name} is typing…`,
+      placeholder: 'Write a message',
+      send: 'Send',
+      end: 'End',
+      photo: 'Photo',
+      seen: 'Seen',
+      minimize: 'Minimize'
+    },
+    bubble: {
+      open: (name: string) => `Open the chat with ${name}`
+    },
+    photo: {
+      attach: 'Send a photo',
+      errors: {
+        type: 'That file is not an image.',
+        too_big: 'That photo is too large to send.',
+        failed: 'Could not prepare that photo.'
+      }
+    }
   },
 
   settings: {
@@ -84,8 +152,11 @@ export const en = {
   temperature: {
     notAvailable: 'not available',
     /** Spoken form, e.g. "minus 3 degrees Celsius". */
-    spoken: (value: number, unit: TemperatureUnit) =>
-      `${value < 0 ? 'minus ' : ''}${Math.abs(value)} degrees ${TEMPERATURE_UNIT_NAMES[unit]}`
+    spoken: (value: number, unit: TemperatureUnit) => {
+      const amount = Math.abs(value);
+      const degrees = plural(LOCALE, amount, { one: 'degree', other: 'degrees' });
+      return `${value < 0 ? 'minus ' : ''}${amount} ${degrees} ${TEMPERATURE_UNIT_NAMES[unit]}`;
+    }
   },
 
   compass: [
@@ -226,6 +297,7 @@ export const en = {
     yourLocation: 'Your location',
     localTime: 'local time',
     conditionsAsOf: (time: string) => `Conditions as of ${time}`,
+    forecastFor: (time: string) => `Forecast for ${time}`,
     updated: (ago: string) => `updated ${ago}`,
     offline: (ago: string) => `offline, last checked ${ago}`,
     updating: 'updating…',
@@ -302,6 +374,16 @@ export const en = {
     sunset: 'Sunset'
   },
 
+  usual: {
+    difference: (degrees: number) =>
+      `${Math.abs(degrees)}° ${degrees > 0 ? 'warmer' : 'colder'} than usual`
+  },
+
+  rainMap: {
+    title: 'Precipitation map',
+    unavailable: 'The map is not available right now.'
+  },
+
   geomagnetic: {
     title: 'Magnetic storms',
     note: 'Kp index, NOAA',
@@ -337,7 +419,8 @@ export const en = {
     serverDown: 'The weather service is temporarily unavailable. Please try again later.',
     badRequest: 'The weather service could not handle this request.',
     network: 'Could not reach the weather service. Check your internet connection and try again.',
-    invalidResponse: 'The weather service returned unexpected data. Please try again later.'
+    invalidResponse: 'The weather service returned unexpected data. Please try again later.',
+    moduleLoad: 'This page could not be loaded. Check your internet connection and try again.'
   },
 
   geolocation: {
@@ -425,6 +508,8 @@ export const en = {
     edit: 'Edit',
     undo: 'Undo',
     removed: (city: string) => `${city} removed from favorites`,
+    full: (count: number) =>
+      `You already have ${count} favorite cities. To add another, remove one of them in the search.`,
     moveUp: (city: string) => `Move ${city} up`,
     moveDown: (city: string) => `Move ${city} down`,
     remove: (city: string) => `Remove ${city} from favorites`,

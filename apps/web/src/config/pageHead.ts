@@ -1,7 +1,7 @@
 // Per-page <head> metadata for HTML that bots read without running JS.
 // Dependency-free: shared by the build (vite.config.ts) and the Vercel function in api/.
 
-import type { Language } from '../i18n/languages.js';
+import { LANGUAGES, type Language } from '../i18n/languages.js';
 import type { Alternate } from './languagePaths.js';
 
 export const APP_NAME = 'Skyhood';
@@ -57,6 +57,63 @@ export type StaticPath = keyof typeof STATIC_PAGES;
 
 export function fullTitle(pageTitle: string): string {
   return `${pageTitle} · ${APP_NAME}`;
+}
+
+/** A `<script type="application/ld+json">` block; `<` is escaped so the data can't close the tag. */
+export function jsonLdScript(data: unknown): string {
+  // The data's "<" is escaped so a value can never close the <script> tag.
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
+}
+
+/** Inserts head snippets (JSON-LD, links) just before </head>. */
+export function appendToHead(html: string, ...snippets: string[]): string {
+  if (!html.includes('</head>')) throw new Error('index.html has no </head>');
+  return html.replace('</head>', () => `    ${snippets.join('\n    ')}\n  </head>`);
+}
+
+/** WebSite + WebApplication for the whole site; the same on every page, with absolute URLs. */
+export function siteStructuredData(siteUrl: string): string {
+  const home = `${siteUrl}/`;
+  const languages = [...LANGUAGES];
+  return jsonLdScript({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        name: APP_NAME,
+        url: home,
+        inLanguage: languages
+      },
+      {
+        '@type': 'WebApplication',
+        '@id': `${siteUrl}/#app`,
+        name: APP_NAME,
+        url: home,
+        applicationCategory: 'WeatherApplication',
+        operatingSystem: 'Any',
+        browserRequirements: 'Requires JavaScript.',
+        description: STATIC_PAGES['/'].description,
+        inLanguage: languages,
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+      }
+    ]
+  });
+}
+
+/** A breadcrumb trail (Home → …), with absolute URLs, for a page deeper in the site. */
+export function breadcrumbStructuredData(items: readonly { name: string; url: string }[]): string {
+  return jsonLdScript({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: item.url
+    }))
+  });
 }
 
 export function escapeHtml(value: string): string {

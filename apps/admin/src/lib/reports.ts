@@ -1,5 +1,6 @@
 import 'server-only';
 import { isActiveStaff, type AccessRow } from './access';
+import { chunks, MAX_IDS } from './chunks';
 import {
   countPeople,
   groupReports,
@@ -37,7 +38,11 @@ export interface ReportQueue {
 }
 
 async function loadPeople(ids: readonly string[]): Promise<Record<string, Person>> {
-  if (ids.length === 0) return {};
+  const parts = await Promise.all(chunks(ids, MAX_IDS).map(loadSomePeople));
+  return Object.assign({}, ...parts) as Record<string, Person>;
+}
+
+async function loadSomePeople(ids: readonly string[]): Promise<Record<string, Person>> {
   const supabase = await createClient();
   const [profiles, access] = await Promise.all([
     supabase

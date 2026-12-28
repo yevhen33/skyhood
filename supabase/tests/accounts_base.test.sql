@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -113,7 +116,7 @@ select pg_temp.sign_in('00000000-0000-0000-0000-00000000000b');
 select throws_ok($$ update public.profiles set username = 'sky_fan' $$, '23505', null, 'usernames are unique');
 
 -- Status
-reset role;
+set local role postgres;
 select throws_ok(
   $$ update public.user_access set status = 'suspended' where user_id = '00000000-0000-0000-0000-00000000000a' $$,
   '23514', null, 'a suspension needs an end date'
@@ -136,7 +139,7 @@ select is_empty(
 select pg_temp.sign_in('00000000-0000-0000-0000-00000000000c');
 select isnt_empty(
   $$ update public.profiles set display_name = 'x' returning id $$, 'a suspension ends by itself');
-reset role;
+set local role postgres;
 
 -- Deleting
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';

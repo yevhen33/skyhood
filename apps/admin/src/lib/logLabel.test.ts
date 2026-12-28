@@ -16,6 +16,14 @@ describe('logLabel', () => {
     ],
     [{ action: 'suspend', details: { days: 1 } }, 'Suspended for 1 day'],
     [
+      { action: 'suspend', details: { days: 1, longer_stays: true } },
+      'Suspended for 1 day (the longer suspension stays)'
+    ],
+    [
+      { action: 'close_reports', details: { decision: 'suspend', days: 1, longer_stays: true } },
+      'Closed reports: Suspend, 1 day (the longer suspension stays)'
+    ],
+    [
       { action: 'set_role', details: { from: 'user', to: 'moderator' } },
       'Changed the role to Moderator'
     ],

@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -23,13 +26,18 @@ from unnest(array[
   '4dmin', '5upport', '5kyhood', '0fficial', 'r007', '5upport22', 'Support |', 'Ad|min', 'adm|n',
   'Skyһood', 'Skyhοοd', 'αdmin', 'SKΥHOOD', 'admins', 'moderators', 'Адміни', 'Модераторы',
   '@dmin', '$upport!', 'Adm!n (1)', 'Support 24/7', 'Admin #1!', 'Admin²', 'Admin１', 'Skyhøød', 'ᴀdmin',
-  'ꜱᴜᴘᴘᴏʀᴛ', 'Техподдержка', 'Техпідтримка', 'Безопасность', 'Владелец', 'Команда Skyhood'
+  'ꜱᴜᴘᴘᴏʀᴛ', 'Техподдержка', 'Техпідтримка', 'Безопасность', 'Владелец', 'Команда Skyhood',
+  'Скайхуд', 'Скайхуд підтримка', 'СКАЙ-ХУД', 'Cкaйxyд', 'Служба Скайхуд',
+  'Скайхуд Новини', 'Погода Скайхуд', 'СкайхудНовини', 'Скай-худ Новини', 'Новини Скай Худ', 'С к а й х у д news',
+  'Ск@йхуд Новини', 'Cкaйxyд Погода', 'Скайхуд24', 'Новини «Скайхуд» ☀️',
+  'Новини Скай Худ24', 'Скай-Худ1 Новини', 'Скай2Худ Новини'
 ]) as name;
 
 select ok(not private.is_reserved_name(name), 'free: ' || name)
 from unnest(array[
   'sky_fan', 'admiral', 'modest', 'helper_ann', 'rooth', 'teamwork', '123', 'Олена', 'John Root',
-  'Їжак', '李雷', '☀️', 'skyler', 'Husky Hood', 'husky_hood', 'Ann!', 'Ann 2'
+  'Їжак', '李雷', '☀️', 'skyler', 'Husky Hood', 'husky_hood', 'Ann!', 'Ann 2', 'Скай', 'Робін Худ', 'Скай Худяков',
+  'Скай Худенко', 'Скай Ніхуд', 'Скай Новини', 'Анна Скай', 'Майскай Худ', 'Скай Худенко 24'
 ]) as name;
 
 select is(private.clean_name(before), after, 'cleaned: ' || quote_literal(before))

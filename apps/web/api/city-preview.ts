@@ -2,7 +2,15 @@
 // /search/:id, /uk/search/:id and /ru/search/:id here, and this returns index.html with the city's title and description.
 // People never reach it: their /search/:id is the static SPA.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
-import { applyNoScript, applyPageHead, escapeHtml, fullTitle } from '../src/config/pageHead.js';
+import {
+  appendToHead,
+  applyNoScript,
+  applyPageHead,
+  APP_NAME,
+  breadcrumbStructuredData,
+  escapeHtml,
+  fullTitle
+} from '../src/config/pageHead.js';
 import { alternates, localizedPath } from '../src/config/languagePaths.js';
 import {
   cityPicturePath,
@@ -83,7 +91,8 @@ export async function GET(request: Request): Promise<Response> {
     const index = await fetch(new URL('/index.html', requestUrl.origin), {
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS)
     });
-    if (!index.ok) return new Response('Not found', { status: 404 });
+    // Also a 404: the page is part of every deployment, so its absence says nothing about the city.
+    if (!index.ok) throw new Error(`Status ${index.status}`);
     indexHtml = await index.text();
   } catch (error) {
     // Not cached anywhere, so the next bot gets a real preview.
@@ -98,7 +107,12 @@ export async function GET(request: Request): Promise<Response> {
     const language = linkLanguage(requestUrl.searchParams);
     const place = await lookUpPlace(id, language);
     const page = applyNoScript(indexHtml, cityText(place, language));
-    return html(applyPageHead(page, cityHead(place, id, requestUrl.origin, language)), 7 * 86400);
+    const withHead = applyPageHead(page, cityHead(place, id, requestUrl.origin, language));
+    const breadcrumb = breadcrumbStructuredData([
+      { name: APP_NAME, url: `${requestUrl.origin}${localizedPath('/', language)}` },
+      { name: placeLabel(place), url: `${requestUrl.origin}${sharedCityPath(id, language)}` }
+    ]);
+    return html(appendToHead(withHead, breadcrumb), 7 * 86400);
   } catch (error) {
     // The app shows its own "not found" state; search engines need the status.
     if (error instanceof UnknownPlaceError) return html(indexHtml, 3600, 404);

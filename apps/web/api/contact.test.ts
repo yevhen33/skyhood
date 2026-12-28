@@ -1,3 +1,4 @@
+import { forgetMessages } from '../src/lib/contactLimit';
 import { composeEmail, composeNotice, POST, toStoredMessage } from './contact';
 
 const SITE = 'https://weather.example';
@@ -38,9 +39,11 @@ function sentRequest(fetchMock: ReturnType<typeof mockResend>): [string, Request
 
 describe('contact function', () => {
   beforeEach(() => {
+    forgetMessages();
     vi.stubEnv('RESEND_API_KEY', 'test-key');
     vi.stubEnv('CONTACT_EMAIL_TO', 'owner@example.com');
     vi.stubEnv('CONTACT_EMAIL_FROM', '');
+    vi.stubEnv('CONTACT_TRUSTED_PROXIES', '');
     // Whatever a local .env holds, the tests decide whether Supabase is there.
     vi.stubEnv('VITE_SUPABASE_URL', '');
     vi.stubEnv('SUPABASE_SECRET_KEY', '');
@@ -154,6 +157,44 @@ describe('contact function', () => {
     expect(timeout.mock.calls).toEqual([[8000]]);
   });
 
+  it('stops one visitor after 5 messages, but not the others', async () => {
+    const fetchMock = mockResend();
+    const from = (address: string) => submit(IDEA, { 'X-Forwarded-For': address });
+    for (let sent = 0; sent < 5; sent++) expect((await from('203.0.113.7')).status).toBe(200);
+
+    const refused = await from('203.0.113.7');
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: 'too_many' });
+    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    expect((await from('203.0.113.8')).status).toBe(200);
+  });
+
+  it('tells visitors apart behind two proxies when set so', async () => {
+    vi.stubEnv('CONTACT_TRUSTED_PROXIES', '2');
+    mockResend();
+    const from = (address: string) => submit(IDEA, { 'X-Forwarded-For': `${address}, 10.0.0.1` });
+    for (let sent = 0; sent < 5; sent++) await from('203.0.113.7');
+    expect((await from('203.0.113.7')).status).toBe(429);
+    expect((await from('203.0.113.8')).status).toBe(200);
+  });
+
+  it('does not count messages that could not be sent', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const from = { 'X-Forwarded-For': '203.0.113.7' };
+    mockResend(() => new Response(null, { status: 500 }));
+    for (let sent = 0; sent < 6; sent++) expect((await submit(IDEA, from)).status).toBe(502);
+    mockResend();
+    expect((await submit(IDEA, from)).status).toBe(200);
+  });
+
+  it('does not count forms that are filled in wrong', async () => {
+    mockResend();
+    for (let sent = 0; sent < 25; sent++) await submit({ ...IDEA, name: '' });
+    expect((await submit(IDEA)).status).toBe(200);
+  });
+
   describe('with Supabase', () => {
     beforeEach(() => {
       vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example');
@@ -240,6 +281,15 @@ describe('contact function', () => {
       vi.stubGlobal('fetch', fetchMock);
       expect((await submit(FEEDBACK)).status).toBe(200);
       expect(timeout.mock.calls).toEqual([[5000], [7000]]);
+    });
+
+    it('sends no email past the limit of the database', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const fetchMock = mockResend(() => Response.json({}, { status: 429 }));
+      const response = await submit(FEEDBACK);
+      expect(response.status).toBe(429);
+      expect(response.headers.get('Retry-After')).toBe('3600');
+      expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it('fails only when neither reaches us', async () => {

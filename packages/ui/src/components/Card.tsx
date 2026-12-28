@@ -1,10 +1,7 @@
 'use client';
 
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { classNames } from './classNames.ts';
-
-/** The surface of a card, for elements that aren't a titled section. */
-export const CARD = 'rounded-lg border border-border bg-card font-sans text-text';
+import { CARD, classNames } from './classNames.ts';
 
 interface CardProps extends Omit<ComponentProps<'section'>, 'title'> {
   title: string;

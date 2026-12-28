@@ -1,8 +1,16 @@
 import * as z from 'zod/mini';
-import { fetchJson, HttpError, InvalidResponseError } from './http';
+import {
+  fetchJson,
+  HttpError,
+  InvalidResponseError,
+  isNetworkError,
+  isTimeout,
+  REQUEST_TIMEOUT_MS
+} from './http';
 import { forecastResponseSchema } from './schemas';
 import { getForecast } from './openMeteo';
-import { jsonResponse, mockFetch } from '../test/utils';
+import { runtimeCaching } from '../config/runtimeCaching';
+import { jsonResponse, mockFetch, stubHangingFetch } from '../test/utils';
 import { makeForecastResponse } from '../test/fixtures';
 
 const schema = z.object({ name: z.string(), count: z.number() });
@@ -55,6 +63,36 @@ describe('fetchJson', () => {
     const error = await failure(fetchJson(URL, () => schema));
     expect(error).toBeInstanceOf(InvalidResponseError);
     expect((error as InvalidResponseError).detail).toBe('Latitude must be in range');
+  });
+});
+
+describe('the time limit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubHangingFetch();
+  });
+
+  it('ends a request that is never answered, as a connection problem', async () => {
+    const result = failure(fetchJson(URL, () => schema));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    const error = await result;
+    expect(isTimeout(error)).toBe(true);
+    expect(isNetworkError(error)).toBe(true);
+  });
+
+  it('still lets the caller cancel', async () => {
+    const controller = new AbortController();
+    const result = failure(fetchJson(URL, () => schema, controller.signal));
+    controller.abort();
+    expect(await result).toMatchObject({ name: 'AbortError' });
+    expect(await failure(fetchJson(URL, () => schema, controller.signal))).toMatchObject({
+      name: 'AbortError'
+    });
+  });
+
+  it('leaves the service worker time to answer from its cache', () => {
+    const waits = runtimeCaching.map(({ options }) => options?.networkTimeoutSeconds ?? 0);
+    expect(REQUEST_TIMEOUT_MS).toBeGreaterThan(Math.max(...waits) * 1000);
   });
 });
 

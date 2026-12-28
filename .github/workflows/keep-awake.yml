@@ -1,0 +1,33 @@
+name: Keep the databases awake
+
+# Supabase pauses a free project after 7 days without activity. The query is the one the news page
+# makes, with the public key. GitHub stops schedules after 60 days without a commit to the repository.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  query:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: skyhood-test
+            url: https://ezixlxmyyfpfaotkmxwu.supabase.co
+            key: sb_publishable_IXhXTZ7szUqycjmmU2OL8A_lYQz8m5O
+
+    steps:
+      - name: Read the news decisions
+        env:
+          URL: ${{ matrix.url }}
+          KEY: ${{ matrix.key }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-all-errors \
+            --request POST --header "apikey: $KEY" --header 'Content-Type: application/json' \
+            --data '{}' "$URL/rest/v1/rpc/public_news_decisions"

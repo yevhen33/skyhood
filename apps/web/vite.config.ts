@@ -11,6 +11,7 @@ import { devApiPlugin } from './scripts/dev-api.ts';
 import { runtimeCaching } from './src/config/runtimeCaching.ts';
 import {
   absoluteHeadTags,
+  siteStructuredData,
   resolveSiteUrl,
   robotsTxt,
   sitemapXml,
@@ -22,7 +23,7 @@ import {
 // `vite preview` serves the production headers from vercel.json so the CSP can be checked locally.
 const productionHeaders = Object.fromEntries(
   vercelConfig.headers
-    .filter(rule => rule.source === '/(.*)')
+    .filter(rule => rule.source === '/(.*)' && !('has' in rule))
     .flatMap(rule => rule.headers)
     .map(header => [header.key, header.value])
 );
@@ -58,7 +59,10 @@ function seoPlugin(): Plugin {
     // After Vite has emitted index.html, so the copies get the final asset links.
     enforce: 'post',
     transformIndexHtml: html =>
-      html.replace('<!-- seo:absolute-tags -->', siteUrl ? absoluteHeadTags(siteUrl) : ''),
+      html.replace(
+        '<!-- seo:absolute-tags -->',
+        siteUrl ? `${absoluteHeadTags(siteUrl)}\n    ${siteStructuredData(siteUrl)}` : ''
+      ),
     generateBundle(_options, bundle) {
       if (!siteUrl) {
         this.warn('SITE_URL is not set: og:image, og:url and the sitemap are left out.');
@@ -166,7 +170,17 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
         // The app shell is index.html; the per-route copies exist only for bots.
-        globIgnores: PRERENDERED_PAGES.map(staticPageFile),
+        // The map library needs a connection anyway and weighs more than the rest of the app. Its
+        // name changes only with its version, so an old app still finds it after a deployment;
+        // our own part of the map changes often and has to be precached for that.
+        globIgnores: [
+          ...PRERENDERED_PAGES.map(staticPageFile),
+          'push.js',
+          'email/**',
+          'assets/maplibre*'
+        ],
+        // Shows the weather warnings.
+        importScripts: ['push.js'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching
@@ -185,6 +199,7 @@ export default defineConfig(({ mode }) => ({
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
             { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
+            { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/ },
             { name: 'forms', test: /node_modules[\\/](react-hook-form|@hookform)[\\/]/ },
             // Our code that every page starts with. Otherwise each module shared with a lazy page
             // becomes a file of its own, and a dozen tiny files cost a network round trip.
@@ -207,6 +222,8 @@ export default defineConfig(({ mode }) => ({
     // e2e/*.spec.ts are Playwright tests (npm run e2e).
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
     css: false,
+    // As in CI, whatever is in .env.local. Tests of accounts set their own.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
     // Longer than asyncUtilTimeout in setup.ts, so that a failed wait says what it waited for.
     testTimeout: 20_000,
     restoreMocks: true,

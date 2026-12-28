@@ -50,6 +50,9 @@ export function allowedActions(
   return allowed;
 }
 
+/** The panel shows usernames with an @, which they don't contain. A lone @ stays: it must not match everyone. */
+export const withoutAt = (query: string): string => query.replace(/^@(?=.)/, '');
+
 /** For ilike: `%` and `_` typed by staff are letters, not patterns. */
 export function likePattern(query: string): string {
   return `%${query.replace(/[\\%_]/g, character => `\\${character}`)}%`;

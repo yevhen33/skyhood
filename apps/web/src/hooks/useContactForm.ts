@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { sendContact } from '../api/contact';
+import { HttpError } from '../api/http';
 import type { ContactRequest } from '../lib/contactSchema';
 import { reportError } from '../lib/monitoring';
 
-export type SendStatus = 'idle' | 'sending' | 'sent' | 'error';
+export type SendStatus = 'idle' | 'sending' | 'sent' | 'error' | 'tooMany';
 
 /** What a bot typed. Browser autofill doesn't count: it's a person's own details. */
 function readHoneypot(input: HTMLInputElement | null): string {
@@ -24,6 +25,10 @@ export function useContactForm() {
       setStatus('sent');
       return true;
     } catch (error) {
+      if (error instanceof HttpError && error.status === 429) {
+        setStatus('tooMany');
+        return false;
+      }
       reportError('Failed to send a contact form', error);
       setStatus('error');
       return false;

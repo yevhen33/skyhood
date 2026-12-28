@@ -7,7 +7,9 @@ import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useChangeConnection, useConnections } from '../../hooks/usePeople';
 import { usePageT } from '../../i18n/pages';
+import { experimentsEnabled } from '../../lib/experiments';
 import { personName, type Connection, type Person, type Relation } from '../../lib/peopleSchema';
+import { useChatStore } from '../../store/chatStore';
 import { peopleErrorText } from './peopleErrorText';
 import { PeopleList, type ActOn } from './PeopleList';
 import { InviteLink } from './InviteLink';
@@ -22,12 +24,20 @@ const isConfirmed = (action: PeopleAction): action is ConfirmedAction =>
 
 const NO_CONNECTIONS: Connection[] = [];
 
+/** The lists below that offer to block or report. */
+const REPORTABLE = new Set<Relation>(['request_received', 'friend', 'blocked']);
+
 function Friends({ me }: { me: string }): ReactElement {
   const t = usePageT();
   const text = t.friends;
   const connections = useConnections(me);
   const change = useChangeConnection(me);
   const online = useOnlineFriends(me);
+  const askToChat = useChatStore(state => state.ask);
+  const endChatWith = useChatStore(state => state.endChatWith);
+  const lastPartner = useChatStore(state => state.lastPartner);
+  // The chat (#76) is still being built: offered only where the experiment flag is set.
+  const canChat = experimentsEnabled();
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
   const [reported, setReported] = useState<Person>();
 
@@ -37,8 +47,14 @@ function Friends({ me }: { me: string }): ReactElement {
   const friends = withRelation('friend');
   const friendIds = new Set(friends.map(person => person.id));
 
+  // Somebody from the last chat who isn't on a list with "Block" and "Report" any more.
+  const isLost =
+    lastPartner !== null &&
+    !people.some(p => p.id === lastPartner.id && REPORTABLE.has(p.relation));
+
   const act: ActOn = (action, person) => {
     if (action === 'report') setReported(person);
+    else if (action === 'write') void askToChat(person.id);
     else if (isConfirmed(action)) setQuestion({ action, person });
     else change.mutate({ action, person: person.id });
   };
@@ -55,7 +71,8 @@ function Friends({ me }: { me: string }): ReactElement {
           {...list}
         />
       </div>
-      <div className="grid content-start gap-6 lg:col-start-1 lg:row-start-1">
+      {/* On a phone the friends come first; on desktop the column positions are explicit (#76). */}
+      <div className="order-first grid content-start gap-6 lg:order-none lg:col-start-1 lg:row-start-1">
         {connections.isPending && (
           <p role="status" className="text-text-muted">
             {text.loading}
@@ -78,14 +95,21 @@ function Friends({ me }: { me: string }): ReactElement {
               people={friends}
               emptyText={text.noFriends}
               onlineIds={online}
-              // "Write" joins them with the chat (#76).
-              actionsFor={() => []}
+              // "Message" starts a chat with a friend who is online (#76).
+              actionsFor={person => (canChat && online.has(person.id) ? ['write'] : [])}
               menuFor={person => [
                 hiddenFrom.has(person.id) ? 'unhide' : 'hide',
                 'unfriend',
                 'block',
                 'report'
               ]}
+              {...list}
+            />
+            <PeopleList
+              title={text.lastChat}
+              people={isLost ? [lastPartner] : []}
+              actionsFor={() => []}
+              menuFor={() => ['block', 'report']}
               {...list}
             />
             <PeopleList
@@ -105,6 +129,7 @@ function Friends({ me }: { me: string }): ReactElement {
               title={text.lists.blocked}
               people={withRelation('blocked')}
               actionsFor={() => ['unblock']}
+              menuFor={() => ['report']}
               {...list}
             />
           </>
@@ -120,7 +145,12 @@ function Friends({ me }: { me: string }): ReactElement {
         )}
       </div>
 
-      <ReportDialog me={me} person={reported} onClose={() => setReported(undefined)} />
+      <ReportDialog
+        me={me}
+        person={reported}
+        isBlocked={withRelation('blocked').some(person => person.id === reported?.id)}
+        onClose={() => setReported(undefined)}
+      />
 
       <Dialog
         open={question !== undefined}
@@ -132,6 +162,8 @@ function Friends({ me }: { me: string }): ReactElement {
             <p className="text-text-secondary">{text.questions[question.action].text}</p>
             <Button
               onClick={() => {
+                // At once, not after the answer: nothing more should arrive from them.
+                if (question.action === 'block') endChatWith(question.person.id);
                 change.mutate({ action: question.action, person: question.person.id });
                 setQuestion(undefined);
               }}>

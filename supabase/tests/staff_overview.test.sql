@@ -1,4 +1,7 @@
 begin;
+-- On a hosted project the CLI signs in with a role of its own, which can't see pgTAP.
+set local role postgres;
+set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
@@ -56,7 +59,7 @@ select results_eq(
   $$ select signups from public.staff_signups_by_day() where day = (now() at time zone 'utc')::date - 10 $$,
   array[1::bigint], 'each on its day');
 
-reset role;
+set local role postgres;
 set local role anon;
 select throws_ok($$ select * from public.staff_overview() $$, '42501', null, 'guests cannot call it');
 

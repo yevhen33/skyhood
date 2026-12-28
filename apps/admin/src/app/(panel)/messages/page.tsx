@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
+import { buttonClassName, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
 import { MessageActions, type MessageActionsText } from '@/components/messages/MessageActions';
 import { getLanguage, getMessages } from '@/i18n';
-import { countNewMessages, loadMessages, type ContactMessage } from '@/lib/contactMessages';
+import { countNewMessages, loadMessages, type MessagePage } from '@/lib/contactMessages';
 import { deletionDate, INBOX_TABS, intentsFor, isInboxTab, isRating } from '@/lib/inbox';
+import { parseBefore } from '@/lib/paging';
 import { getStaffMember } from '@/lib/staff';
 import { formatDate, formatDateTime } from '@/lib/time';
 
@@ -49,14 +51,18 @@ export default async function MessagesPage({
   }
 
   const tab = isInboxTab(params.tab) ? params.tab : 'new';
-  let list: ContactMessage[] | null;
+  const before = parseBefore(params.before);
+  let page: MessagePage | null;
   let newCount = 0;
   try {
-    [list, newCount] = await Promise.all([loadMessages(tab), countNewMessages()]);
+    [page, newCount] = await Promise.all([loadMessages(tab, before), countNewMessages()]);
   } catch (error) {
     console.error('Loading messages failed', error instanceof Error ? error.message : error);
-    list = null;
+    page = null;
   }
+
+  // The last message of an older page was moved or deleted: "no new messages" would be wrong here.
+  if (before !== null && page?.messages.length === 0) redirect(`/messages?tab=${tab}`);
 
   const actionsText = (name: string): MessageActionsText => ({
     intents: text.intents,
@@ -93,15 +99,15 @@ export default async function MessagesPage({
         </ul>
       </nav>
 
-      {list === null ? (
+      {page === null ? (
         <p role="alert" className="text-danger">
           {text.loadFailed}
         </p>
-      ) : list.length === 0 ? (
+      ) : page.messages.length === 0 ? (
         <p className="text-text-secondary">{text.empty[tab]}</p>
       ) : (
         <ul className="grid gap-4">
-          {list.map(message => (
+          {page.messages.map(message => (
             <li key={message.id}>
               <article
                 aria-labelledby={`message-${message.id}`}
@@ -164,6 +170,23 @@ export default async function MessagesPage({
             </li>
           ))}
         </ul>
+      )}
+
+      {(before !== null || (page && page.nextBefore !== null)) && (
+        <nav aria-label={text.pagesLabel} className="flex flex-wrap gap-3">
+          {before !== null && (
+            <Link href={`/messages?tab=${tab}`} className={buttonClassName('secondary')}>
+              {messages.log.newest}
+            </Link>
+          )}
+          {page && page.nextBefore !== null && (
+            <Link
+              href={`/messages?tab=${tab}&before=${page.nextBefore}`}
+              className={buttonClassName('secondary')}>
+              {messages.log.older}
+            </Link>
+          )}
+        </nav>
       )}
     </div>
   );

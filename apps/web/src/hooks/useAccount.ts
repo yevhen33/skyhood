@@ -3,15 +3,19 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import {
   deleteAccount,
   loadAccount,
-  onSignedOut,
+  onUserChange,
   signInWithGoogle,
   signOut,
   updateAvatar,
   updateProfile,
   type Account
 } from '../api/account';
+import { removePushDevice } from '../api/alerts';
+import { useLanguage } from '../i18n';
+import { reportError } from '../lib/monitoring';
+import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues } from '../lib/profileSchema';
-import { PEOPLE_QUERY_KEY } from './usePeople';
+import { ALERTS_QUERY_KEY, PEOPLE_QUERY_KEY } from './usePeople';
 
 // Not among the persisted queries (queryClient.ts): the profile is never written to the browser.
 const ACCOUNT_QUERY_KEY = ['account'];
@@ -25,27 +29,82 @@ function forgetAccount(queryClient: QueryClient): void {
 export function useAccount() {
   const queryClient = useQueryClient();
 
-  useEffect(() => onSignedOut(() => forgetAccount(queryClient)), [queryClient]);
+  useEffect(
+    () =>
+      onUserChange(id => {
+        if (id === null) {
+          forgetAccount(queryClient);
+          return;
+        }
+        // Someone signed in in another tab, maybe someone else.
+        const known = queryClient.getQueryData<Account>(ACCOUNT_QUERY_KEY);
+        if (!known || (known.signedIn && known.id === id)) return;
+        forgetAccount(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
+      }),
+    [queryClient]
+  );
 
-  return useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
+  const account = useQuery({ queryKey: ACCOUNT_QUERY_KEY, queryFn: loadAccount });
+
+  const isSignedOut = account.data?.signedIn === false;
+  useEffect(() => {
+    if (!isSignedOut) return;
+    dropLeftoverPush().catch((error: unknown) =>
+      reportError('Failed to stop the weather warnings', error)
+    );
+  }, [isSignedOut]);
+
+  return account;
 }
 
 export function useSignIn() {
   return useMutation({ mutationFn: (path: string) => signInWithGoogle(path) });
 }
 
+const DISCONNECT_TIMEOUT_MS = 3000;
+
+/**
+ * The weather warnings of the account stop coming to this browser. A failure is no reason to stay
+ * signed in, nor is a network that never answers: either of the two steps is enough, and
+ * dropLeftoverPush() tries again at the next start.
+ */
+async function disconnectPush(): Promise<void> {
+  const disconnect = async () => {
+    const endpoint = await currentPushEndpoint().catch(() => null);
+    if (endpoint) await Promise.allSettled([removePushDevice(endpoint), unsubscribeFromPush()]);
+  };
+  await Promise.race([
+    disconnect(),
+    new Promise(resolve => setTimeout(resolve, DISCONNECT_TIMEOUT_MS))
+  ]);
+}
+
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: signOut,
-    onSuccess: () => forgetAccount(queryClient)
+    mutationFn: async () => {
+      await disconnectPush();
+      await signOut();
+    },
+    onSuccess: () => forgetAccount(queryClient),
+    // Still signed in, but this browser gets no warnings any more: their card has to say so.
+    // Not awaited: the failure is shown at once.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ALERTS_QUERY_KEY });
+    }
   });
 }
 
 export function useDeleteAccount() {
+  const language = useLanguage();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: deleteAccount,
+    mutationFn: async () => {
+      await deleteAccount(language);
+      // The database has already deleted its address.
+      await unsubscribeFromPush().catch(() => {});
+    },
     onSuccess: () => forgetAccount(queryClient)
   });
 }

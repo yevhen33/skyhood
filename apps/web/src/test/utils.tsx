@@ -57,6 +57,18 @@ export function mockFetch(routes: Record<string, () => Response | Promise<Respon
   return fetchMock;
 }
 
+/** A request that is never answered: it ends only when it's cancelled, as in a browser. */
+export function stubHangingFetch(): void {
+  vi.stubGlobal('fetch', (_input: RequestInfo | URL, init?: RequestInit) => {
+    const signal = init?.signal;
+    return new Promise((_resolve, reject) => {
+      const fail = () => reject(signal?.reason as Error);
+      if (signal?.aborted) fail();
+      signal?.addEventListener('abort', fail);
+    });
+  });
+}
+
 /** URLs a fetch mock was called with that contain `fragment` (pages fetch several APIs). */
 export function callsTo(fetchMock: ReturnType<typeof mockFetch>, fragment: string): URL[] {
   return fetchMock.mock.calls

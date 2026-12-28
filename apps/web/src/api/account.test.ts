@@ -1,12 +1,13 @@
 import {
   deleteAccount,
   loadAccount,
-  onSignedOut,
+  onUserChange,
   signInWithGoogle,
   signOut,
   updateAvatar,
   updateProfile
 } from './account';
+import { useLanguageStore } from '../store/languageStore';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
@@ -18,7 +19,10 @@ const PROFILE = {
   visibility: 'friends'
 };
 const ACCESS = { status: 'active', suspended_until: null };
-const SESSION = { access_token: 'token', user: { id: 'user-1', email: 'ann@example.com' } };
+const SESSION = {
+  access_token: 'token',
+  user: { id: 'user-1', email: 'ann@example.com', created_at: '2020-01-01T00:00:00Z' }
+};
 
 type Answer = { data: unknown; error: { code?: string } | null; status: number };
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
@@ -75,6 +79,32 @@ describe('loading the account', () => {
       profile: PROFILE,
       access: ACCESS
     });
+  });
+
+  it('asks for the welcome email while the account is new, until the server has answered', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 204 })
+    );
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
+    vi.stubGlobal('fetch', fetchMock);
+    useLanguageStore.setState({ language: 'uk' });
+    mockClient();
+    await loadAccount();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const user = { ...SESSION.user, created_at: new Date().toISOString() };
+    mockClient({ session: { ...SESSION, user } });
+    // A failure doesn't disturb the sign-in.
+    expect(await loadAccount()).toMatchObject({ signedIn: true });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/api/account?language=uk');
+    expect(init?.method).toBe('POST');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
+
+    // Offline, then a failure of the server, then done.
+    for (let load = 0; load < 4; load += 1) await loadAccount();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('knows when nobody is signed in', async () => {
@@ -209,8 +239,9 @@ describe('changing the account', () => {
       async (_url: string, _init: RequestInit) => new Response(null, { status: 204 })
     );
     vi.stubGlobal('fetch', fetchMock);
-    await deleteAccount();
-    const init = fetchMock.mock.calls[0]?.[1];
+    await deleteAccount('uk');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/api/account?language=uk');
     expect(init?.method).toBe('DELETE');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
     expect(auth.signOut).toHaveBeenCalled();
@@ -219,32 +250,41 @@ describe('changing the account', () => {
   it('keeps the session when the deletion is not confirmed', async () => {
     const { auth } = mockClient();
     vi.stubGlobal('fetch', async () => new Response('<html>', { status: 200 }));
-    await expect(deleteAccount()).rejects.toMatchObject({ code: 'failed' });
+    await expect(deleteAccount('uk')).rejects.toMatchObject({ code: 'failed' });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
-  it('says when a restricted account was kept', async () => {
+  it.each([
+    ['restricted', 403, 'notActive'],
+    ['reported', 409, 'reported']
+  ])('says why a %s account was kept', async (error, status, code) => {
     const { auth } = mockClient();
-    vi.stubGlobal('fetch', async () => Response.json({ error: 'restricted' }, { status: 403 }));
-    await expect(deleteAccount()).rejects.toMatchObject({ code: 'notActive', status: 403 });
+    vi.stubGlobal('fetch', async () => Response.json({ error }, { status }));
+    await expect(deleteAccount('uk')).rejects.toMatchObject({ code, status });
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });
 
-describe('the end of a session', () => {
+describe('a change of the user', () => {
   it('is announced until unsubscribed', async () => {
     const { auth } = mockClient();
     const unsubscribe = vi.fn();
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe } } });
     const callback = vi.fn();
-    const stop = onSignedOut(callback);
+    const stop = onUserChange(callback);
     await vi.waitFor(() => expect(auth.onAuthStateChange).toHaveBeenCalled());
 
-    const emit = auth.onAuthStateChange.mock.calls[0]?.[0] as (event: string) => void;
+    const emit = auth.onAuthStateChange.mock.calls[0]?.[0] as (
+      event: string,
+      session?: unknown
+    ) => void;
     emit('TOKEN_REFRESHED');
     expect(callback).not.toHaveBeenCalled();
     emit('SIGNED_OUT');
-    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenLastCalledWith(null);
+    emit('SIGNED_IN', { user: { id: 'user-2' } });
+    expect(callback).toHaveBeenLastCalledWith('user-2');
+    expect(callback).toHaveBeenCalledTimes(2);
     stop();
     expect(unsubscribe).toHaveBeenCalled();
   });

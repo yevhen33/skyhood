@@ -7,7 +7,8 @@ This file wins over any skill in `.claude/skills/` and over general advice in th
 ## Structure
 
 - `apps/web`: the weather app. Paths such as `src/…`, `api/…`, `e2e/…`, `scripts/…`, `public/…` and `vercel.json` here and in the skills are relative to it
-- `packages/ui` (`@skyhood/ui`): the shared design system, with Skyhood tokens, the Tailwind theme and components. `apps/admin` (admin panel) comes later: #75
+- `packages/ui` (`@skyhood/ui`): the shared design system, with Skyhood tokens, the Tailwind theme and components
+- `apps/admin`: the admin panel for moderators and admins (Next.js)
 - `supabase`: database configuration, SQL migrations and permission tests (#73). Local only so far. The app reaches it from `/account` and `/account/friends`, which exist only with the Supabase variables set
 - The root holds the shared tooling: ESLint, Prettier, Git hooks, CI, the single `package-lock.json`, and `.env.example` / `.env.local` for all apps
 - Run commands from the root. Add a dependency with `npm install <package> -w @skyhood/web`
@@ -45,7 +46,7 @@ This file wins over any skill in `.claude/skills/` and over general advice in th
 
 ## Git
 
-- `develop` is the default branch and deploys to the free Vercel address; `main` is production on our domain. Branch from `develop`: `<type>/<issue>-<short-name>`, and open pull requests against it. Conventional Commits in English
+- `develop` is the default branch and deploys to the test site, https://dev.skyhood.app; `main` is production on our domain. Branch from `develop`: `<type>/<issue>-<short-name>`, and open pull requests against it. Conventional Commits in English
 - A release is a pull request from `develop` into `main`, merged with a merge commit, only when the user asks
 - No `Co-Authored-By` or "Generated with" lines in commits and pull requests
 - Never skip hooks. Merge only when the user asks

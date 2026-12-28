@@ -1,4 +1,5 @@
 import { HttpError, InvalidResponseError, isNetworkError } from '../api/http';
+import { ModuleLoadError } from './lazyModule';
 import { en, type Messages } from '../i18n/messages/en';
 
 export const GENERIC_ERROR_MESSAGE = en.errors.generic;
@@ -16,6 +17,8 @@ export function toUserMessage(error: unknown, t: Messages = en): string {
     if (error.status >= 500) return t.errors.serverDown;
     return t.errors.badRequest;
   }
+  // By now the browser's error reads like a failed request to the weather service.
+  if (error instanceof ModuleLoadError) return t.errors.moduleLoad;
   if (isNetworkFailure(error)) return t.errors.network;
   return t.errors.generic;
 }

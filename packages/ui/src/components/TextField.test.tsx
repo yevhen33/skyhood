@@ -41,5 +41,7 @@ describe('TextField', () => {
     const select = screen.getByRole('combobox', { name: 'Where' });
     expect(select).toHaveDisplayValue('Lviv');
     expect(select).toHaveAccessibleDescription('Your cities');
+    // The arrow is only a picture: a click on it reaches the list below.
+    expect(select.nextElementSibling).toHaveClass('pointer-events-none');
   });
 });

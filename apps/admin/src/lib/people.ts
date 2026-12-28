@@ -1,5 +1,5 @@
 import 'server-only';
-import { likePattern } from './personRules';
+import { likePattern, withoutAt } from './personRules';
 import { createClient } from './supabase/server';
 
 /** Enough to find a person; more is a different query. */
@@ -93,20 +93,19 @@ async function withAccess(profiles: ProfileRecord[]): Promise<PersonRow[]> {
 /** By username or name, row-level security lets only staff read every profile. */
 export async function searchPeople(query: string): Promise<PersonRow[]> {
   const supabase = await createClient();
-  const pattern = likePattern(query);
   // Two queries instead of or(): a comma or bracket in the query would break that filter.
   const [byUsername, byName] = await Promise.all([
     supabase
       .from('profiles')
       .select(PROFILE_COLUMNS)
-      .ilike('username', pattern)
+      .ilike('username', likePattern(withoutAt(query)))
       .order('username')
       .limit(MAX_RESULTS)
       .returns<ProfileRecord[]>(),
     supabase
       .from('profiles')
       .select(PROFILE_COLUMNS)
-      .ilike('display_name', pattern)
+      .ilike('display_name', likePattern(query))
       .order('display_name')
       .limit(MAX_RESULTS)
       .returns<ProfileRecord[]>()

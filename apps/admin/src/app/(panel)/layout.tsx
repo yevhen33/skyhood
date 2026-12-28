@@ -26,7 +26,7 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
     staff.role === 'admin' ? countNewMessages() : Promise.resolve(0)
   ]);
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-[3.5rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)]">
       <Sidebar
         text={{
           sections: text.sections,
@@ -34,6 +34,7 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
           roles: text.roles,
           withSecondFactor: text.withSecondFactor,
           signOut: text.signOut,
+          accountMenu: text.accountMenu,
           theme: text.theme,
           badges: {
             reports: text.reports.newBadge(newReports),

@@ -33,6 +33,33 @@ export const enPages = {
     reportIssue: 'Report an issue'
   },
 
+  rainMapScreen: {
+    label: (city: string) => `Precipitation around ${city}`,
+    now: 'Now',
+    open: (time: string) => `Open the precipitation map. Shown: ${time}`,
+    close: 'Close',
+    hour: 'Hour',
+    play: 'Play',
+    pause: 'Pause',
+    notRadar: 'Forecast, not a radar',
+    light: 'Light',
+    heavy: 'Heavy',
+    failed: 'The precipitation for this hour did not load.'
+  },
+
+  usualDay: {
+    today: "Today's high",
+    usually: 'Usually',
+    range: (low: string, high: string) => `from ${low} to ${high}`,
+    about: (first: number, last: number) =>
+      `The highest temperature of the day, compared with the same two weeks in ${first}–${last}. Half of those days were within the usual range.`,
+    pictureLabel: 'Picture to share',
+    caption: (today: string, mean: string) => `Up to ${today} today, usually about ${mean}`,
+    share: 'Share the picture',
+    save: 'Save the picture',
+    failed: 'Could not make the picture. Please try again later.'
+  },
+
   news: {
     meta: page(STATIC_PAGES['/news']),
     title: 'World news',
@@ -99,7 +126,8 @@ export const enPages = {
       earthquakes: 'The earthquake service is not answering right now.',
       stormsAndVolcanoes: 'The storm and volcano service is not answering right now.',
       enso: 'The El Niño service is not answering right now.',
-      gdacs: 'The flood, wildfire and drought service is not answering right now.'
+      // Often only a part of it failed, so it doesn't say that the service is down.
+      gdacs: 'Some floods, wildfires and droughts may be missing right now.'
     },
     drought: {
       title: 'Severe drought',
@@ -174,6 +202,10 @@ export const enPages = {
     sendFailed: {
       title: "Couldn't send your message",
       text: 'Your text is still here. Check your connection and try again in a few minutes.'
+    },
+    tooMany: {
+      title: 'Too many messages for now',
+      text: 'Your text is still here. Please try again later.'
     },
     validation: {
       nameTooShort: 'Please enter at least 2 characters',
@@ -251,11 +283,49 @@ export const enPages = {
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
     visibility: 'Who can see your profile',
-    visibilities: { everyone: 'Everyone signed in', friends: 'Friends', nobody: 'Nobody' },
+    visibilities: { everyone: 'Everyone signed in', friends: 'Friends' },
+    alerts: {
+      title: 'Weather warnings',
+      text: 'They come to your phone or computer even when Skyhood is closed.',
+      kindsTitle: 'What about',
+      kindsWindow: 'What to warn about',
+      kinds: { storm: 'Storm', wind: 'Strong wind', heat: 'Heat', frost: 'Frost', rain: 'Rain' },
+      kindHints: {
+        storm: 'when it is likely in the next 12 hours',
+        wind: (speed: string) => `gusts from ${speed}, if that is unusual for the city`,
+        heat: (temperature: string) => `from ${temperature}, if that is unusual for the city`,
+        frost: 'the first one, or an unusually hard one',
+        rain: 'any noticeable rain'
+      },
+      noKinds: 'Nothing chosen: no warnings will come',
+      placesTitle: 'Cities',
+      placesHint: (count: number) => `Up to ${count} cities.`,
+      noPlaces: 'Choose at least one city',
+      search: 'Find another city',
+      searching: 'Searching…',
+      notFound: 'No such city found',
+      searchFailed: 'The search is not answering. Try again later.',
+      quietTitle: 'Do not disturb',
+      quietFrom: 'From',
+      quietTo: 'Until',
+      quietHint:
+        'Nothing comes during these hours. If the danger is still ahead, the warning comes after them. The same time twice turns them off.',
+      noQuiet: 'Off',
+      notHere: 'This browser does not get them.',
+      connect: 'Turn on here',
+      install: 'On iPhone and iPad the warnings come only to the app on the Home Screen:',
+      installThen: 'Then open Skyhood from there and turn the warnings on.',
+      blocked:
+        'Notifications for this site are blocked. Allow them in the settings of your browser, then come back.',
+      unsupported: 'This browser does not support push notifications.',
+      failed: "That didn't work. Please try again in a few minutes.",
+      note: 'They are calculated from the forecast and can be late or missing. Not an official warning service.',
+      benefit: 'With an account, Skyhood can warn you about storms, strong wind, heat and frost.'
+    },
     presence: {
       title: 'Online status',
-      label: 'Who sees that I’m online',
-      options: { friends: 'All friends', chosen: 'Chosen friends', nobody: 'Nobody' },
+      show: 'Show friends that I’m online',
+      onlyChosen: 'Only to chosen friends',
       hint: 'People who aren’t your friends never see it. If you hide your status from someone, you don’t see theirs either. When you were last online is not kept anywhere.',
       chosenLabel: 'Friends who see it',
       noFriends: 'You have no friends yet. Add them on the Friends page.'
@@ -276,13 +346,23 @@ export const enPages = {
     inactiveText:
       "You can't change your profile or delete the account while it is restricted, but you can sign out.",
     deleteRestricted: "A suspended or blocked account can't be deleted.",
+    deleteReported:
+      'Our moderators are looking at a report about this account. You can delete it as soon as they have decided.',
+    newsletter: {
+      title: 'News by email',
+      agree: 'Send me Skyhood news',
+      hint: 'Now and then, about new features. You can turn it off here at any time.'
+    },
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
+    accountMenu: 'Account menu',
     delete: 'Delete account',
+    deleteZone: 'Deleting the account',
+    deleteWhat: 'Your profile, friends and account settings are deleted at once.',
     deleteTitle: 'Delete your account?',
     deleteText:
-      'Your profile and everything connected to it will be deleted. This cannot be undone.',
+      'Your profile, friends and account settings will be deleted at once. They can’t be brought back, even if you sign in again with the same address.',
     deleteConfirm: 'Delete forever',
     deleting: 'Deleting…',
     cancel: 'Cancel'
@@ -314,6 +394,7 @@ export const enPages = {
       hidden_from: 'Your profile is hidden from',
       blocked: 'Blocked'
     },
+    lastChat: 'Last chat',
     noFriends: 'No friends here yet. Find someone by their username.',
     actions: {
       ask: 'Add friend',
@@ -325,7 +406,8 @@ export const enPages = {
       unhide: 'Show my profile',
       block: 'Block',
       unblock: 'Unblock',
-      report: 'Report'
+      report: 'Report',
+      write: 'Message'
     },
     inviteTitle: 'Your invite link',
     inviteLabel: 'Send it to a friend: it opens your profile in their search',
@@ -376,7 +458,7 @@ export const enPages = {
     meta: page(STATIC_PAGES['/terms']),
     title: 'Terms of use',
     lead: 'Skyhood is a free weather app made by an independent developer. These are the rules for using it.',
-    updated: 'Last updated on 21 December 2026.',
+    updated: 'Last updated on 24 December 2026.',
     serviceTitle: 'What Skyhood is',
     service: [
       'Skyhood shows weather forecasts, air quality and news about natural events around the world. It is free, has no ads, and its code is open on GitHub.',
@@ -384,8 +466,9 @@ export const enPages = {
     ],
     warningsTitle: 'Forecasts and news are not warnings',
     warnings: [
-      'Weather forecasts come from Open-Meteo, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
+      'Weather forecasts and the usual temperatures come from Open-Meteo, the precipitation map from the ECMWF model, magnetic storm forecasts from NOAA, and news from USGS, NASA, NOAA and GDACS. They are calculated by models and can be wrong, late or missing.',
       'Skyhood is not an official warning service. In danger, follow your local authorities and emergency services.',
+      'Weather warnings are calculated from the forecast. They can be wrong, come late or not at all.',
       'The app is provided as it is, without any guarantee. As far as the law allows, we are not liable for decisions made on the basis of its forecasts or news.'
     ],
     accountsTitle: 'Accounts',
@@ -411,7 +494,7 @@ export const enPages = {
     ],
     leavingTitle: 'Leaving',
     leaving: [
-      'You can delete your account on your profile page, except while it is suspended or blocked, so that a decision of our moderators cannot be undone by signing up again. Its data is deleted at once, as the privacy page describes.',
+      'You can delete your account on your profile page, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
       'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
     ],
     changesTitle: 'Changes to these terms',
@@ -421,6 +504,22 @@ export const enPages = {
     contactBefore: 'Write to us through the ',
     contactLink: 'feedback form',
     contactAfter: '.'
+  },
+
+  unsubscribe: {
+    meta: {
+      title: 'Unsubscribe from news',
+      description:
+        'You will get no more news from Skyhood by email. Emails about your account itself, such as its deletion, still come.'
+    },
+    title: 'Unsubscribe from news',
+    lead: 'You will get no more news from Skyhood by email. Emails about your account itself, such as its deletion, still come.',
+    noToken:
+      'This link has no unsubscribe key: open it from the email again, or turn the news off on the account page.',
+    confirm: 'Unsubscribe',
+    done: 'Done: no more news will come.',
+    failed: "That didn't work. Check your connection and try again in a few minutes.",
+    accountLink: 'Account page'
   },
 
   privacy: {
@@ -434,14 +533,16 @@ export const enPages = {
     servicesIntro: 'Your browser talks to these services directly. They also see your IP address.',
     services: {
       openMeteo:
-        'the coordinates of the place you are viewing (to get the forecast and air quality) and of your saved cities (to show their temperatures), and the text you type into city search',
+        'the coordinates of the place you are viewing (to get the forecast, air quality and the usual temperature) and of your saved cities (to show their temperatures), and the text you type into city search',
+      openFreeMap:
+        'which part of the precipitation map is on your screen, only when you scroll to the map or open it. The precipitation itself comes from our own server',
       bigDataCloud:
         'your approximate coordinates, only if you allow location access, to show the name of your city',
       sentry:
         'error reports (what failed, the page path, browser and OS) and page-speed metrics for a sample of visits. No form data, location, search text, cookies or IP address is included'
     },
     newsText:
-      'The News page asks only this site, which collects the events from public US agencies. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
+      'The News page asks only this site, which collects the events from public US agencies and GDACS, a service of the United Nations and the European Commission. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
     visits: {
       title: 'Visit counts',
@@ -458,13 +559,21 @@ export const enPages = {
       title: 'Your account',
       data: 'An account is optional. If you create one, we store your email, the name and the link to the picture that Google sends, your username, the cloud avatar you pick, if any, and who may see your profile. Other people never see your email, and we do not show the Google picture.',
       friends:
-        'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
+        'If you use friends, we also store your friends, requests, the people you blocked or hid your profile from, and how many searches and requests you made lately, to stop abuse. What you type to find people is deleted once the search has run, or within minutes if it didn’t. Only the two people involved see a friendship or a request; only you see whom you blocked or hid from.',
       presence:
         'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
+      alerts:
+        'If you turn on weather warnings, we store what to warn about, up to five cities, your quiet hours, time zone, language and units, the address that your browser gets for push messages, and when a warning about each city was last sent. The text goes encrypted through the push service of your browser (Google, Apple, Mozilla or Microsoft), which sees when it was sent, but can not read it. Turning the warnings off deletes all of this.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
+      emailsBefore:
+        'We email you when you create an account, when you delete it, and when our staff suspend, block or delete it. The emails are sent by ',
+      emailsAfter:
+        ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted. We remember the language you first signed in with, to write in it.',
+      newsletter:
+        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. Only the random key of your unsubscribe link stays until the account is deleted, so that the links in old emails keep working. If our staff delete your account, we keep your address for up to a day, to tell you.',
       storageBefore: 'The data is kept in a database at ',
       storageAfter: ', which processes it on our behalf.',
       session: (key: string) =>
@@ -472,11 +581,13 @@ export const enPages = {
       deletionBefore: 'You can delete the account on the ',
       deletionLink: 'account page',
       deletionAfter:
-        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends.'
+        '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends, and an account with an open report only after our moderators have decided on it.'
     },
     messagesTitle: 'Messages you send',
     messagesContent:
       'The feedback form sends your name, email, rating and message. The idea form sends your name and idea. They are used only to read your message and reply to you.',
+    messagesLimit:
+      'To stop spam, our server keeps your IP address in memory for up to a day while it counts messages. It is not saved.',
     messagesDeliveryBefore:
       'The message passes through our hosting provider and is delivered to the author by email with ',
     messagesDeliveryAfter:
@@ -492,18 +603,18 @@ export const enPages = {
     messagesDeletionAfter: ' and use the same email or name.',
     storageTitle: 'What is stored in your browser',
     storageIntroBefore: "These items are saved in your browser's ",
-    storageIntroAfter: '. They are never sent anywhere:',
+    storageIntroAfter: '. They stay there, except for what the sections above describe:',
     stored: {
       theme: 'your light / dark / system theme choice',
       language: 'your interface language',
       units: 'your temperature, wind, precipitation and pressure units',
       install:
         'the day of your first visit, until we have suggested installing the app; after that, only that we did',
-      locationAllowed:
-        'whether you have allowed access to your location before (not the location itself)',
+      locationAllowed: 'whether you have allowed access to your location before',
       places: 'your favorite and recently viewed cities',
+      push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
       queryCache:
-        'the last forecasts, air-quality data and news you viewed (up to 24 hours), so they open instantly and offline'
+        'the last forecasts, air-quality data and news you viewed and, if you allowed it, your approximate location with the name of the place (up to 24 hours), so they open instantly and offline'
     },
     offlineCopies:
       'For use without internet, your browser also keeps the app itself and, for up to 24 hours, copies of the last forecasts, city names and news. The text you type into city search is not kept.',

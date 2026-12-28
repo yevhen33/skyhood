@@ -7,6 +7,7 @@ import { REPORT_REASONS } from '../../api/people';
 import { useReportPerson } from '../../hooks/usePeople';
 import { usePageT } from '../../i18n/pages';
 import { personName, type Person } from '../../lib/peopleSchema';
+import { useChatStore } from '../../store/chatStore';
 import { peopleErrorText } from './peopleErrorText';
 
 // The same limit as the check in supabase/migrations.
@@ -24,13 +25,15 @@ type ReportInput = z.input<typeof reportSchema>;
 interface ReportFormProps {
   me: string;
   person: Person;
+  isBlocked: boolean;
   onClose: () => void;
 }
 
-function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
+function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactElement {
   const t = usePageT();
   const text = t.friends.report;
   const report = useReportPerson(me);
+  const endChatWith = useChatStore(state => state.endChatWith);
   const {
     register,
     handleSubmit,
@@ -59,7 +62,10 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
     <form
       className="grid gap-6"
       noValidate
-      onSubmit={handleSubmit(values => report.mutate({ person: person.id, ...values }))}>
+      onSubmit={handleSubmit(values => {
+        if (values.block) endChatWith(person.id);
+        report.mutate({ person: person.id, ...values });
+      })}>
       <p className="text-text-secondary">{text.text}</p>
       <RadioPills
         label={text.reason}
@@ -75,7 +81,7 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
         error={errorText(errors.details?.message)}
         {...register('details')}
       />
-      <Checkbox label={text.block} {...register('block')} />
+      {!isBlocked && <Checkbox label={text.block} {...register('block')} />}
       <Button type="submit" disabled={report.isPending}>
         {text.send}
       </Button>
@@ -89,10 +95,12 @@ function ReportForm({ me, person, onClose }: ReportFormProps): ReactElement {
 interface ReportDialogProps {
   me: string;
   person: Person | undefined;
+  /** Already blocked: the form doesn't offer it again. */
+  isBlocked: boolean;
   onClose: () => void;
 }
 
-export function ReportDialog({ me, person, onClose }: ReportDialogProps): ReactElement {
+export function ReportDialog({ me, person, isBlocked, onClose }: ReportDialogProps): ReactElement {
   const t = usePageT();
   return (
     <Dialog
@@ -101,7 +109,15 @@ export function ReportDialog({ me, person, onClose }: ReportDialogProps): ReactE
       title={person ? t.friends.report.title(personName(person)) : ''}
       closeLabel={t.account.cancel}>
       {/* A new form for each person. */}
-      {person && <ReportForm key={person.id} me={me} person={person} onClose={onClose} />}
+      {person && (
+        <ReportForm
+          key={person.id}
+          me={me}
+          person={person}
+          isBlocked={isBlocked}
+          onClose={onClose}
+        />
+      )}
     </Dialog>
   );
 }

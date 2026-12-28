@@ -23,10 +23,12 @@ interface PlacesState {
   recents: SavedPlace[];
   /** The favorite removed last and where it was, so that it can be put back. */
   lastRemoved: { place: SavedPlace; index: number } | null;
+  /** The city that didn't fit into a full list. A new object each time, so that it's told again. */
+  refused: { place: SavedPlace } | null;
   toggleFavorite: (place: SavedPlace) => void;
   removeFavorite: (id: number) => void;
   undoRemove: () => void;
-  dismissRemoved: () => void;
+  dismissNotice: () => void;
   moveFavorite: (id: number, direction: -1 | 1) => void;
   addRecent: (place: SavedPlace) => void;
   clearRecents: () => void;
@@ -101,16 +103,21 @@ export const usePlacesStore = create<PlacesState>()(
       favorites: [],
       recents: [],
       lastRemoved: null,
+      refused: null,
       toggleFavorite: place =>
-        set(state =>
-          state.favorites.some(favorite => favorite.id === place.id)
-            ? { favorites: state.favorites.filter(favorite => favorite.id !== place.id) }
-            : {
-                favorites: [...state.favorites, withKnownNames(place, state)].slice(
-                  -MAX_FAVORITE_PLACES
-                )
-              }
-        ),
+        set(state => {
+          const { favorites } = state;
+          if (favorites.some(favorite => favorite.id === place.id)) {
+            return {
+              favorites: favorites.filter(favorite => favorite.id !== place.id),
+              refused: null
+            };
+          }
+          if (favorites.length >= MAX_FAVORITE_PLACES) {
+            return { refused: { place }, lastRemoved: null };
+          }
+          return { favorites: [...favorites, withKnownNames(place, state)], refused: null };
+        }),
       removeFavorite: id =>
         set(state => {
           const index = state.favorites.findIndex(favorite => favorite.id === id);
@@ -118,7 +125,8 @@ export const usePlacesStore = create<PlacesState>()(
           if (!place) return state;
           return {
             favorites: state.favorites.filter(favorite => favorite.id !== id),
-            lastRemoved: { place, index }
+            lastRemoved: { place, index },
+            refused: null
           };
         }),
       undoRemove: () =>
@@ -127,12 +135,15 @@ export const usePlacesStore = create<PlacesState>()(
           const { place, index } = lastRemoved;
           // It may have been added again from the city page in the meantime.
           if (favorites.some(favorite => favorite.id === place.id)) return { lastRemoved: null };
+          if (favorites.length >= MAX_FAVORITE_PLACES) {
+            return { lastRemoved: null, refused: { place } };
+          }
           return {
             favorites: [...favorites.slice(0, index), place, ...favorites.slice(index)],
             lastRemoved: null
           };
         }),
-      dismissRemoved: () => set({ lastRemoved: null }),
+      dismissNotice: () => set({ lastRemoved: null, refused: null }),
       moveFavorite: (id, direction) =>
         set(state => {
           const from = state.favorites.findIndex(favorite => favorite.id === id);

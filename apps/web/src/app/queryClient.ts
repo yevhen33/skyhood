@@ -6,14 +6,22 @@ import {
   type PersistQueryClientOptions
 } from '@tanstack/react-query-persist-client';
 import { CURRENT_PLACE_QUERY_KEY } from '../hooks/queries';
-import { HttpError, InvalidResponseError, isNetworkError } from '../api/http';
+import { HttpError, InvalidResponseError, isNetworkError, isTimeout } from '../api/http';
 
 function isPermanentFailure(error: Error): boolean {
   if (error instanceof HttpError) return error.status >= 400 && error.status < 500;
   return error instanceof InvalidResponseError;
 }
 
-const DATABASE_ERRORS = new Set(['AccountError', 'PeopleError']);
+/** No connection, a rate limit, or the database is down or paused (540). */
+const EXPECTED_STATUSES = new Set([0, 429, 502, 503, 504, 540]);
+const DATABASE_ERRORS = new Set([
+  'AccountError',
+  'PeopleError',
+  'AlertsError',
+  'PresenceError',
+  'NewsletterError'
+]);
 
 /**
  * Worth a report: the API changed shape (InvalidResponseError), the database gave an answer we
@@ -26,7 +34,9 @@ export function isUnexpectedQueryError(error: Error): boolean {
   // Known answers, rate limits and lost connections (status 0) are expected.
   // By name: importing the classes would pull the account code into the first bundle.
   if (error instanceof HttpError && DATABASE_ERRORS.has(error.name)) {
-    return 'code' in error && error.code === 'failed' && error.status !== 0 && error.status !== 429;
+    // Without a code there are no known answers.
+    const isKnown = 'code' in error && error.code !== 'failed';
+    return !isKnown && !EXPECTED_STATUSES.has(error.status);
   }
   if (error instanceof HttpError) return false;
   if (error.name === 'AbortError' || error.name === 'CancelledError') return false;
@@ -38,12 +48,19 @@ export function createQueryClient(): QueryClient {
   // React Query assumes "online" until the first offline event; start from the real state.
   if (typeof navigator !== 'undefined') onlineManager.setOnline(navigator.onLine);
 
+  // Some queries repeat every minute: the same failure is told once until the page is loaded again.
+  const reported = new Set<string>();
+
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         if (!isUnexpectedQueryError(error)) return;
         // Only the key's root ("forecast", "place"…): the rest holds coordinates and search text.
-        reportError('Query failed', error, { query: String(query.queryKey[0]) });
+        const root = String(query.queryKey[0]);
+        const failure = `${root} ${error.name} ${error.message}`;
+        if (reported.has(failure)) return;
+        reported.add(failure);
+        reportError('Query failed', error, { query: root });
       }
     }),
     defaultOptions: {
@@ -52,8 +69,9 @@ export function createQueryClient(): QueryClient {
         // Kept as long as the persisted copy, so a restored forecast isn't garbage-collected.
         gcTime: PERSIST_MAX_AGE_MS,
         // Client errors (bad id, bad query) and malformed payloads won't fix themselves;
-        // only retry network/5xx failures.
-        retry: (failureCount, error) => !isPermanentFailure(error) && failureCount < 2
+        // only retry network/5xx failures. A request that hung has already kept people waiting.
+        retry: (failureCount, error) =>
+          !isPermanentFailure(error) && failureCount < (isTimeout(error) ? 1 : 2)
       }
     }
   });
@@ -68,6 +86,7 @@ const PERSISTED_QUERY_ROOTS = new Set<unknown>([
   'air-quality',
   'place',
   'city-temperatures',
+  'usual-temperature',
   'news',
   'space-weather',
   CURRENT_PLACE_QUERY_KEY[0]

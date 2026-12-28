@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allowedActions, isRestricted, likePattern, type PersonState } from './personRules';
+import {
+  allowedActions,
+  isRestricted,
+  likePattern,
+  withoutAt,
+  type PersonState
+} from './personRules';
 
 const now = new Date('2026-12-22T12:00:00Z');
 const user: PersonState = {
@@ -49,6 +55,14 @@ describe('allowedActions', () => {
 describe('isRestricted', () => {
   it('treats a suspension without an end as lasting', () => {
     expect(isRestricted({ ...user, status: 'suspended' }, now)).toBe(true);
+  });
+});
+
+describe('withoutAt', () => {
+  it('drops the @ the panel shows before a username', () => {
+    expect(withoutAt('@ivan_p')).toBe('ivan_p');
+    expect(withoutAt('ivan_p')).toBe('ivan_p');
+    expect(withoutAt('@')).toBe('@');
   });
 });
 

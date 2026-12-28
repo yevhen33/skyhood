@@ -57,6 +57,71 @@ export const ru: Messages = {
     short: { en: 'EN', uk: 'UA', ru: 'RU' }
   },
 
+  accountEntry: {
+    title: 'Аккаунт',
+    signIn: 'Войти в аккаунт',
+    open: (name: string) => `Аккаунт: ${name}`
+  },
+
+  chat: {
+    someone: 'Друг',
+    request: {
+      title: (name: string) => `${name} хочет пообщаться`,
+      text: 'Этот чат видите только вы двое, и ничего не сохраняется.',
+      accept: 'Принять',
+      decline: 'Отклонить'
+    },
+    outgoing: {
+      waiting: (name: string) => `Ждём ответа от ${name}…`,
+      cancel: 'Отменить',
+      declined: (name: string) => `${name} отклонил запрос.`,
+      timeout: (name: string) => `${name} не ответил.`,
+      unavailable: (name: string) => `${name} сейчас недоступен.`,
+      tooMany: 'Слишком много запросов. Попробуйте через минуту.'
+    },
+    connected: {
+      title: (name: string) => `Чат с ${name}`,
+      connecting: 'Соединяем…',
+      connected: 'Вы на связи. Отправка сообщений скоро появится.',
+      reconnecting: 'Соединение потеряно. Пробуем восстановить…',
+      failed: 'Не удалось соединиться. Попробуйте позже.',
+      closed: 'Соединение завершено.',
+      close: 'Закрыть'
+    },
+    safety: {
+      label: 'Код безопасности',
+      hint: 'Прочитайте его друг другу. Если коды совпадают, посередине никого нет.'
+    },
+    relay: {
+      label: 'Скрыть мой IP-адрес',
+      missing:
+        'Чтобы скрыть IP-адрес, нужен ретранслятор, а сейчас его нет. Выключите это, чтобы соединиться напрямую.',
+      hint: 'Соединяться только через ретранслятор, чтобы собеседник не видел ваш адрес. Действует для следующего чата.'
+    },
+    window: {
+      log: (name: string) => `Чат с ${name}`,
+      empty: 'Поздоровайтесь. Сообщения нигде не сохраняются.',
+      typing: (name: string) => `${name} печатает…`,
+      placeholder: 'Напишите сообщение',
+      send: 'Отправить',
+      end: 'Завершить',
+      photo: 'Фото',
+      seen: 'Просмотрено',
+      minimize: 'Свернуть'
+    },
+    bubble: {
+      open: (name: string) => `Открыть чат с ${name}`
+    },
+    photo: {
+      attach: 'Отправить фото',
+      errors: {
+        type: 'Этот файл не изображение.',
+        too_big: 'Это фото слишком большое для отправки.',
+        failed: 'Не удалось подготовить это фото.'
+      }
+    }
+  },
+
   settings: {
     title: 'Настройки',
     open: (summary: string) => `Настройки: ${summary}`
@@ -237,6 +302,7 @@ export const ru: Messages = {
     yourLocation: 'Ваше местоположение',
     localTime: 'местное время',
     conditionsAsOf: (time: string) => `Данные на ${time}`,
+    forecastFor: (time: string) => `Прогноз на ${time}`,
     updated: (ago: string) => `обновлено ${ago}`,
     offline: (ago: string) => `офлайн, последняя проверка ${ago}`,
     updating: 'обновление…',
@@ -309,6 +375,16 @@ export const ru: Messages = {
     sunset: 'Закат'
   },
 
+  usual: {
+    difference: degrees =>
+      `На ${Math.abs(degrees)}° ${degrees > 0 ? 'теплее' : 'холоднее'} обычного`
+  },
+
+  rainMap: {
+    title: 'Карта осадков',
+    unavailable: 'Карта сейчас недоступна.'
+  },
+
   geomagnetic: {
     title: 'Магнитные бури',
     note: 'Индекс Kp, NOAA',
@@ -345,7 +421,9 @@ export const ru: Messages = {
     badRequest: 'Сервис погоды не смог обработать этот запрос.',
     network:
       'Не удалось связаться с сервисом погоды. Проверьте подключение к интернету и попробуйте снова.',
-    invalidResponse: 'Сервис погоды вернул неожиданные данные. Попробуйте позже.'
+    invalidResponse: 'Сервис погоды вернул неожиданные данные. Попробуйте позже.',
+    moduleLoad:
+      'Не удалось загрузить эту страницу. Проверьте подключение к интернету и попробуйте снова.'
   },
 
   geolocation: {
@@ -444,6 +522,8 @@ export const ru: Messages = {
     edit: 'Изменить',
     undo: 'Вернуть',
     removed: (city: string) => `Город удалён из избранного: ${city}`,
+    full: (count: number) =>
+      `У вас уже максимум избранных городов: ${count}. Чтобы добавить новый, удалите один из них в поиске.`,
     moveUp: (city: string) => `Переместить ${city} выше`,
     moveDown: (city: string) => `Переместить ${city} ниже`,
     remove: (city: string) => `Удалить ${city} из избранного`,
