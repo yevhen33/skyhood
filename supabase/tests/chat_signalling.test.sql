@@ -32,8 +32,8 @@ select is(public.signal_peer(pg_temp.id('b'), '{"kind":"offer","sdp":"x"}'::json
 
 -- The server owns "from": a client cannot forge it by putting its own in the body.
 select public.signal_peer(pg_temp.id('b'), ('{"kind":"offer","sdp":"x","from":"' || pg_temp.id('9') || '"}')::jsonb);
--- Read the stored broadcast as the session role: RLS hides realtime.messages from a signed-in user.
-reset role;
+-- Read the stored broadcast as the owner of our tables: RLS hides realtime.messages from a signed-in user.
+set local role postgres;
 select results_eq(
   $$ select payload->>'from' from realtime.messages order by inserted_at desc limit 1 $$,
   $$ values ('00000000-0000-0000-0000-00000000000a') $$,
@@ -67,7 +67,7 @@ from (values
   ('too long', jsonb_build_object('kind', 'offer', 'sdp', repeat('x', 20001)))
 ) bodies (name, body);
 select public.signal_peer(pg_temp.id('b'), '{"kind":"answer","sdp":"y","more":"z"}');
-reset role;
+set local role postgres;
 select ok(not exists (select 1 from realtime.messages where payload ? 'more'),
   'other fields are left out');
 
@@ -78,7 +78,7 @@ select throws_ok($$ select public.cancel_chat(pg_temp.id('b')) $$, 'PT429', null
 select throws_ok('select private.delete_chat_signals()', '42501', null, 'users delete no signals');
 
 -- What was delivered is deleted; it holds IP addresses.
-reset role;
+set local role postgres;
 select private.delete_chat_signals();
 select isnt_empty($$ select 1 from realtime.messages where topic like 'chat:%' $$,
   'a fresh signal stays until it is delivered');
