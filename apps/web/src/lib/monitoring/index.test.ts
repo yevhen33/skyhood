@@ -59,6 +59,7 @@ describe('monitoring', () => {
   it('sends an uncaught error at once, and leaves the later ones to Sentry itself', async () => {
     const monitoring = await loadMonitoring('https://key@o1.ingest.de.sentry.io/1');
     monitoring.initMonitoring();
+    const stopListening = vi.spyOn(window, 'removeEventListener');
     const error = new Error('early');
     window.dispatchEvent(new ErrorEvent('error', { error }));
     await vi.waitFor(() =>
@@ -66,8 +67,8 @@ describe('monitoring', () => {
     );
     expect(sentry.start).toHaveBeenCalledTimes(1);
 
-    window.dispatchEvent(new ErrorEvent('error', { error: new Error('later') }));
-    await Promise.resolve();
-    expect(sentry.capture).toHaveBeenCalledTimes(1);
+    for (const type of ['error', 'unhandledrejection']) {
+      expect(stopListening).toHaveBeenCalledWith(type, expect.any(Function));
+    }
   });
 });
