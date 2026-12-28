@@ -50,6 +50,8 @@ describe('production security headers (vercel.json)', () => {
   it('allows each Supabase project over https and wss (online status), and no other', () => {
     const supabase = cspDirective('connect-src').filter(source => source.includes('supabase'));
     const hosts = [
+      // skyhood, for production.
+      'qmqnhhxcvhemvghydgda.supabase.co',
       // skyhood-test, for the test site.
       'ezixlxmyyfpfaotkmxwu.supabase.co'
     ];

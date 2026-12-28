@@ -44,7 +44,7 @@ The repository uses npm workspaces: the app is in `apps/web`, the shared design 
 
 ### Database
 
-Accounts (#73) are in progress: `supabase/` holds the database. `skyhood-test`, a hosted project in the EU, is for the test site; production has none yet. Weather and news don't need it.
+Accounts (#73) are in progress: `supabase/` holds the database. There are two hosted projects, both in the EU: `skyhood` for production and `skyhood-test` for the test site. Weather and news don't need it.
 
 `npm run db:start` runs it in Docker on ports 553xx, with Studio at http://localhost:55323. Each change is a new file from `npx supabase migration new <name> </dev/null` (without the redirect the command can wait for input); apply it with `npm run db:reset`, which also erases local data.
 
