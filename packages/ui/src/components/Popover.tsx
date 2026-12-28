@@ -25,6 +25,8 @@ interface PopoverProps {
   placement?: 'down' | 'up';
   /** `icon`: a round icon button, for a menu of actions next to a list item. */
   variant?: 'button' | 'icon';
+  /** Opens under the bar the button is in, not under the button: for a narrow screen. */
+  isUnderBar?: boolean;
   /** Items that act and should close the panel call usePopoverClose(). */
   children: ReactNode;
 }
@@ -37,6 +39,7 @@ export function Popover({
   align = 'start',
   placement = 'down',
   variant = 'button',
+  isUnderBar = false,
   children
 }: PopoverProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -90,7 +93,7 @@ export function Popover({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       ref={rootRef}
-      className="relative inline-block"
+      className={classNames('inline-block', !isUnderBar && 'relative')}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}>
       {variant === 'icon' ? (
@@ -126,7 +129,7 @@ export function Popover({
               ? 'bottom-full mb-2 starting:translate-y-1'
               : 'top-full mt-2 starting:-translate-y-1',
             variant === 'icon' ? 'p-2' : 'p-6',
-            align === 'end' ? 'right-0' : 'left-0'
+            align === 'end' ? (isUnderBar ? 'right-4' : 'right-0') : 'left-0'
           )}>
           <PopoverCloseContext value={close}>{children}</PopoverCloseContext>
         </div>

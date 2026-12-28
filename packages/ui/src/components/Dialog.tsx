@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
-import { classNames } from './classNames.ts';
+import { classNames, FULL_SCREEN_QUERY } from './classNames.ts';
 import { IconButton } from './IconButton.tsx';
 
 interface DialogProps {
@@ -41,6 +41,13 @@ interface DialogProps {
    * that only this part scrolls: the content has to be a flex column with `min-h-0`.
    */
   hasOwnScroll?: boolean;
+  /**
+   * For a chat: on phones it covers the screen down to the keyboard, so that opening the keyboard moves
+   * only the bottom edge. Together with `hasOwnScroll`.
+   */
+  isFullScreenOnPhone?: boolean;
+  /** Buttons between the title and the one that closes the dialog, for a dialog that covers a phone. */
+  headerActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -55,6 +62,17 @@ const RUBBER_BAND = 0.55;
 
 /** What a sheet with a search leaves free above it, px. */
 const SEARCH_GAP = 16;
+/** By then iOS has decided where to move the screen for a field that got the focus. */
+const FOCUS_MS = 100;
+const FITTED_STYLES = [
+  'top',
+  'bottom',
+  'height',
+  'max-height',
+  'margin',
+  'max-width',
+  'border-radius'
+];
 /** The one height of a window with a search. */
 const SEARCH_WINDOW_HEIGHT = '30rem';
 
@@ -112,40 +130,81 @@ function isOnBackdrop({ target, currentTarget, clientX, clientY }: MouseEvent): 
   return !(clientX > left && clientX < right && clientY > top && clientY < bottom);
 }
 
+/** Whether the finger has something to scroll there: the dialog or a part of it. */
+function hasScroll(target: EventTarget | null, dialog: HTMLDialogElement): boolean {
+  let element = target instanceof Element ? target : null;
+  while (element && dialog.contains(element)) {
+    if (
+      element.scrollHeight > element.clientHeight &&
+      getComputedStyle(element).overflowY === 'auto'
+    )
+      return true;
+    element = element.parentElement;
+  }
+  return false;
+}
+
 /**
  * Keeps the sheet inside the part of the screen above the keyboard. CSS can't: the keyboard covers
  * the page without making it smaller. Returns a function that stops it.
  */
-function fitAboveKeyboard(dialog: HTMLDialogElement): () => void {
+function fitAboveKeyboard(dialog: HTMLDialogElement, isFullScreen: boolean): () => void {
   const screen = window.visualViewport;
   if (!screen) return () => {};
-  const isWindow = window.matchMedia(WINDOW_QUERY);
+  const media = window.matchMedia(isFullScreen ? FULL_SCREEN_QUERY : WINDOW_QUERY);
+  const gap = isFullScreen ? 0 : SEARCH_GAP;
   const fit = () => {
     // Zoomed in by the person: then the page is moved around, and the sheet with it.
     if (screen.scale > 1.01) return;
     const { style } = dialog;
-    const isSheet = !isWindow.matches;
-    style.top = isSheet ? `${screen.offsetTop + SEARCH_GAP}px` : '';
+    const isSheet = media.matches === isFullScreen;
+    if (isFullScreen) {
+      dialog.toggleAttribute('data-full-screen', isSheet);
+      // A phone on its side is wide enough for the look of a window.
+      style.margin = isSheet ? '0' : '';
+      style.maxWidth = isSheet ? 'none' : '';
+      style.borderRadius = isSheet ? '0' : '';
+    }
+    style.top = isSheet ? `${screen.offsetTop + gap}px` : '';
     style.bottom = isSheet ? 'auto' : '';
-    style.height = isSheet ? `${screen.height - SEARCH_GAP}px` : SEARCH_WINDOW_HEIGHT;
+    style.height = isSheet ? `${screen.height - gap}px` : isFullScreen ? '' : SEARCH_WINDOW_HEIGHT;
     style.maxHeight = isSheet ? 'none' : '';
   };
   // With the keyboard open, iOS moves the page behind when the finger has nothing else to scroll.
   const holdPage = (event: TouchEvent) => {
-    const canScroll = event.target !== dialog && dialog.scrollHeight > dialog.clientHeight;
+    const canScroll = event.target !== dialog && hasScroll(event.target, dialog);
     const isZoomed = screen.scale > 1.01;
     if (!canScroll && !isZoomed && event.cancelable && event.touches.length === 1)
       event.preventDefault();
   };
+  // iOS moves the whole screen, the header with it, to center the field that gets the focus above the
+  // keyboard. The sheet makes room by itself, so for that moment the field pretends to be at the top.
+  // Not on a touch event: a finger may land next to the field that Safari then picks.
+  const holdScreen = ({ target }: Event) => {
+    if (!(target instanceof HTMLInputElement) || target.type !== 'text') return;
+    if (target === document.activeElement || !dialog.hasAttribute('data-full-screen')) return;
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    target.style.opacity = '0';
+    target.style.translate = `0px ${-target.getBoundingClientRect().top}px`;
+    setTimeout(() => {
+      target.style.removeProperty('opacity');
+      target.style.removeProperty('translate');
+    }, FOCUS_MS);
+  };
   fit();
   dialog.addEventListener('touchmove', holdPage, { passive: false });
+  dialog.addEventListener('mousedown', holdScreen);
+  window.addEventListener('scroll', fit);
   screen.addEventListener('resize', fit);
   screen.addEventListener('scroll', fit);
   return () => {
     dialog.removeEventListener('touchmove', holdPage);
+    dialog.removeEventListener('mousedown', holdScreen);
+    window.removeEventListener('scroll', fit);
     screen.removeEventListener('resize', fit);
     screen.removeEventListener('scroll', fit);
-    for (const name of ['top', 'bottom', 'height', 'max-height']) dialog.style.removeProperty(name);
+    dialog.removeAttribute('data-full-screen');
+    for (const name of FITTED_STYLES) dialog.style.removeProperty(name);
   };
 }
 
@@ -163,6 +222,8 @@ export function Dialog({
   dismissible = true,
   hasSearch = false,
   hasOwnScroll = false,
+  isFullScreenOnPhone = false,
+  headerActions,
   children
 }: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
@@ -217,8 +278,9 @@ export function Dialog({
   // Before it is shown, and until it has slid away.
   useLayoutEffect(() => {
     const dialog = ref.current;
-    return dialog && hasSearch && isShown ? fitAboveKeyboard(dialog) : undefined;
-  }, [hasSearch, isShown, canPortal]);
+    if (!dialog || !isShown || !(hasSearch || isFullScreenOnPhone)) return undefined;
+    return fitAboveKeyboard(dialog, isFullScreenOnPhone);
+  }, [hasSearch, isFullScreenOnPhone, isShown, canPortal]);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // A cancelled file picker inside the dialog bubbles the same event.
@@ -307,19 +369,24 @@ export function Dialog({
       className={classNames(
         // The whole height of a phone on its side: 75% would leave no room for the part that scrolls.
         hasOwnScroll ? 'max-h-[min(100dvh,50dvh+13rem)] open:flex' : 'max-h-[75dvh]',
-        'fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0'
+        'fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none scroll-pt-28 overflow-y-auto overscroll-contain rounded-t-lg border-0 border-t border-border bg-card p-0 font-sans text-text shadow-popover transition-[translate,opacity] duration-(--sky-duration-slow) backdrop:bg-scrim backdrop:transition-opacity backdrop:duration-(--sky-duration-slow) data-offscreen:translate-y-full data-offscreen:backdrop:opacity-0 data-dragging:transition-none motion-reduce:transition-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-120 sm:rounded-lg sm:data-offscreen:translate-y-8 sm:data-offscreen:opacity-0',
+        isFullScreenOnPhone && 'data-full-screen:backdrop:bg-card'
       )}>
       {isShown && (
         // The safe area is padding of the content, not of the dialog: a tap there isn't on the backdrop.
         <div
           className={classNames(
             hasOwnScroll ? 'flex w-full min-w-0 flex-col' : 'grid grid-cols-1',
-            'gap-4 px-6 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))] sm:pb-6'
+            'gap-4 px-6',
+            headerActions ? 'pb-3' : 'pb-[calc(--spacing(6)+env(safe-area-inset-bottom))] sm:pb-6'
           )}>
           {/* Stays in place while the content scrolls, so the way out is always in sight. The dialog's
               scroll padding is its largest height, so it never covers a focused field. */}
           <div
-            className="sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 py-2 sm:pt-6"
+            className={classNames(
+              'sticky top-0 z-10 -mx-6 -mb-2 grid touch-none gap-2 bg-card sm:touch-auto px-6 py-2 sm:pt-6',
+              Boolean(headerActions) && 'border-b border-border'
+            )}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
@@ -331,14 +398,22 @@ export function Dialog({
                 className="mx-auto h-1 w-10 rounded-full bg-border-strong sm:hidden"
               />
             )}
-            <div className="flex items-center justify-between gap-4">
+            <div
+              className={classNames(
+                'flex items-center',
+                headerActions ? 'gap-1' : 'justify-between gap-4'
+              )}>
               <h2
                 ref={titleRef}
                 id={titleId}
                 tabIndex={-1}
-                className="line-clamp-3 font-sans text-lg font-medium outline-none">
+                className={classNames(
+                  'font-sans text-lg font-medium outline-none',
+                  headerActions ? 'line-clamp-2 min-w-0 flex-1 wrap-anywhere' : 'line-clamp-3'
+                )}>
                 {title}
               </h2>
+              {headerActions}
               {closeLabel &&
                 (closeIcon ? (
                   <IconButton label={closeLabel} onClick={onClose}>

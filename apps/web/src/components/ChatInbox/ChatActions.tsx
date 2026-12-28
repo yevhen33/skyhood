@@ -1,0 +1,50 @@
+import { useState, type ReactElement } from 'react';
+import { Button, Popover } from '@skyhood/ui';
+import { hasRelay } from '../../api/iceServers';
+import { useT } from '../../i18n';
+import { useChatPrefsStore } from '../../store/chatPrefsStore';
+import { Icon } from '../Icon/Icon';
+import { RelaySwitch } from './RelaySwitch';
+
+interface ChatActionsProps {
+  /** A code both people can compare to be sure no one is in the middle, or null. */
+  safetyCode: string | null;
+  /**
+   * Given in the header of the chat on a phone. A long name is cut off there, so it's repeated with the
+   * code, and the panel opens under the header: there's no room under the button itself.
+   */
+  friendName?: string;
+  onEnd: () => void;
+}
+
+/** The safety code and the end of the chat. */
+export function ChatActions({ safetyCode, friendName, onEnd }: ChatActionsProps): ReactElement {
+  const t = useT().chat;
+  // Once: turning it off must not take the switch away.
+  const [canHideAddress] = useState(() => hasRelay() || useChatPrefsStore.getState().relayOnly);
+  return (
+    <>
+      {safetyCode ? (
+        <Popover
+          variant="icon"
+          label={t.safety.label}
+          trigger={<Icon name="shield" />}
+          isUnderBar={friendName !== undefined}
+          align={friendName === undefined ? 'start' : 'end'}>
+          <div className="max-h-[calc(20dvh+5.5rem)] w-64 overflow-y-auto p-2 text-xs text-text-secondary">
+            {friendName && <p className="mb-2 text-sm wrap-anywhere text-text">{friendName}</p>}
+            <p className="text-sm font-medium text-text">{t.safety.label}</p>
+            <p className="mt-1">{t.safety.hint}</p>
+            <p className="mt-1 font-mono text-sm text-text">{safetyCode}</p>
+            {canHideAddress && <RelaySwitch />}
+          </div>
+        </Popover>
+      ) : (
+        <span />
+      )}
+      <Button variant="text" onClick={onEnd}>
+        {t.window.end}
+      </Button>
+    </>
+  );
+}
