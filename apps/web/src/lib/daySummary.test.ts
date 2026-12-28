@@ -57,6 +57,17 @@ describe('summarizeDays', () => {
     }
   });
 
+  it('does not contradict a light rain with a low chance', () => {
+    const lightRain = days.map((day, index) => ({
+      ...day,
+      weatherCode: index === 1 ? 61 : 3,
+      precipitationProbability: 15
+    }));
+    const text = summarize(lightRain);
+    expect(text).toContain('Tomorrow: slight rain');
+    expect(text).not.toContain('no rain');
+  });
+
   it('leaves out what is unknown', () => {
     expect(summarize([makeDay(0), makeDay(1, { tempMax: null })])).toBe('');
   });

@@ -114,7 +114,10 @@ export function summarizeDays(
     ];
     const chances = week.map(day => day.precipitationProbability);
     const wetDays = chances.filter(chance => (chance ?? 0) >= WET_PROBABILITY).length;
-    if (isSurelyDry(chances) || (wetDays > 0 && !chances.includes(null))) {
+    // A day can have the icon of a light rain with a low chance.
+    const isDryWeek =
+      isSurelyDry(chances) && week.every(day => precipitationKind(day.weatherCode) === null);
+    if (isDryWeek || (wetDays > 0 && !chances.includes(null))) {
       parts.push(text.summaryWet(wetDays));
     }
     sentences.push(`${parts.join(', ')}.`);

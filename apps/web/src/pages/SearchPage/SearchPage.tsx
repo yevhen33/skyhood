@@ -1,13 +1,14 @@
-import { lazy, Suspense, type ReactElement } from 'react';
+import { lazy, Suspense, useState, type ReactElement } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { Button } from '@skyhood/ui';
 import { lazyModules } from '../../app/routeModules';
 import { SearchBox } from '../../components/SearchBox/SearchBox';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT } from '../../i18n';
 import { reportError } from '../../lib/monitoring';
 
-const AllCities = lazy(lazyModules.allCities);
+const loadCities = () => lazy(lazyModules.allCities);
 
 /** Full-screen search on phones: the header's search button opens it. */
 export default function SearchPage(): ReactElement {
@@ -15,6 +16,8 @@ export default function SearchPage(): ReactElement {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const { key, hash } = useLocation();
+  // In the state, because a lazy component remembers a failure for good: a retry needs a new one.
+  const [AllCities, setAllCities] = useState(loadCities);
   const hasHistory = key !== 'default';
   usePageMeta(t.search.meta.title, t.search.meta.description);
 
@@ -28,8 +31,19 @@ export default function SearchPage(): ReactElement {
         onCancel={() => void (hasHistory ? navigate(-1) : navigate('/'))}
       />
       <ErrorBoundary
-        fallback={null}
-        onError={error => reportError('Failed to show all cities', error)}>
+        onError={error => reportError('Failed to show all cities', error)}
+        onReset={() => setAllCities(loadCities)}
+        fallbackRender={({ resetErrorBoundary }) =>
+          // An extra, unless someone came for it.
+          hash && (
+            <div role="alert" className="flex flex-col items-start gap-4">
+              <p>{t.common.somethingWentWrong}</p>
+              <Button variant="secondary" onClick={resetErrorBoundary}>
+                {t.common.tryAgain}
+              </Button>
+            </div>
+          )
+        }>
         <Suspense fallback={null}>
           <AllCities />
         </Suspense>
