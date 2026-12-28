@@ -583,6 +583,10 @@ export const enPages = {
       deletionAfter:
         '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends, and an account with an open report only after our moderators have decided on it.'
     },
+    ownerTitle: 'Who is responsible',
+    ownerBefore: 'Skyhood is run by ',
+    ownerContact:
+      ', who is responsible for the data described here. For questions, or to see, correct or delete your data, write to ',
     messagesTitle: 'Messages you send',
     messagesContent:
       'The feedback form sends your name, email, rating and message. The idea form sends your name and idea. They are used only to read your message and reply to you.',

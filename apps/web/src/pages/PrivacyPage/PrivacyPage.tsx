@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
+import { OWNER } from '../../config/owner';
 import { INSTALL_STORAGE_KEY } from '../../pwa/install';
 import { COORDINATE_PRECISION, LOCATION_ALLOWED_STORAGE_KEY } from '../../lib/geolocation';
 import { THEME_STORAGE_KEY } from '../../store/themeStore';
@@ -16,7 +17,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { LANGUAGE_STORAGE_KEY } from '../../store/languageStore';
-import { TEXT_LINK } from '@skyhood/ui';
+import { classNames, TEXT_LINK } from '@skyhood/ui';
 
 interface ThirdParty {
   id: keyof PageMessages['privacy']['services'];
@@ -181,6 +182,18 @@ export default function PrivacyPage(): ReactElement {
           </dl>
           <p>{text.offlineCopies}</p>
           <p>{text.clearStorage}</p>
+        </Section>
+
+        <Section title={text.ownerTitle}>
+          <p>
+            {text.ownerBefore}
+            {OWNER.name}
+            {text.ownerContact}
+            <a href={`mailto:${OWNER.email}`} className={classNames(TEXT_LINK, 'wrap-anywhere')}>
+              {OWNER.email}
+            </a>
+            .
+          </p>
         </Section>
       </div>
     </TextPage>
