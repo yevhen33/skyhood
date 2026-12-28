@@ -4,12 +4,23 @@
  * the two browsers really share one end-to-end connection; if someone sat in the middle with their
  * own certificate, the fingerprints — and so the codes — would differ. The code is the same on both
  * sides because the two fingerprints are sorted before hashing.
+ *
+ * It has to be long: whoever sits in the middle picks both of their own certificates, and could try
+ * pairs until two short codes are equal.
  */
 
-/** The certificate fingerprint from an SDP, as upper-case hex without separators, or null. */
+const GROUPS = 6;
+const GROUP_DIGITS = 5;
+
+/**
+ * The certificate fingerprint from an SDP, as upper-case hex without separators. Null if there is none,
+ * or several: the browser accepts any of them, so the code could be made of one that isn't in use.
+ */
 export function extractFingerprint(sdp: string): string | null {
-  const hex = /^a=fingerprint:\S+ ([0-9A-Fa-f:]+)/m.exec(sdp)?.[1];
-  return hex ? hex.replace(/:/g, '').toUpperCase() : null;
+  const lines = sdp.match(/^a=fingerprint:.*$/gim) ?? [];
+  const [found, ...others] = new Set(lines.map(line => line.trim().toUpperCase()));
+  const hex = /^A=FINGERPRINT:SHA-256 ([0-9A-F:]+)$/.exec(found ?? '')?.[1];
+  return hex && others.length === 0 ? hex.replace(/:/g, '') : null;
 }
 
 /** Groups of digits both sides can compare out loud, or null if a fingerprint is missing. */
@@ -24,8 +35,8 @@ export async function computeSafetyCode(
   const digest = new Uint8Array(
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(joined))
   );
-  let digits = '';
-  for (let i = 0; i < 15; i++) digits += ((digest[i] ?? 0) % 10).toString();
-  // Three groups of five, e.g. "12345 67890 13579".
-  return `${digits.slice(0, 5)} ${digits.slice(5, 10)} ${digits.slice(10, 15)}`;
+  const digits = Array.from(digest.subarray(0, GROUPS * GROUP_DIGITS), byte => byte % 10).join('');
+  return Array.from({ length: GROUPS }, (_, group) =>
+    digits.slice(group * GROUP_DIGITS, (group + 1) * GROUP_DIGITS)
+  ).join(' ');
 }

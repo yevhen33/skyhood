@@ -87,12 +87,13 @@ it('shows the safety code and pauses sending while reconnecting', async () => {
   renderWithProviders(
     <ChatWindow
       {...props}
-      actions={<ChatActions safetyCode="12345 67890 13579" onEnd={vi.fn()} />}
+      actions={<ChatActions safetyCode="12345 67890 13579 24680 11223 34455" onEnd={vi.fn()} />}
       reconnecting
     />
   );
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText('12345 67890 13579')).toBeInTheDocument();
+  expect(screen.getByText('24680 11223 34455')).toBeInTheDocument();
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
   expect(screen.getByLabelText('Write a message')).toBeDisabled();
 });

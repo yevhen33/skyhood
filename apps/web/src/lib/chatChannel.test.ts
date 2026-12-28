@@ -155,6 +155,15 @@ describe('openChatChannel', () => {
     expect(h.onPhoto).not.toHaveBeenCalled();
   });
 
+  it.each(['text/html', 'image/svg+xml', ''])('refuses a photo of the type "%s"', mime => {
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'photo', mime, size: 1, chunks: 1 });
+    dc.receive(new Uint8Array([1]).buffer);
+    expect(h.onPhoto).not.toHaveBeenCalled();
+  });
+
   it('sends photos one after another, never mixed', async () => {
     const dc = fakeDataChannel();
     dc.bufferedAmount = 2 * 1024 * 1024;

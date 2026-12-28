@@ -9,6 +9,7 @@ import { PLACES_STORAGE_KEY } from '../../store/placesStore';
 import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
+import { experimentsEnabled } from '../../lib/experiments';
 import { isMonitoringEnabled } from '../../lib/monitoring';
 import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
 import { isVisitCounterEnabled } from '../../lib/visits';
@@ -133,6 +134,13 @@ export default function PrivacyPage(): ReactElement {
               </Link>
               {text.accounts.deletionAfter}
             </p>
+          </Section>
+        )}
+
+        {isAccountsEnabled() && experimentsEnabled() && (
+          <Section title={text.chat.title}>
+            <p>{text.chat.messages}</p>
+            <p>{text.chat.connection}</p>
           </Section>
         )}
 

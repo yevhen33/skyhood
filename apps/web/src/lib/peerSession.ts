@@ -1,6 +1,6 @@
 import type { PeerSignal } from '../api/chat';
 import { currentIceServers } from '../api/iceServers';
-import { computeSafetyCode } from './safetyCode';
+import { computeSafetyCode, extractFingerprint } from './safetyCode';
 
 /**
  * One WebRTC connection between two friends (#317, part of #76). The caller (who asked) makes the
@@ -84,6 +84,7 @@ export function startPeerSession({
   const pc = (createConnection ?? (() => defaultConnection(relayOnly)))();
   let closed = false;
   let codeDone = false;
+  let hasRemote = false;
 
   const reportSafetyCode = (): void => {
     if (codeDone || !onSafetyCode) return;
@@ -132,16 +133,22 @@ export function startPeerSession({
       await sendLocal('offer');
     })().catch(() => onStatus('failed'));
   } else {
-    pc.ondatachannel = event => onChannel(event.channel);
+    pc.ondatachannel = event => {
+      pc.ondatachannel = null;
+      onChannel(event.channel);
+    };
   }
 
   const deliver = async (signal: PeerSignal): Promise<void> => {
-    if (closed) return;
-    if (signal.kind === 'offer' && role === 'callee') {
+    // Once: a second description could move the chat to another certificate after the codes were compared.
+    if (closed || hasRemote || signal.kind !== (role === 'callee' ? 'offer' : 'answer')) return;
+    hasRemote = true;
+    if (!extractFingerprint(signal.sdp)) throw new Error('no single fingerprint');
+    if (signal.kind === 'offer') {
       await pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await sendLocal('answer');
-    } else if (signal.kind === 'answer' && role === 'caller') {
+    } else {
       await pc.setRemoteDescription({ type: 'answer', sdp: signal.sdp });
     }
   };
