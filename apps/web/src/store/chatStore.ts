@@ -162,7 +162,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // Whoever asks again isn't waiting in the earlier chat any more.
     if (lateAccept?.from === from) set({ lateAccept: null });
     // The friend tries again after a chat that never came about or is over.
-    if (connectedWith === from && (status === 'failed' || status === 'closed')) {
+    if (
+      connectedWith === from &&
+      (status === 'failed' || status === 'closed' || status === 'unverified')
+    ) {
       get().closeConnected();
       set({ incoming: from });
       return;

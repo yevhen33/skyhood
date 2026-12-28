@@ -119,4 +119,15 @@ describe('createCodeExchange', () => {
     await vi.waitFor(() => expect(caller.onBroken).toHaveBeenCalledOnce());
     expect(caller.sent).toHaveLength(0);
   });
+
+  it('gives up when the other side stays silent, unless the chat is over', () => {
+    vi.useFakeTimers();
+    const silent = side('callee');
+    const ended = side('callee');
+    ended.exchange.stop();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(silent.onBroken).toHaveBeenCalledOnce();
+    expect(ended.onBroken).not.toHaveBeenCalled();
+  });
 });

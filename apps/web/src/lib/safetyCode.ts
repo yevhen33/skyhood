@@ -15,15 +15,18 @@ import * as z from 'zod/mini';
  *   caller: reveal = own number        →  callee checks it against the promise
  */
 
-/** The names are in the messages, in the same order. Pictures that look alike on every phone. */
+/** The names are in the messages, in the same order. Pictures that look alike on every phone,
+ * and whose names can't be misheard for each other. */
 export const SAFETY_EMOJI = [
   ...'🐶🐱🐭🐰🦊🐻🐼🦁🐷🐸🐵🐔🐧🦉🐴🐝',
-  ...'🦋🐌🐢🐍🐙🐳🐟🐘🐫🌵🌲🌻🍄🌙⭐🔥',
+  ...'🦋🐌🐢🐍🐙🦀🐟🐘🐫🌵🌲🌻🍄🌙⭐🔥',
   ...'⛄🌈🍎🍌🍋🍇🍉🍒🍓🥕🌽🍕🧀🎂🚗🚲',
-  ...'🚂🚀⛵⚓🏠🔑🔔💡📷⏰📖🎁🎈⚽🎸👑'
+  ...'🚂🚀⛵⚓🏰🔑🔔💡📷⏰📖🎁🎈⚽🎸👑'
 ];
 
 const CODE_LENGTH = 4;
+/** Whoever is in the middle could also just stay silent, so that there is no code to compare. */
+const EXCHANGE_MS = 15_000;
 
 /** Places in SAFETY_EMOJI. */
 export type SafetyCode = readonly number[];
@@ -45,7 +48,7 @@ export interface CodeExchangeOptions {
   fingerprints: Fingerprints;
   send: (step: CodeStep) => void;
   onCode: (code: SafetyCode) => void;
-  /** The other side broke the order or its promise: not our app, or somebody in the middle. */
+  /** The other side is silent, or broke the order or its promise: an old version, or not our app. */
   onBroken: () => void;
 }
 
@@ -53,6 +56,8 @@ export interface CodeExchange {
   /** The caller begins, once the channel is open. */
   start: () => void;
   receive: (step: CodeStep) => void;
+  /** The chat is over: nothing is reported any more. */
+  stop: () => void;
 }
 
 /**
@@ -99,16 +104,21 @@ export function createCodeExchange({
   let isStarted = false;
   let isOver = false;
 
+  const stop = (): void => {
+    isOver = true;
+    clearTimeout(timer);
+  };
   const fail = (): void => {
     if (isOver) return;
-    isOver = true;
+    stop();
     onBroken();
   };
   const finish = (code: SafetyCode): void => {
     if (isOver) return;
-    isOver = true;
+    stop();
     onCode(code);
   };
+  const timer = setTimeout(fail, EXCHANGE_MS);
 
   const start = async (): Promise<void> => {
     const value = await promiseOf(own);
@@ -146,6 +156,7 @@ export function createCodeExchange({
       isStarted = true;
       void start().catch(fail);
     },
-    receive: step => void receive(step).catch(fail)
+    receive: step => void receive(step).catch(fail),
+    stop
   };
 }

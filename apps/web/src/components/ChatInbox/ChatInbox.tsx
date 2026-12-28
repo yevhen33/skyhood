@@ -141,7 +141,7 @@ export default function ChatInbox(): ReactElement | null {
                 onCode: setSafetyCode,
                 onCodeBroken: () => {
                   sessionRef.current?.close();
-                  setStatus('failed');
+                  setStatus('unverified');
                 },
                 onEnd: closeConnected,
                 onClose: () => setStatus('closed')

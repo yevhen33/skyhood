@@ -9,7 +9,14 @@ import { extractFingerprint, type Fingerprints } from './safetyCode';
  * channel is open, messages go browser to browser and never touch the server.
  */
 
-export type PeerStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'closed';
+export type PeerStatus =
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'failed'
+  | 'closed'
+  /** Stopped: there is no safety code, so somebody could be in the middle. */
+  | 'unverified';
 
 export interface PeerSessionOptions {
   /** The caller asked for the chat; the callee accepted. Only the caller makes the offer. */

@@ -170,7 +170,10 @@ export function openChatChannel(
   };
 
   channel.onopen = handleOpen;
-  channel.onclose = () => handlers.onClose();
+  channel.onclose = () => {
+    exchange?.stop();
+    handlers.onClose();
+  };
   channel.onmessage = event => {
     if (typeof event.data === 'string') handleText(event.data);
     else if (event.data instanceof ArrayBuffer) handleChunk(event.data);
@@ -221,6 +224,7 @@ export function openChatChannel(
     },
     end: () => sendJson({ t: 'bye' }),
     close: () => {
+      exchange?.stop();
       channel.onmessage = null;
       channel.onopen = null;
       channel.onclose = null;
