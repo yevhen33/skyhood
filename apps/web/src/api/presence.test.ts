@@ -47,7 +47,8 @@ function fakeClient() {
       channels.push(channel);
       return channel;
     }),
-    removeChannel: vi.fn(() => Promise.resolve('ok')),
+    removeChannel: vi.fn((_channel: unknown) => Promise.resolve('ok')),
+    removeAllChannels: vi.fn(() => Promise.resolve([])),
     realtime: { disconnect: vi.fn() },
     rpc: vi.fn(),
     from: vi.fn()
@@ -92,13 +93,11 @@ describe('presence', () => {
   it('reports which friends are online, only when that changes', async () => {
     const client = mainClient();
     const onChange = vi.fn();
-    const stop = watchPresence(
-      [
-        { id: 'ann', topic: 'presence:ann:0' },
-        { id: 'bob', topic: 'presence:bob:2' }
-      ],
-      onChange
-    );
+    const { update, stop } = watchPresence(onChange);
+    update([
+      { id: 'ann', topic: 'presence:ann:0' },
+      { id: 'bob', topic: 'presence:bob:2' }
+    ]);
     await flush();
     const [ann, bob] = client.channels;
     expect(ann?.topic).toBe('presence:ann:0');
@@ -126,10 +125,11 @@ describe('presence', () => {
     let left: (value: string) => void = () => {};
     client.removeChannel.mockReturnValueOnce(new Promise(resolve => (left = resolve)));
     const friends = [{ id: 'ann', topic: 'presence:ann:0' }];
-    const stop = watchPresence(friends, () => {});
+    const { update, stop } = watchPresence(() => {});
+    update(friends);
     await flush();
     stop();
-    watchPresence(friends, () => {});
+    watchPresence(() => {}).update(friends);
     await flush();
     // supabase-js would hand back the leaving channel for the same topic.
     expect(client.channel).toHaveBeenCalledTimes(1);
@@ -148,11 +148,14 @@ describe('presence', () => {
       topic: `presence:f${index}:0`
     }));
     const onChange = vi.fn();
-    const stop = watchPresence(friends, onChange);
+    const { update, stop } = watchPresence(onChange);
+    update(friends);
     const counts = () => [main, ...extras].map(client => client.channels.length);
     await vi.advanceTimersByTimeAsync(0);
     // Not all at once: the whole project may join 100 channels a second.
-    expect(counts()).toEqual([30, 30, 10]);
+    expect(counts()).toEqual([30, 0, 0]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(counts()).toEqual([90, 30, 0]);
     await vi.advanceTimersByTimeAsync(3000);
     expect(counts()).toEqual([90, 100, 10]);
     const topics = [main, ...extras].flatMap(client => client.channels.map(({ topic }) => topic));
@@ -164,10 +167,44 @@ describe('presence', () => {
 
     stop();
     await vi.advanceTimersByTimeAsync(0);
-    expect(extras[0]?.removeChannel).toHaveBeenCalledTimes(100);
+    expect(main.removeChannel).toHaveBeenCalledTimes(90);
     for (const extra of extras) expect(extra.realtime.disconnect).toHaveBeenCalledTimes(1);
     // The rest of the app still uses the main one.
     expect(main.realtime.disconnect).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('changes only the channels that differ, and keeps what it knows', async () => {
+    vi.useFakeTimers();
+    const client = mainClient();
+    const onChange = vi.fn();
+    const { update, stop } = watchPresence(onChange);
+    update([
+      { id: 'ann', topic: 'ann:0' },
+      { id: 'bob', topic: 'bob:0' },
+      { id: 'cat', topic: 'cat:0' }
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    const [ann, bob, cat] = client.channels;
+    ann?.sync({ ann: [{}] });
+    bob?.sync({ bob: [{}] });
+    cat?.sync({ cat: [{}] });
+
+    // Bob has moved to a new channel, and Cat is no friend any more.
+    update([
+      { id: 'ann', topic: 'ann:0' },
+      { id: 'bob', topic: 'bob:1' }
+    ]);
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['ann', 'bob']));
+    expect(client.removeChannel.mock.calls).toEqual([[bob], [cat]]);
+    // What an old channel still says doesn't count.
+    bob?.sync({});
+    expect(onChange).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(client.channels.map(({ topic }) => topic)).toEqual(['ann:0', 'bob:0', 'cat:0', 'bob:1']);
+    client.channels[3]?.sync({});
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['ann']));
+    stop();
     vi.useRealTimers();
   });
 
@@ -178,7 +215,8 @@ describe('presence', () => {
       id: `f${index}`,
       topic: `t${index}`
     }));
-    const stop = watchPresence(friends, () => {});
+    const { update, stop } = watchPresence(() => {});
+    update(friends);
     await vi.advanceTimersByTimeAsync(0);
     stop();
     await vi.advanceTimersByTimeAsync(3000);

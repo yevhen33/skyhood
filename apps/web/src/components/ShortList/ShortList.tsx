@@ -1,4 +1,11 @@
-import { useRef, useState, type FocusEvent, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactElement,
+  type ReactNode
+} from 'react';
 import { classNames, TextField } from '@skyhood/ui';
 import { usePageT } from '../../i18n/pages';
 import type { Person } from '../../lib/peopleSchema';
@@ -34,6 +41,24 @@ export function ShortList<P extends Person>({
   const isSearching = canSearch && query.trim() !== '';
   const ordered = heldOrder ? keepOrder(people, heldOrder) : people;
   const found = isSearching ? findPeople(ordered, query) : ordered;
+
+  const hold = () => setHeldOrder(held => held ?? people.map(person => person.id));
+  const isHeld = heldOrder !== null;
+  useEffect(() => {
+    if (!isHeld) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!listRef.current?.contains(event.target as Node)) setHeldOrder(null);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isHeld]);
+  // A row that goes away with the focus sends no blur event.
+  useEffect(() => {
+    const list = listRef.current;
+    if (list?.contains(document.activeElement) || list?.querySelector('[aria-expanded="true"]'))
+      return;
+    setHeldOrder(null);
+  }, [people]);
 
   const handleBlur = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setHeldOrder(null);
@@ -74,7 +99,9 @@ export function ShortList<P extends Person>({
             isLong && 'relative -mx-4 overflow-y-auto px-4'
           )}
           style={isLong ? { height: LONG_HEIGHT } : undefined}
-          onFocus={() => setHeldOrder(held => held ?? people.map(person => person.id))}
+          // Safari doesn't focus a clicked button.
+          onPointerDown={hold}
+          onFocus={hold}
           onBlur={handleBlur}>
           {found.map(renderPerson)}
         </ul>
