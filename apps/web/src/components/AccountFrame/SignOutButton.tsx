@@ -18,13 +18,16 @@ export function SignOutButton(): ReactElement {
         open={isConfirming}
         onClose={() => setIsConfirming(false)}
         title={text.signOutTitle}
-        closeLabel={text.cancel}>
+        // Once it has started, it can't be taken back.
+        dismissible={!signOut.isPending}
+        closeLabel={signOut.isPending ? undefined : text.cancel}>
         <p className="text-text-secondary">{text.signOutText}</p>
         <Button disabled={signOut.isPending} onClick={() => signOut.mutate()}>
           {text.signOut}
         </Button>
-        <p role="status" className="text-sm text-danger empty:sr-only">
-          {signOut.isError && text.failed}
+        <p role="status" className="text-sm empty:sr-only">
+          {signOut.isPending && text.signingOut}
+          {signOut.isError && <span className="text-danger">{text.failed}</span>}
         </p>
       </Dialog>
     </>

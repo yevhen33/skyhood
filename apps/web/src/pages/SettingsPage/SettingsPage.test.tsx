@@ -172,6 +172,16 @@ describe('account settings', () => {
     expect(save).toBeDisabled();
   });
 
+  it('takes no change of who sees the profile while it is being saved', async () => {
+    vi.mocked(api.updateVisibility).mockReturnValue(new Promise(() => {}));
+    open();
+    const card = within(await screen.findByRole('region', { name: 'Who can see your profile' }));
+    await userEvent.click(card.getByRole('switch', { name: 'Friends' }));
+    await userEvent.click(card.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(card.getByRole('switch', { name: 'Friends' })).toBeDisabled());
+    expect(card.getByRole('switch', { name: 'Everyone signed in' })).toBeDisabled();
+  });
+
   it('saves who sees the online status, with the chosen friends', async () => {
     const user = userEvent.setup();
     open();

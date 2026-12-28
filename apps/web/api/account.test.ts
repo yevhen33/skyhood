@@ -209,6 +209,7 @@ describe('emails about the account', () => {
     });
     for (const body of [email?.text, email?.html]) {
       expect(body).toContain(`${SITE}/account/friends`);
+      expect(body).toContain(`${SITE}/account/settings`);
       expect(body).toContain(`${SITE}/uk/privacy`);
       expect(body).toContain('попередження про погоду');
     }

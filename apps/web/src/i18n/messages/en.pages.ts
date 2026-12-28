@@ -372,6 +372,7 @@ export const enPages = {
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
+    signingOut: 'Signing out…',
     signOutTitle: 'Sign out?',
     signOutText:
       'Your profile, friends and settings stay. Weather warnings stop coming to this device until you turn them on here again.',

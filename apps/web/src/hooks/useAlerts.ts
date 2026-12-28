@@ -53,7 +53,7 @@ export function useAlerts(me: string) {
  * The names of these cities in the current language, by id; those that can't be looked up are left
  * out. Not among the queries for the weather: those stay in the browser after signing out.
  */
-export function useCityNames(ids: number[]): Record<number, string> | undefined {
+function useCityNames(ids: number[]): Record<number, string> | undefined {
   const language = useLanguage();
   const { data } = useQuery({
     queryKey: [...PEOPLE_QUERY_KEY, 'city-names', language, ids],
@@ -160,6 +160,52 @@ export function useSaveAlerts(me: string) {
       settings: settings && { ...settings, ...change(settings) }
     })
   });
+}
+
+const READER_KEYS = ['language', 'temperatureUnit', 'windUnit', 'timeZone'] as const;
+const isSameReader = (one: AlertReaderSettings, two: AlertReaderSettings) =>
+  READER_KEYS.every(key => one[key] === two[key]);
+
+/**
+ * Keeps what the server writes with up to date: the language, the units, the time zone and the names
+ * of the cities may have changed since the last visit. `save` is shared with whoever shows its
+ * failure: after one, nothing is tried again.
+ */
+export function useSyncAlerts(
+  me: string,
+  canEdit: boolean,
+  { mutate: sync, failure }: ReturnType<typeof useSaveAlerts>
+): void {
+  const { data: alerts } = useAlerts(me);
+  const reader = useAlertReader();
+  const settings = alerts?.settings ?? null;
+  const hasSaveFailed = failure.error !== null;
+
+  const isOutdated = canEdit && settings !== null && !isSameReader(settings, reader);
+  const { language, temperatureUnit, windUnit, timeZone } = reader;
+  useEffect(() => {
+    if (isOutdated && !hasSaveFailed) {
+      sync(() => ({ language, temperatureUnit, windUnit, timeZone }));
+    }
+  }, [isOutdated, hasSaveFailed, sync, language, temperatureUnit, windUnit, timeZone]);
+
+  // The names of the cities go into the warnings, so they follow the language as well.
+  const cities = (canEdit && settings?.places) || [];
+  const names = useCityNames(cities.map(city => city.id));
+  // A string, so that the effect runs only when a name differs.
+  const renamed = JSON.stringify(
+    cities.flatMap(({ id, name }) => {
+      const current = names?.[id];
+      return current && current !== name ? [[id, current]] : [];
+    })
+  );
+  useEffect(() => {
+    const newNames = new Map(JSON.parse(renamed) as [number, string][]);
+    if (newNames.size === 0 || hasSaveFailed) return;
+    sync(({ places }) => ({
+      places: places.map(place => ({ ...place, name: newNames.get(place.id) ?? place.name }))
+    }));
+  }, [renamed, hasSaveFailed, sync]);
 }
 
 async function connectThisBrowser(me: string): Promise<void> {

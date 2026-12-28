@@ -9,6 +9,7 @@ interface EmailMessages {
     intro: string;
     profile: { link: string; text: string };
     friends: { link: string; text: string };
+    settings: { link: string; text: string };
     alerts: { link: string; text: string };
     why: string;
   };
@@ -42,9 +43,13 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Weather and news work as before. With an account you can also:',
       profile: {
         link: 'Set up your profile',
-        text: 'choose a username and an avatar, and who can see them'
+        text: 'choose a name and a username, and copy your invite link'
       },
-      friends: { link: 'Add friends', text: 'find them by username or send an invite link' },
+      friends: { link: 'Add friends', text: 'find them by username' },
+      settings: {
+        link: 'Open the settings',
+        text: 'choose an avatar and who can see your profile'
+      },
       alerts: {
         link: 'Turn on weather warnings',
         text: 'storms, strong wind, heat and frost in your cities, in the account settings'
@@ -93,11 +98,15 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Погода й новини працюють, як і раніше. А з акаунтом можна ще:',
       profile: {
         link: 'Заповнити профіль',
-        text: 'обрати ім’я користувача й аватар та вирішити, хто їх бачить'
+        text: 'обрати ім’я та ім’я користувача, скопіювати посилання-запрошення'
       },
       friends: {
         link: 'Додати друзів',
-        text: 'знайти їх за іменем користувача або надіслати запрошення'
+        text: 'знайти їх за іменем користувача'
+      },
+      settings: {
+        link: 'Відкрити налаштування',
+        text: 'обрати аватар і вирішити, хто бачить ваш профіль'
       },
       alerts: {
         link: 'Увімкнути попередження про погоду',
@@ -147,11 +156,15 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Погода и новости работают как раньше. А с аккаунтом можно ещё:',
       profile: {
         link: 'Заполнить профиль',
-        text: 'выбрать имя пользователя и аватар и решить, кто их видит'
+        text: 'выбрать имя и имя пользователя, скопировать ссылку-приглашение'
       },
       friends: {
         link: 'Добавить друзей',
-        text: 'найти их по имени пользователя или отправить приглашение'
+        text: 'найти их по имени пользователя'
+      },
+      settings: {
+        link: 'Открыть настройки',
+        text: 'выбрать аватар и решить, кто видит ваш профиль'
       },
       alerts: {
         link: 'Включить предупреждения о погоде',

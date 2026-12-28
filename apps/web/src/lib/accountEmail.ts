@@ -113,9 +113,13 @@ export function composeWelcome(
   language: Language,
   hasAlerts: boolean
 ): EmailContent {
-  const { subject, title, intro, profile, friends, alerts, why } = EMAIL_MESSAGES[language].welcome;
+  const { subject, title, intro, profile, friends, settings, alerts, why } =
+    EMAIL_MESSAGES[language].welcome;
   const action = { url: `${origin}/account`, ...profile };
-  const links = [{ url: `${origin}/account/friends`, ...friends }];
+  const links = [
+    { url: `${origin}/account/friends`, ...friends },
+    { url: `${origin}/account/settings`, ...settings }
+  ];
   if (hasAlerts) links.push({ url: `${origin}/account/settings`, ...alerts });
   return toEmail({ subject, title, paragraphs: [intro], action, links, why }, origin, language);
 }

@@ -32,16 +32,19 @@ export function VisibilitySettings({ account }: { account: SignedIn }): ReactEle
         {text.visibility}
       </h2>
       <form aria-labelledby={titleId} className="grid gap-6" onSubmit={onSubmit} noValidate>
+        {/* A change during the save would be lost once the answer comes. */}
         <ul className="divide-y divide-border">
           <SwitchRow
             title={text.visibilities.friends}
             checked={visibility !== 'nobody'}
+            disabled={save.isPending}
             onChange={isOn => setDraft(isOn ? 'friends' : 'nobody')}
           />
           {/* Friends are among everyone, so this one turns the other on. */}
           <SwitchRow
             title={text.visibilities.everyone}
             checked={visibility === 'everyone'}
+            disabled={save.isPending}
             onChange={isOn => setDraft(isOn ? 'everyone' : 'friends')}
           />
         </ul>

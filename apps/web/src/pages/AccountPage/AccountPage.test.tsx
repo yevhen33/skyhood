@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
+import * as alertsApi from '../../api/alerts';
 import * as peopleApi from '../../api/people';
 import * as push from '../../lib/push';
 import type { Connection } from '../../lib/peopleSchema';
@@ -19,6 +20,8 @@ vi.mock('../../api/account', async importOriginal => ({
   onUserChange: vi.fn(() => () => {})
 }));
 
+vi.mock('../../api/alerts', { spy: true });
+vi.mock('../../lib/push', { spy: true });
 vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof peopleApi>()),
   loadConnections: vi.fn()
@@ -137,6 +140,51 @@ describe('account page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     expect(await screen.findByText(/select the link/i)).toBeVisible();
     vi.unstubAllGlobals();
+  });
+
+  it('does not call a new link copied after the username has changed', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => {} } });
+    const profile = { ...account.profile, username: 'ann' };
+    vi.mocked(api.updateProfile).mockResolvedValue({ ...profile, username: 'ann2' });
+    open({ ...account, profile });
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Copied')).toBeVisible();
+    await userEvent.type(screen.getByRole('textbox', { name: /^username/i }), '2');
+    await userEvent.click(profileSave());
+    expect(await screen.findByDisplayValue(/add=ann2$/)).toBeVisible();
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  });
+
+  it('brings the weather warnings up to date', async () => {
+    vi.spyOn(push, 'isPushEnabled').mockReturnValue(true);
+    vi.spyOn(push, 'currentPushEndpoint').mockResolvedValue(null);
+    const stored: alertsApi.AlertSettings = {
+      kinds: ['storm'],
+      quietFrom: '22:00',
+      quietTo: '07:00',
+      timeZone: 'Pacific/Apia',
+      language: 'uk',
+      temperatureUnit: 'celsius',
+      windUnit: 'ms',
+      places: []
+    };
+    vi.spyOn(alertsApi, 'loadAlerts').mockResolvedValue({ settings: stored, endpoints: [] });
+    const save = vi.spyOn(alertsApi, 'saveAlerts').mockResolvedValue();
+    open();
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ timeZone, language: 'en' }))
+    );
+  });
+
+  it('cannot be cancelled once the sign-out has started', async () => {
+    vi.mocked(api.signOut).mockReturnValue(new Promise(() => {}));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Sign out' }));
+    expect(await dialog.findByText('Signing out…')).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 
   it('asks for a username before giving a link', async () => {
