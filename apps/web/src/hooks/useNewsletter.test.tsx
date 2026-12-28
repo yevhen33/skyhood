@@ -28,5 +28,6 @@ it('a slow answer from before the change does not undo it', async () => {
   act(() => void result.current.consent.refetch());
   await act(() => result.current.save.mutateAsync(true));
   await act(async () => answer(false));
-  expect(result.current.consent.data).toBe(true);
+  // The hook shows a change of the cache a moment later.
+  await waitFor(() => expect(result.current.consent.data).toBe(true));
 });
