@@ -324,6 +324,15 @@ export const en = {
   daily: {
     title: (days: number) => `${days} days`,
     showDays: (days: number) => `Show ${days} days`,
+    /** Under the list of days: "Lviv tomorrow: rain in the morning, -1° to 5°." */
+    summaryTomorrow: (city: string | undefined, text: string, low: string, high: string) =>
+      `${city ? `${city} tomorrow` : 'Tomorrow'}: ${text}, ${low} to ${high}.`,
+    summaryWarmest: (count: number, date: string, high: string) =>
+      `Next ${count} days: warmest on ${date}, up to ${high}`,
+    summaryWet: (count: number) =>
+      count === 0
+        ? 'no rain or snow expected'
+        : `rain or snow likely on ${count} ${count === 1 ? 'day' : 'days'}`,
     high: (temperature: string) => `High ${temperature},`,
     low: (temperature: string) => `low ${temperature}`,
     precipitationChance: (percent: string) => `${percent} chance of precipitation`,
@@ -484,8 +493,9 @@ export const en = {
     metaTitle: 'City forecast',
     metaDescription: 'Current weather, hourly and 14-day forecast for any city in the world.',
     weatherIn: (city: string) => `Weather in ${city}`,
+    pageTitle: (city: string) => `${city} weather: tomorrow and 14-day forecast`,
     placeDescription: (days: number, place: string) =>
-      `${days}-day forecast for ${place}: current conditions, hourly forecast, air quality and pollen.`,
+      `Weather in ${place} now, tomorrow and for ${days} days: hourly forecast, air quality and pollen.`,
     heading: 'Weather forecast',
     notFound: 'City not found',
     unknown: 'Unknown city',

@@ -330,6 +330,12 @@ export const uk: Messages = {
   daily: {
     title: days,
     showDays: (count: number) => `Показати ${days(count)}`,
+    summaryTomorrow: (city: string | undefined, text: string, low: string, high: string) =>
+      `${city ? `${city}, завтра` : 'Завтра'}: ${text}, від ${low} до ${high}.`,
+    summaryWarmest: (count: number, date: string, high: string) =>
+      `Найближчі ${days(count)}: найтепліше ${date}, до ${high}`,
+    summaryWet: (count: number) =>
+      count === 0 ? 'опадів не чекаємо' : `днів з імовірними опадами: ${count}`,
     high: (temperature: string) => `Вдень до ${temperature},`,
     low: (temperature: string) => `вночі до ${temperature}`,
     precipitationChance: (percent: string) => `імовірність опадів ${percent}`,
@@ -498,8 +504,9 @@ export const uk: Messages = {
     metaDescription:
       'Поточна погода, погодинний прогноз і прогноз на 14 днів для будь-якого міста світу.',
     weatherIn: (city: string) => `Погода: ${city}`,
+    pageTitle: (city: string) => `${city}: погода на завтра і 14 днів`,
     placeDescription: (count: number, place: string) =>
-      `Прогноз на ${days(count)} для ${place}: поточна погода, погодинний прогноз, якість повітря та пилок.`,
+      `${place}: погода зараз, на завтра і на ${days(count)}, прогноз по годинах, якість повітря й пилок.`,
     heading: 'Прогноз погоди',
     notFound: 'Місто не знайдено',
     unknown: 'Невідоме місто',

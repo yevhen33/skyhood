@@ -111,7 +111,9 @@ describe('forecast response validation', () => {
     const withoutDaily: Partial<ReturnType<typeof makeForecastResponse>> = makeForecastResponse(2);
     delete withoutDaily.daily;
     mockFetch({ 'v1/forecast': () => jsonResponse(withoutDaily) });
-    await expect(getForecast(50, 30, 2)).rejects.toBeInstanceOf(InvalidResponseError);
+    await expect(getForecast({ latitude: 50, longitude: 30 }, 2)).rejects.toBeInstanceOf(
+      InvalidResponseError
+    );
   });
 
   it('fails getForecast cleanly when a value has the wrong type', async () => {
@@ -120,6 +122,8 @@ describe('forecast response validation', () => {
       'v1/forecast': () =>
         jsonResponse({ ...data, daily: { ...data.daily, temperature_2m_max: ['hot', 'cold'] } })
     });
-    await expect(getForecast(50, 30, 2)).rejects.toBeInstanceOf(InvalidResponseError);
+    await expect(getForecast({ latitude: 50, longitude: 30 }, 2)).rejects.toBeInstanceOf(
+      InvalidResponseError
+    );
   });
 });

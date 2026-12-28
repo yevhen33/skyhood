@@ -16,6 +16,7 @@ export {
   CARD,
   classNames,
   FOCUS_RING,
+  FULL_SCREEN_QUERY,
   ICON_BUTTON,
   TEXT_LINK
 } from './components/classNames.ts';

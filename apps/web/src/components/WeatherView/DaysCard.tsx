@@ -2,7 +2,7 @@ import { useId, useState, type ReactElement } from 'react';
 import { Button, Card, classNames, Dialog, FOCUS_RING } from '@skyhood/ui';
 import type { DailyForecast, HourlyForecast } from '../../api/types';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
-import { describeDay } from '../../lib/daySummary';
+import { describeDay, summarizeDays } from '../../lib/daySummary';
 import {
   describeTemperature,
   formatDayLabel,
@@ -115,12 +115,20 @@ function DayRow({ day, today, scale, isOpen, detailsId, onToggle }: DayRowProps)
 interface DaysCardProps {
   days: DailyForecast[];
   hourly: HourlyForecast[];
+  /** Not given for the current location. */
+  cityName?: string;
   /** The place's current local date ("2026-12-17"). */
   today: string;
   className?: string;
 }
 
-export function DaysCard({ days, hourly, today, className }: DaysCardProps): ReactElement {
+export function DaysCard({
+  days,
+  hourly,
+  cityName,
+  today,
+  className
+}: DaysCardProps): ReactElement {
   const t = useT();
   const unit = useUnits().temperature;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -133,9 +141,11 @@ export function DaysCard({ days, hourly, today, className }: DaysCardProps): Rea
   const openDay = shownDays.find(day => day.date === openDate);
   const openHours = openDay ? hoursForDate(hourly, openDay.date) : [];
   const close = () => setOpenDate(null);
+  const summary = summarizeDays({ days, hourly, today, cityName }, t);
 
   return (
     <Card title={t.daily.title(shownDays.length)} className={className}>
+      {summary && <p className="mt-2 text-sm text-text-secondary">{summary}</p>}
       <ol className="mt-2 divide-y divide-border">
         {shownDays.map(day => {
           const isOpen = day === openDay;

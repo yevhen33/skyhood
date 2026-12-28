@@ -34,14 +34,29 @@ function toGeocodedPlace(value: unknown): GeocodedPlace | undefined {
   };
 }
 
-/** Names come in `language` where Open-Meteo has them. */
-export async function lookUpPlace(id: string, language: Language): Promise<GeocodedPlace> {
+async function askGeocoder(id: string, language: Language): Promise<unknown> {
   const url = new URL(GEOCODING_GET_URL);
   url.search = new URLSearchParams({ id, language, format: 'json' }).toString();
   const response = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
   if (response.status === 400 || response.status === 404) throw new UnknownPlaceError(id);
   if (!response.ok) throw new Error(`The geocoder answered ${response.status}`);
-  const place = toGeocodedPlace(await response.json());
+  return response.json();
+}
+
+/** Names come in `language` where Open-Meteo has them. */
+export async function lookUpPlace(id: string, language: Language): Promise<GeocodedPlace> {
+  const place = toGeocodedPlace(await askGeocoder(id, language));
   if (!place) throw new Error('Unexpected answer of the geocoder');
   return place;
+}
+
+export async function lookUpCoordinates(
+  id: number
+): Promise<{ latitude: number; longitude: number }> {
+  const answer = await askGeocoder(String(id), 'en');
+  const { latitude, longitude } = (answer ?? {}) as Record<string, unknown>;
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+    throw new Error('Unexpected answer of the geocoder');
+  }
+  return { latitude, longitude };
 }
