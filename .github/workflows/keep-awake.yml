@@ -21,6 +21,9 @@ jobs:
           - project: skyhood-test
             url: https://ezixlxmyyfpfaotkmxwu.supabase.co
             key: sb_publishable_IXhXTZ7szUqycjmmU2OL8A_lYQz8m5O
+          - project: skyhood
+            url: https://qmqnhhxcvhemvghydgda.supabase.co
+            key: sb_publishable_s1lJbiC6HNwR9cMdJ2x4BQ_aWNpRpLR
 
     steps:
       - name: Read the news decisions
