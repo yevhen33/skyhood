@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HomePage from './HomePage';
-import { FORECAST_DAYS } from '../../components/WeatherView/WeatherView';
+import { FORECAST_DAYS } from '../../lib/weatherUrls';
 import { rememberLocationAllowed } from '../../lib/geolocation';
 import {
   callsTo,

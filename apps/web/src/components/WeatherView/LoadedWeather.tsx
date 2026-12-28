@@ -39,6 +39,7 @@ import { SunCard } from './SunCard';
 import { WeatherTop } from './WeatherTop';
 
 const NearbyNews = lazy(lazyModules.nearbyNews);
+const OtherCities = lazy(lazyModules.otherCities);
 
 interface FreshnessProps {
   current: CurrentWeather;
@@ -222,6 +223,7 @@ export default function LoadedWeather({
         <DetailsCard current={current} className="lg:order-2" />
         <DaysCard
           days={days}
+          cityName={place.id === undefined ? undefined : place.name}
           hourly={forecast.hourly}
           today={today}
           className="lg:order-4 lg:self-start"
@@ -241,6 +243,13 @@ export default function LoadedWeather({
           refreshFailed={refreshFailed}
           onRefresh={onRefresh}
         />
+        <ErrorBoundary
+          fallback={null}
+          onError={error => reportError('Failed to show other cities', error)}>
+          <Suspense fallback={null}>
+            <OtherCities place={place} className="lg:order-7 lg:col-span-2" />
+          </Suspense>
+        </ErrorBoundary>
       </div>
       {comparison && (
         <UsualDialog

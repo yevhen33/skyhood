@@ -87,6 +87,7 @@ export default function PrivacyPage(): ReactElement {
               </div>
             ))}
           </dl>
+          <p>{text.weatherBackup}</p>
           <p>{text.newsText}</p>
           <p>{text.hostingLogs}</p>
         </Section>

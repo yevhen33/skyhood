@@ -330,6 +330,12 @@ export const ru: Messages = {
   daily: {
     title: days,
     showDays: (count: number) => `Показать ${days(count)}`,
+    summaryTomorrow: (city: string | undefined, text: string, low: string, high: string) =>
+      `${city ? `${city}, завтра` : 'Завтра'}: ${text}, от ${low} до ${high}.`,
+    summaryWarmest: (count: number, date: string, high: string) =>
+      `Ближайшие ${days(count)}: теплее всего ${date}, до ${high}`,
+    summaryWet: (count: number) =>
+      count === 0 ? 'осадков не ждём' : `дней с вероятными осадками: ${count}`,
     high: (temperature: string) => `Днём до ${temperature},`,
     low: (temperature: string) => `ночью до ${temperature}`,
     precipitationChance: (percent: string) => `вероятность осадков ${percent}`,
@@ -498,8 +504,9 @@ export const ru: Messages = {
     metaDescription:
       'Текущая погода, почасовой прогноз и прогноз на 14 дней для любого города мира.',
     weatherIn: (city: string) => `Погода: ${city}`,
+    pageTitle: (city: string) => `${city}: погода на завтра и 14 дней`,
     placeDescription: (count: number, place: string) =>
-      `Прогноз на ${days(count)} для ${place}: текущая погода, почасовой прогноз, качество воздуха и пыльца.`,
+      `${place}: погода сейчас, на завтра и на ${days(count)}, прогноз по часам, качество воздуха и пыльца.`,
     heading: 'Прогноз погоды',
     notFound: 'Город не найден',
     unknown: 'Неизвестный город',

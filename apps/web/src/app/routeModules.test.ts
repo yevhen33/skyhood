@@ -13,7 +13,8 @@ describe('route prefetching', () => {
     await about.mock.results[0]?.value;
   });
 
-  it('prefetches Search and City when the browser is idle', () => {
+  it('prefetches Search and City once the first screen had time to load and the browser is idle', () => {
+    vi.useFakeTimers();
     const search = vi.spyOn(routeModules, 'search');
     const city = vi.spyOn(routeModules, 'city');
     let idleCallback: IdleRequestCallback | undefined;
@@ -23,11 +24,14 @@ describe('route prefetching', () => {
     });
 
     prefetchLikelyRoutes();
+    expect(idleCallback).toBeUndefined();
+    vi.runAllTimers();
     expect(search).not.toHaveBeenCalled();
 
     idleCallback?.({ didTimeout: false, timeRemaining: () => 50 });
     expect(search).toHaveBeenCalled();
     expect(city).toHaveBeenCalled();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 

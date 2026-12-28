@@ -51,8 +51,8 @@ export function Layout(): ReactElement {
     previousPathRef.current = location.pathname;
     // A link to a part of the page (e.g. /about#feedback) scrolls to that part itself.
     if (!location.hash) window.scrollTo(0, 0);
-    // The search page focuses its own field.
-    if (isSearchPage) return;
+    // The search page focuses its own field, unless the link was to its list of cities.
+    if (isSearchPage && !location.hash) return;
     const focusMain = () => mainRef.current?.focus({ preventScroll: true });
     // A link in a modal (the settings on phones): the page takes no focus until the modal has slid
     // away and given the focus back to its button.

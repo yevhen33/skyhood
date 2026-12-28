@@ -21,7 +21,13 @@ describe('CityPage', () => {
     ).toBeInTheDocument();
     expect(await screen.findAllByTestId('daily-item')).toHaveLength(7);
     expect(usePlacesStore.getState().recents.map(place => place.name)).toEqual(['Kyiv']);
-    await waitFor(() => expect(document.title).toBe('Weather in Kyiv · Skyhood'));
+    await waitFor(() =>
+      expect(document.title).toBe('Kyiv weather: tomorrow and 14-day forecast · Skyhood')
+    );
+    expect(await screen.findByRole('link', { name: 'Irpin' })).toHaveAttribute(
+      'href',
+      '/search/707565'
+    );
   });
 
   it('adds the city to favorites and takes it out again', async () => {
