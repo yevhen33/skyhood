@@ -32,7 +32,7 @@ export default function CityPage(): ReactElement {
     pageTitle = text.notFound;
   } else if (place) {
     const placeName = [place.name, place.country].filter(Boolean).join(', ');
-    pageTitle = text.weatherIn(place.name);
+    pageTitle = text.pageTitle(place.name);
     description = text.placeDescription(FORECAST_DAYS, placeName);
   }
   usePageMeta(pageTitle, description, { noIndex: id === undefined || isNotFound });

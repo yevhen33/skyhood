@@ -63,6 +63,14 @@ export const ukPages: PageMessages = {
     failed: 'Не вдалося зробити картинку. Спробуйте пізніше.'
   },
 
+  otherCities: {
+    nearby: 'Погода в містах поруч',
+    popular: 'Погода в популярних містах',
+    all: 'Усі міста',
+    ukraine: 'Україна',
+    world: 'Світ'
+  },
+
   news: {
     meta: {
       title: 'Новини світу',

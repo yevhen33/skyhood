@@ -63,6 +63,14 @@ export const ruPages: PageMessages = {
     failed: 'Не получилось сделать картинку. Попробуйте позже.'
   },
 
+  otherCities: {
+    nearby: 'Погода в городах рядом',
+    popular: 'Погода в популярных городах',
+    all: 'Все города',
+    ukraine: 'Украина',
+    world: 'Мир'
+  },
+
   news: {
     meta: {
       title: 'Новости мира',

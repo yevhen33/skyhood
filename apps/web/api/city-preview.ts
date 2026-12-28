@@ -41,7 +41,7 @@ export function cityHead(place: GeocodedPlace, id: string, origin: string, langu
   const texts = LINK_TEXTS[language];
   return {
     language,
-    title: fullTitle(texts.cityTitle(label)),
+    title: fullTitle(texts.cityPageTitle(place.name)),
     description: texts.cityDescription(label),
     url: `${origin}${sharedCityPath(id, language)}`,
     alternates: alternates(`/search/${id}`, origin),

@@ -60,6 +60,14 @@ export const enPages = {
     failed: 'Could not make the picture. Please try again later.'
   },
 
+  otherCities: {
+    nearby: 'Weather in nearby cities',
+    popular: 'Weather in popular cities',
+    all: 'All cities',
+    ukraine: 'Ukraine',
+    world: 'World'
+  },
+
   news: {
     meta: page(STATIC_PAGES['/news']),
     title: 'World news',

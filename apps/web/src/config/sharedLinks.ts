@@ -27,6 +27,8 @@ interface LinkTexts {
   homeTitle: string;
   homeDescription: string;
   cityTitle: (city: string) => string;
+  /** The title of the page: what people type into a search engine. Same as `city.pageTitle` of the app. */
+  cityPageTitle: (city: string) => string;
   cityDescription: (city: string) => string;
   region: string;
   population: string;
@@ -40,8 +42,9 @@ export const LINK_TEXTS: Record<Language, LinkTexts> = {
     homeDescription:
       'Current weather, hourly and 14-day forecasts, air quality and pollen for where you are.',
     cityTitle: city => `Weather in ${city}`,
+    cityPageTitle: city => `${city} weather: tomorrow and 14-day forecast`,
     cityDescription: city =>
-      `Current weather, hourly and 14-day forecasts and air quality for ${city}.`,
+      `Weather in ${city} now, tomorrow and for 14 days: hourly forecast, air quality and pollen.`,
     region: 'Region',
     population: 'Population',
     timeZone: 'Time zone',
@@ -52,8 +55,9 @@ export const LINK_TEXTS: Record<Language, LinkTexts> = {
     homeDescription:
       'Погода зараз, прогноз по годинах і на 14 днів, якість повітря, пилок і новини планети.',
     cityTitle: city => `Погода: ${city}`,
+    cityPageTitle: city => `${city}: погода на завтра і 14 днів`,
     cityDescription: city =>
-      `${city}: погода зараз, прогноз по годинах і на 14 днів, якість повітря.`,
+      `${city}: погода зараз, на завтра і на 14 днів, прогноз по годинах, якість повітря й пилок.`,
     region: 'Область',
     population: 'Населення',
     timeZone: 'Часовий пояс',
@@ -64,8 +68,9 @@ export const LINK_TEXTS: Record<Language, LinkTexts> = {
     homeDescription:
       'Погода сейчас, прогноз по часам и на 14 дней, качество воздуха, пыльца и новости планеты.',
     cityTitle: city => `Погода: ${city}`,
+    cityPageTitle: city => `${city}: погода на завтра и 14 дней`,
     cityDescription: city =>
-      `${city}: погода сейчас, прогноз по часам и на 14 дней, качество воздуха.`,
+      `${city}: погода сейчас, на завтра и на 14 дней, прогноз по часам, качество воздуха и пыльца.`,
     region: 'Область',
     population: 'Население',
     timeZone: 'Часовой пояс',

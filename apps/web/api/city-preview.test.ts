@@ -42,8 +42,8 @@ describe('city preview function', () => {
     expect(response.headers.get('Cache-Control')).toContain('s-maxage=604800');
     // vercel.json's no-cache rule matches /search/:id too, so the CDN needs its own header.
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=604800');
-    expect(ogTitle(html)).toBe('Weather in Lviv, Ukraine · Skyhood');
-    expect(html).toContain('<title>Weather in Lviv, Ukraine · Skyhood</title>');
+    expect(ogTitle(html)).toBe('Lviv weather: tomorrow and 14-day forecast · Skyhood');
+    expect(html).toContain('<title>Lviv weather: tomorrow and 14-day forecast · Skyhood</title>');
     expect(html).toContain('<link rel="canonical" href="https://weather.example/search/702550" />');
     const breadcrumb = JSON.parse(
       (html.match(/application\/ld\+json">(\{"@context"[^]*?BreadcrumbList[^]*?\})<\/script>/) ??
@@ -72,7 +72,7 @@ describe('city preview function', () => {
     const html = await (await preview('702550', '&lang=uk')).text();
 
     expect(new URL(String(fetchMock.mock.calls[1]?.[0])).searchParams.get('language')).toBe('uk');
-    expect(ogTitle(html)).toBe('Погода: Львів, Україна · Skyhood');
+    expect(ogTitle(html)).toBe('Львів: погода на завтра і 14 днів · Skyhood');
     const picture = 'https://weather.example/api/share-picture?id=702550&amp;lang=uk';
     expect(html).toContain(`property="og:image" content="${picture}"`);
     expect(html).toContain(`name="twitter:image" content="${picture}"`);

@@ -1,8 +1,13 @@
-import type { ReactElement } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { lazyModules } from '../../app/routeModules';
 import { SearchBox } from '../../components/SearchBox/SearchBox';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT } from '../../i18n';
+import { reportError } from '../../lib/monitoring';
+
+const AllCities = lazy(lazyModules.allCities);
 
 /** Full-screen search on phones: the header's search button opens it. */
 export default function SearchPage(): ReactElement {
@@ -20,6 +25,13 @@ export default function SearchPage(): ReactElement {
         focusOnMount={navigationType === 'PUSH'}
         onCancel={() => void (hasHistory ? navigate(-1) : navigate('/'))}
       />
+      <ErrorBoundary
+        fallback={null}
+        onError={error => reportError('Failed to show all cities', error)}>
+        <Suspense fallback={null}>
+          <AllCities />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

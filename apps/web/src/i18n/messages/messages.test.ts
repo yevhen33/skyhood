@@ -53,7 +53,7 @@ describe.each(LANGUAGES)('%s messages', language => {
     )
   )('renders %s', (_path, template) => {
     // Numbers come first in every template; 'celsius' covers the temperature unit argument.
-    const text = template(2, 'celsius');
+    const text = template(2, 'celsius', 'text', 'text');
     expect(typeof text).toBe('string');
     expect(text).not.toMatch(/undefined|NaN|^$/);
   });
