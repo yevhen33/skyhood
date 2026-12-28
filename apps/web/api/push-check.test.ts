@@ -297,7 +297,7 @@ it('gives the time instead of "now" when the text may be read hours later', asyn
 });
 
 it('leaves out a person whose data is unusable, not everyone', async () => {
-  const broken = { ...device(DEVICES[0] ?? ''), endpoint: 'https://xn--a.notify.windows.com/x' };
+  const broken = { ...device(DEVICES[0] ?? ''), endpoint: 'not an address' };
   stubFetch([check({ devices: [broken] }), check()]);
   expect(await (await post()).json()).toMatchObject({ sent: 2 });
 });
