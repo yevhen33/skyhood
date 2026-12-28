@@ -1,10 +1,10 @@
-// What is asked of Open-Meteo, for the app and for the Vercel function api/city-weather.ts, which
+// What is asked of Open-Meteo, for the app and for the Vercel function api/city-preview.ts, which
 // loads the same for browsers that can't reach Open-Meteo. The `.js` extensions are for the function.
 
 export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 /** Our own server: the same answers, for well-known cities only. */
-export const CITY_WEATHER_PATH = '/api/city-weather';
+export const CITY_WEATHER_PATH = '/api/city-preview';
 
 export const FORECAST_DAYS = 14;
 

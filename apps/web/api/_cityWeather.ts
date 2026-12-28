@@ -1,8 +1,8 @@
-// Vercel Function: the forecast and air quality of a well-known city, for browsers that can't reach
+// The forecast and air quality of a well-known city, for browsers that can't reach
 // Open-Meteo. Google is one of them: Open-Meteo's robots.txt forbids it, and without this our pages
 // have no weather in its eyes (#351). The CDN answers most requests.
 // It takes a city's id and never coordinates, so nobody's location passes through our server.
-// The `.js` extension is required: Vercel runs functions as ESM without bundling.
+// Part of the function city-preview.ts: the free plan of Vercel allows 12 functions (functions.test.ts).
 import { LISTED_CITIES } from '../src/config/cities.js';
 import { lookUpCoordinates } from '../src/lib/geocodedPlace.js';
 import { timeZoneCityIds } from '../src/lib/timeZoneCities.js';
@@ -77,8 +77,8 @@ async function load(request: CityWeatherRequest): Promise<unknown> {
   return response.json();
 }
 
-export async function GET(request: Request): Promise<Response> {
-  const asked = parseRequest(new URL(request.url));
+export async function cityWeather(url: URL): Promise<Response> {
+  const asked = parseRequest(url);
   if (!asked) return json({ error: 'unknown_city' }, 404, UNKNOWN_CACHE_SECONDS);
   try {
     return json(await load(asked), 200, CACHE_SECONDS);

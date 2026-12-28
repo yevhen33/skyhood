@@ -23,6 +23,7 @@ describe('what the service worker keeps', () => {
     [`${FORECAST_URL}?latitude=50.45`, 'weather-api'],
     [`${AIR_QUALITY_URL}?latitude=50.45`, 'weather-api'],
     [`${GEOCODING_GET_URL}?id=703448`, 'weather-api'],
+    ['/api/city-preview?id=703448&data=air-quality', 'city-weather'],
     ['/api/news', 'news'],
     ['/sky/clouds-night-tall.webp', 'sky']
   ])('%s', (address, cacheName) => {

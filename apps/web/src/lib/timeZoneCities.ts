@@ -396,7 +396,7 @@ export interface TimeZoneCity {
   names: Record<Language, string>;
 }
 
-/** For api/city-weather.ts. */
+/** For api/_cityWeather.ts. */
 export function timeZoneCityIds(): number[] {
   return CITIES.trim()
     .split('\n')

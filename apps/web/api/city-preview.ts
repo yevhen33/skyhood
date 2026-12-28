@@ -1,6 +1,7 @@
 // Vercel Function: link-preview bots don't run JS, so for them vercel.json rewrites
 // /search/:id, /uk/search/:id and /ru/search/:id here, and this returns index.html with the city's title and description.
 // People never reach it: their /search/:id is the static SPA.
+// With `data` it answers the app with a city's weather instead: see _cityWeather.ts.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import {
   appendToHead,
@@ -19,6 +20,7 @@ import {
   sharedCityPath
 } from '../src/config/sharedLinks.js';
 import type { Language } from '../src/i18n/languages.js';
+import { cityWeather } from './_cityWeather.js';
 import {
   isPlaceId,
   LOOKUP_TIMEOUT_MS,
@@ -86,6 +88,7 @@ function html(body: string, cacheSeconds: number, status = 200): Response {
 
 export async function GET(request: Request): Promise<Response> {
   const requestUrl = new URL(request.url);
+  if (requestUrl.searchParams.has('data')) return cityWeather(requestUrl);
   let indexHtml: string;
   try {
     const index = await fetch(new URL('/index.html', requestUrl.origin), {

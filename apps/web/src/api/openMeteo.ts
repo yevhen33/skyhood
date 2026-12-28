@@ -236,8 +236,7 @@ async function fetchWeather<T>(
     return await fetchJson(url, pickSchema, signal);
   } catch (error) {
     // Not after a timeout: nobody should wait for a second one.
-    const isUnreachable =
-      isNetworkError(error) && !isTimeout(error) && navigator.onLine && !signal?.aborted;
+    const isUnreachable = isNetworkError(error) && !isTimeout(error) && !signal?.aborted;
     if (!backupPath || !isUnreachable) throw error;
     try {
       return await fetchJson(backupPath, pickSchema, signal);

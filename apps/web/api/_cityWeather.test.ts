@@ -1,7 +1,7 @@
 import { LISTED_CITIES } from '../src/config/cities';
 import { cityOfTimeZone, timeZoneCityIds } from '../src/lib/timeZoneCities';
 import { cityAirQualityPath, cityForecastPath } from '../src/lib/weatherUrls';
-import { GET } from './city-weather';
+import { GET } from './city-preview';
 
 const LVIV = 702550;
 const METRIC = { temperature: 'celsius', windSpeed: 'ms', precipitation: 'mm' };
@@ -49,12 +49,12 @@ it('passes on the air quality', async () => {
 
 it.each([
   ['a city that is not listed', cityForecastPath(1, METRIC)],
-  ['a missing city', '/api/city-weather?data=air-quality'],
+  ['a missing city', '/api/city-preview?data=air-quality'],
   ['an unknown unit', cityForecastPath(LVIV, { ...METRIC, windSpeed: 'knots' })],
   ['a parameter too many', `${cityAirQualityPath(LVIV)}&x=1`],
-  ['another order', `/api/city-weather?data=air-quality&id=${LVIV}`],
-  ['another spelling of the id', `/api/city-weather?id=0${LVIV}&data=air-quality`],
-  ['coordinates', '/api/city-weather?latitude=49.8&longitude=24&data=air-quality']
+  ['another order', `/api/city-preview?data=air-quality&id=${LVIV}`],
+  ['another spelling of the id', `/api/city-preview?id=0${LVIV}&data=air-quality`],
+  ['coordinates', '/api/city-preview?latitude=49.8&longitude=24&data=air-quality']
 ])('refuses %s without asking anyone', async (_case, path) => {
   const fetchMock = mockSources(() => Response.json({}));
   expect((await ask(path)).status).toBe(404);

@@ -347,8 +347,8 @@ describe('when Open-Meteo is out of reach', () => {
     expect((await getForecast(LVIV, FORECAST_DAYS)).daily).toHaveLength(FORECAST_DAYS);
     await getAirQuality(LVIV);
     expect(paths(fetchMock)).toEqual([
-      '/api/city-weather?id=702550&data=forecast&temperature=celsius&windSpeed=ms&precipitation=mm',
-      '/api/city-weather?id=702550&data=air-quality'
+      '/api/city-preview?id=702550&data=forecast&temperature=celsius&windSpeed=ms&precipitation=mm',
+      '/api/city-preview?id=702550&data=air-quality'
     ]);
   });
 
@@ -363,19 +363,22 @@ describe('when Open-Meteo is out of reach', () => {
   it('reports the first problem when our server has no answer either', async () => {
     mockFetch({
       'open-meteo.com': unreachable,
-      '/api/city-weather': () => jsonResponse({ error: 'unknown_city' }, 404)
+      '/api/city-preview': () => jsonResponse({ error: 'unknown_city' }, 404)
     });
     await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toThrow('Failed to fetch');
   });
 
-  it('does not ask our server when Open-Meteo answered with an error, or offline', async () => {
+  it('does not ask our server when Open-Meteo answered with an error or took too long', async () => {
     const answered = mockFetch({ 'open-meteo.com': () => jsonResponse({}, 500) });
     await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toBeInstanceOf(HttpError);
     expect(paths(answered)).toEqual([]);
 
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const offline = mockFetch({ 'open-meteo.com': unreachable });
-    await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toThrow('Failed to fetch');
-    expect(paths(offline)).toEqual([]);
+    const slow = mockFetch({
+      'open-meteo.com': () => {
+        throw new DOMException('The request took too long', 'TimeoutError');
+      }
+    });
+    await expect(getForecast(LVIV, FORECAST_DAYS)).rejects.toThrow('too long');
+    expect(paths(slow)).toEqual([]);
   });
 });

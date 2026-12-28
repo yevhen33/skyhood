@@ -542,7 +542,7 @@ export const enPages = {
         'error reports (what failed, the page path, browser and OS) and page-speed metrics for a sample of visits. No form data, location, search text, cookies or IP address is included'
     },
     weatherBackup:
-      'If your browser can’t reach Open-Meteo, the forecast and air quality of a well-known city come through our own server, which then learns which city it is. Your own location is never sent there.',
+      'If your browser can’t reach Open-Meteo, it asks our own server for the forecast and air quality of the city you open, and the server then learns which city it is. Your own location is never sent there.',
     newsText:
       'The News page asks only this site, which collects the events from public US agencies and GDACS, a service of the United Nations and the European Commission. Nothing about you reaches them until you open a link. Events near you are picked in your browser, so your location is not sent with the request.',
     hostingLogs: 'The hosting provider that serves this site may keep standard access logs.',
