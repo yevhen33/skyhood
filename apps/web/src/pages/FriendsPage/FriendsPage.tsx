@@ -11,7 +11,6 @@ import { useChangeConnection, useConnections } from '../../hooks/usePeople';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
-import { experimentsEnabled } from '../../lib/experiments';
 import { sortPeople } from '../../lib/peopleList';
 import { personName, type Connection, type Person, type Relation } from '../../lib/peopleSchema';
 import { useChatStore } from '../../store/chatStore';
@@ -42,8 +41,6 @@ function Friends({ me }: { me: string }): ReactElement {
   const askToChat = useChatStore(state => state.ask);
   const endChatWith = useChatStore(state => state.endChatWith);
   const lastPartner = useChatStore(state => state.lastPartner);
-  // The chat (#76) is still being built: offered only where the experiment flag is set.
-  const canChat = experimentsEnabled();
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
   const [reported, setReported] = useState<Person>();
 
@@ -119,7 +116,7 @@ function Friends({ me }: { me: string }): ReactElement {
               onlineIds={online}
               hasSearch
               // "Message" starts a chat with a friend who is online (#76).
-              actionsFor={person => (canChat && online.has(person.id) ? ['write'] : [])}
+              actionsFor={person => (online.has(person.id) ? ['write'] : [])}
               menuFor={person => [
                 hiddenFrom.has(person.id) ? 'unhide' : 'hide',
                 'unfriend',

@@ -658,6 +658,7 @@ export const enPages = {
       places: 'your favorite and recently viewed cities',
       push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
       alertCities: 'the cities you deleted from the list for weather warnings',
+      chatPrefs: 'whether chats should hide your IP address, if you changed that setting',
       queryCache:
         'the last forecasts, air-quality data and news you viewed and, if you allowed it, your approximate location with the name of the place (up to 24 hours), so they open instantly and offline'
     },

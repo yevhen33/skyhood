@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/people';
+import * as chatApi from '../../api/chat';
 import * as presenceApi from '../../api/presence';
 import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
@@ -11,6 +12,7 @@ import { useChatStore } from '../../store/chatStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { renderWithProviders } from '../../test/utils';
 
+vi.mock('../../api/chat', { spy: true });
 vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof accountApi>()),
   loadAccount: vi.fn(),
@@ -305,6 +307,22 @@ describe('friends page', () => {
     const link = await screen.findByRole('link', { name: 'your profile' });
     expect(link).toHaveAttribute('href', '/account');
     expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
+  });
+
+  it('offers a chat only with the friends who are online', async () => {
+    vi.mocked(chatApi.requestChat).mockResolvedValue('sent');
+    vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([
+      { id: 'fay', topic: 'presence:fay:0' }
+    ]);
+    vi.mocked(presenceApi.watchPresence).mockImplementation(onChange => {
+      onChange(new Set(['fay']));
+      return { update: () => {}, stop: () => {} };
+    });
+    await open();
+    const message = await list('Your friends').findByRole('button', { name: /^Message/ });
+    expect(list('Your friends').getAllByRole('button', { name: /^Message/ })).toHaveLength(1);
+    await userEvent.click(message);
+    expect(chatApi.requestChat).toHaveBeenCalledExactlyOnceWith('fay');
   });
 
   it('ends the chat with a person at once when they are blocked', async () => {

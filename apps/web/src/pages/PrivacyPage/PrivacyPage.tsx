@@ -9,7 +9,6 @@ import { PLACES_STORAGE_KEY } from '../../store/placesStore';
 import { QUERY_CACHE_STORAGE_KEY } from '../../app/queryClient';
 import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
-import { experimentsEnabled } from '../../lib/experiments';
 import { isMonitoringEnabled } from '../../lib/monitoring';
 import { HIDDEN_ALERT_CITIES_STORAGE_KEY } from '../../lib/hiddenAlertCities';
 import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
@@ -18,6 +17,7 @@ import { TextPage, TextSection as Section } from '../../components/TextPage/Text
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { CHAT_PREFS_STORAGE_KEY } from '../../store/chatPrefsStore';
 import { LANGUAGE_STORAGE_KEY } from '../../store/languageStore';
 import { classNames, TEXT_LINK } from '@skyhood/ui';
 
@@ -54,7 +54,8 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
         { key: PUSH_STORAGE_KEY, purpose: 'push' } as const,
         { key: HIDDEN_ALERT_CITIES_STORAGE_KEY, purpose: 'alertCities' } as const
       ]
-    : [])
+    : []),
+  ...(isAccountsEnabled() ? [{ key: CHAT_PREFS_STORAGE_KEY, purpose: 'chatPrefs' } as const] : [])
 ];
 
 interface ExternalLinkProps {
@@ -143,7 +144,7 @@ export default function PrivacyPage(): ReactElement {
           </Section>
         )}
 
-        {isAccountsEnabled() && experimentsEnabled() && (
+        {isAccountsEnabled() && (
           <Section title={text.chat.title}>
             <p>{text.chat.messages}</p>
             <p>{text.chat.connection}</p>
