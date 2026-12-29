@@ -16,13 +16,16 @@ vi.mock('../../api/alerts', async importOriginal => ({
   loadAlerts: vi.fn(),
   saveAlerts: vi.fn(),
   turnOffAlerts: vi.fn(),
-  addPushDevice: vi.fn()
+  addPushDevice: vi.fn(),
+  removePushDevice: vi.fn(),
+  sendTestAlert: vi.fn()
 }));
 vi.mock('../../lib/push', async importOriginal => ({
   ...(await importOriginal<typeof push>()),
   isPushEnabled: vi.fn(() => true),
   getPushSupport: vi.fn(),
   currentPushEndpoint: vi.fn(),
+  currentPushDevice: vi.fn(),
   subscribeToPush: vi.fn(),
   unsubscribeFromPush: vi.fn()
 }));
@@ -245,6 +248,58 @@ it('connects another browser without changing the settings', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Turn on here' }));
   await waitFor(() => expect(api.addPushDevice).toHaveBeenCalledWith(device));
   expect(api.saveAlerts).not.toHaveBeenCalled();
+});
+
+it('sends a test notification to this browser, and says when it failed', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(api.sendTestAlert).mockResolvedValueOnce();
+  vi.mocked(push.currentPushDevice).mockResolvedValue(device);
+  open(settings());
+  const test = await screen.findByRole('button', { name: 'Send a test notification' });
+  await userEvent.click(test);
+  expect(await screen.findByText(/^Sent\. If nothing appears/)).toBeVisible();
+  expect(api.sendTestAlert).toHaveBeenCalledWith(device, 'en');
+  vi.mocked(api.sendTestAlert).mockRejectedValueOnce(new api.AlertsError(429, 'too many'));
+  await userEvent.click(test);
+  expect(await screen.findByText(/^One was sent just now/)).toBeVisible();
+  vi.mocked(api.sendTestAlert).mockRejectedValueOnce(new api.AlertsError(502, 'not sent'));
+  await userEvent.click(test);
+  expect(await screen.findByText(/That didn't work/)).toBeVisible();
+});
+
+it('offers to connect again when the address of this browser is dead', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(push.currentPushDevice).mockResolvedValue(device);
+  vi.mocked(push.unsubscribeFromPush).mockImplementation(() => {
+    vi.mocked(push.currentPushEndpoint).mockResolvedValue(null);
+    return Promise.resolve();
+  });
+  vi.mocked(api.sendTestAlert).mockRejectedValueOnce(new api.AlertsError(410, 'gone'));
+  open(settings());
+  await userEvent.click(await screen.findByRole('button', { name: 'Send a test notification' }));
+  expect(await screen.findByRole('button', { name: 'Turn on here' })).toBeVisible();
+  expect(api.removePushDevice).toHaveBeenCalledWith(device.endpoint);
+});
+
+it('tries at once without a connection', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(push.currentPushDevice).mockResolvedValue(device);
+  vi.mocked(api.sendTestAlert).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  open(settings());
+  const test = await screen.findByRole('button', { name: 'Send a test notification' });
+  onlineManager.setOnline(false);
+  try {
+    await userEvent.click(test);
+    expect(await screen.findByText(/That didn't work/)).toBeVisible();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it('offers no test where the warnings do not come', async () => {
+  open(settings(), { isHere: false });
+  await screen.findByRole('button', { name: 'Turn on here' });
+  expect(screen.queryByRole('button', { name: /test notification/ })).not.toBeInTheDocument();
 });
 
 it('lets this browser connect only once the settings are saved', async () => {

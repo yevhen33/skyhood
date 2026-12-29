@@ -1,6 +1,11 @@
 import { useId, useState, type ReactElement } from 'react';
 import { Button, CARD, classNames, Dialog, FOCUS_RING, Switch } from '@skyhood/ui';
-import { MAX_ALERT_PLACES, type AlertCity, type AlertSettings } from '../../api/alerts';
+import {
+  AlertsError,
+  MAX_ALERT_PLACES,
+  type AlertCity,
+  type AlertSettings
+} from '../../api/alerts';
 import { Icon, type IconName } from '../../components/Icon/Icon';
 import {
   useAlertReader,
@@ -9,6 +14,7 @@ import {
   usePushSupport,
   useSaveAlerts,
   useSyncAlerts,
+  useTestAlert,
   useTurnOffAlerts,
   useTurnOnAlerts,
   type AlertsChange
@@ -150,6 +156,27 @@ interface AlertsSettingsProps {
   canEdit: boolean;
 }
 
+/** Apart from the card, so that its message goes away together with the warnings. */
+function TestAlert({ me }: Pick<AlertsSettingsProps, 'me'>): ReactElement {
+  const text = usePageT().account.alerts;
+  const { mutate, isPending, isSuccess, error } = useTestAlert(me);
+  const isTooSoon = error instanceof AlertsError && error.status === 429;
+
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Button variant="secondary" disabled={isPending} onClick={() => mutate()}>
+        {text.test}
+      </Button>
+      <p role="status" className="text-sm empty:sr-only">
+        {isPending && text.testSending}
+        {isSuccess && text.testSent}
+        {isTooSoon && text.testTooSoon}
+        {error && !isTooSoon && <span className="text-danger">{text.failed}</span>}
+      </p>
+    </div>
+  );
+}
+
 function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   const text = usePageT().account.alerts;
   const titleId = useId();
@@ -226,6 +253,7 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
           </Button>
         </div>
       )}
+      {settings && canEdit && alerts.isHere && support === 'ready' && <TestAlert me={me} />}
       {support === 'install' && (
         <div className="grid gap-4 text-sm">
           <p>{text.install}</p>
