@@ -77,3 +77,11 @@ for (const path of ['/', '/search/703448', '/uk/search/703448']) {
     expect(asked).toEqual(path === '/' ? ['/v1/forecast'] : ['/v1/get', '/v1/forecast']);
   });
 }
+
+// Its imports run the app, which needs the whole page: started earlier, it finds no #root and stays blank.
+test('the script of the first requests waits for the page', async ({ page }) => {
+  await page.goto('/');
+  const script = page.locator('script[src*="/firstLoad-"]');
+  await expect(script).toHaveAttribute('type', 'module');
+  await expect(script).not.toHaveAttribute('async');
+});

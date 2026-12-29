@@ -96,8 +96,9 @@ function firstLoadPlugin(): Plugin {
         );
         if (!chunk) throw new Error('The chunk of src/firstLoad.ts is missing');
         const src = `/${chunk.fileName}`;
-        const attrs = { type: 'module', async: true, crossorigin: true, src };
-        return [{ tag: 'script', attrs, injectTo: 'head' }];
+        // Deferred and first: it loads code of the app, which needs the whole page and its styles.
+        const attrs = { type: 'module', crossorigin: true, src };
+        return [{ tag: 'script', attrs, injectTo: 'head-prepend' }];
       }
     }
   };
