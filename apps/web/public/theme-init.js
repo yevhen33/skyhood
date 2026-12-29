@@ -43,7 +43,8 @@
     );
   }
 
-  // Calls `done` once the files are there, or the server has said a few times that they aren't.
+  // Calls `done(true)` once the files are there, or `done(false)` when the server has said a few times
+  // that they aren't.
   function waitFor(urls, done, checks) {
     setTimeout(
       function () {
@@ -52,7 +53,7 @@
           var isReached = answers.some(function (answer) {
             return answer !== null;
           });
-          if (isComplete || (isReached && checks >= WAITS.length - 1)) done();
+          if (isComplete || (isReached && checks >= WAITS.length - 1)) done(isComplete);
           else if (checks < MAX_CHECKS) waitFor(urls, done, checks + 1);
         });
       },
@@ -97,8 +98,10 @@
         // Styles, or a part of the app that is loaded later and has its own "try again".
         waitFor(
           [element.href],
-          function () {
-            if (element.rel === 'stylesheet') element.replaceWith(element.cloneNode());
+          function (isComplete) {
+            // Not a missing one: the copy would fail too, and start all this again without an end.
+            if (isComplete && element.rel === 'stylesheet')
+              element.replaceWith(element.cloneNode());
           },
           0
         );

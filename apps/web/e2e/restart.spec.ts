@@ -20,10 +20,12 @@ const FILES: Record<string, string> = {
 
 let server: Server;
 let pages: number;
+let styles: number;
 let isThere: (url: string) => boolean;
 
 test.beforeEach(async () => {
   pages = 0;
+  styles = 0;
   server = createServer((request, response) => {
     const url = request.url ?? '/';
     if (url === '/') {
@@ -32,6 +34,7 @@ test.beforeEach(async () => {
       response.end(PAGE);
       return;
     }
+    if (url.endsWith('.css')) styles += 1;
     const isAsset = url.startsWith('/assets/');
     const body = url === '/theme-init.js' ? EARLY_SCRIPT : isThere(url) ? FILES[url] : undefined;
     response.writeHead(body === undefined ? 404 : 200, {
@@ -79,6 +82,9 @@ test('a page whose files are gone stops reloading', async ({ page }) => {
   await page.goto(address());
   await pass(page, 120);
   expect(pages).toBe(4);
+  const asked = styles;
+  await pass(page, 40);
+  expect(styles).toBe(asked);
 });
 
 test('a page that has started is never reloaded, and gets its styles later', async ({ page }) => {

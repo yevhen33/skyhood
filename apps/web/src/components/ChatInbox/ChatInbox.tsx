@@ -18,6 +18,7 @@ import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatActions } from './ChatActions';
 import { ChatBubble } from './ChatBubble';
+import { focusPage } from './focusPage';
 import { ChatConnection } from './ChatConnection';
 import { ChatRequest } from './ChatRequest';
 import { ChatWindow } from './ChatWindow';
@@ -262,16 +263,25 @@ export default function ChatInbox(): ReactElement | null {
     if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
   }, [isBlocked, connectedWith, endChatWith]);
 
-  // The window or the bubble goes away at once, and the focus with it.
+  // The window goes away at once, and the focus with it. The bubble looks after its own.
   const [hasEnded, setHasEnded] = useState(false);
+  const wasMinimized = useRef(false);
   useEffect(() => {
     if (connectedWith === null) return;
     return () => {
       setHasEnded(true);
-      if (document.activeElement === document.body)
-        document.getElementById('main')?.focus({ preventScroll: true });
+      if (!wasMinimized.current && document.activeElement === document.body) focusPage();
     };
   }, [connectedWith]);
+  useEffect(() => {
+    if (connectedWith !== null) wasMinimized.current = minimized;
+  }, [connectedWith, minimized]);
+  // Said once: the text would be read out again each time it comes back.
+  useEffect(() => {
+    if (!hasEnded) return;
+    const timer = setTimeout(() => setHasEnded(false), RESOLVED_MS);
+    return () => clearTimeout(timer);
+  }, [hasEnded]);
 
   const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
   const isTalking = status === 'connected' || status === 'reconnecting';
