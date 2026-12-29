@@ -9,6 +9,7 @@ import { DeleteAccount } from './DeleteAccount';
 import { NewsletterSettings } from './NewsletterSettings';
 import { PresenceSettings } from './PresenceSettings';
 import { SignInCard } from './SignInCard';
+import { SyncSettings } from './SyncSettings';
 import { VisibilitySettings } from './VisibilitySettings';
 
 export default function SettingsPage(): ReactElement {
@@ -24,6 +25,11 @@ export default function SettingsPage(): ReactElement {
             key={`${account.id}-alerts`}
             me={account.id}
             canEdit={!isRestricted(account.access)}
+          />
+          <SyncSettings
+            key={`${account.id}-sync`}
+            me={account.id}
+            canTurnOn={!isRestricted(account.access)}
           />
           <VisibilitySettings key={`${account.id}-visibility`} account={account} />
           {!isRestricted(account.access) && (

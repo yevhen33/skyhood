@@ -18,6 +18,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 import { useT, type PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { CHAT_PREFS_STORAGE_KEY } from '../../store/chatPrefsStore';
+import { SYNC_STORAGE_KEY } from '../../store/syncStore';
 import { LANGUAGE_STORAGE_KEY } from '../../store/languageStore';
 import { classNames, TEXT_LINK } from '@skyhood/ui';
 
@@ -55,7 +56,12 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
         { key: HIDDEN_ALERT_CITIES_STORAGE_KEY, purpose: 'alertCities' } as const
       ]
     : []),
-  ...(isAccountsEnabled() ? [{ key: CHAT_PREFS_STORAGE_KEY, purpose: 'chatPrefs' } as const] : [])
+  ...(isAccountsEnabled()
+    ? [
+        { key: SYNC_STORAGE_KEY, purpose: 'sync' } as const,
+        { key: CHAT_PREFS_STORAGE_KEY, purpose: 'chatPrefs' } as const
+      ]
+    : [])
 ];
 
 interface ExternalLinkProps {
@@ -120,6 +126,7 @@ export default function PrivacyPage(): ReactElement {
             <p>{text.accounts.friends}</p>
             <p>{text.accounts.presence}</p>
             {isPushEnabled() && <p>{text.accounts.alerts}</p>}
+            <p>{text.accounts.sync}</p>
             <p>{text.accounts.reports}</p>
             <p>{text.accounts.signIn}</p>
             <p>

@@ -372,6 +372,15 @@ export const enPages = {
     deleteRestricted: "A suspended or blocked account can't be deleted.",
     deleteReported:
       'Our moderators are looking at a report about this account. You can delete it as soon as they have decided.',
+    sync: {
+      title: 'Cities and units',
+      agree: 'Sync on this device',
+      hint: 'The same favorite cities and units on every device where this is on. Turning it off stops the sync everywhere, and your cities stay.',
+      copy: 'The account has a copy from another device.',
+      deleteCopy: 'Delete the copy',
+      extra: (count: number, max: number) =>
+        `The account keeps up to ${max} cities. Only on this device: ${count}.`
+    },
     newsletter: {
       title: 'News by email',
       agree: 'Send me Skyhood news',
@@ -597,6 +606,7 @@ export const enPages = {
         'While you have Skyhood open, it tells the friends allowed to see your status that you are online, through our database provider’s live connection (Supabase Realtime). Only the fact that you are there is sent, and it is forgotten as soon as you leave or the tab has been in the background for a minute. We don’t keep when you were last online, so nobody can see it. We store only your setting: all friends, chosen friends or nobody, and whom you chose.',
       alerts:
         'If you turn on weather warnings, we store what to warn about, up to five cities, your quiet hours, time zone, language and units, the address that your browser gets for push messages, and when a warning about each city was last sent. The text goes encrypted through the push service of your browser (Google, Apple, Mozilla or Microsoft), which sees when it was sent, but can not read it. Turning the warnings off deletes all of this.',
+      sync: 'If you turn on the sync of cities, we store your favorite cities (up to 12) with their order, and your units, to show them on your other devices. Recently viewed cities and your location are not stored. Turning the sync off deletes the copy.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       signIn:
@@ -659,6 +669,7 @@ export const enPages = {
       push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
       alertCities: 'the cities you deleted from the list for weather warnings',
       chatPrefs: 'whether chats should hide your IP address, if you changed that setting',
+      sync: 'whether this device syncs cities and units, the account it belongs to, and what was synced last',
       queryCache:
         'the last forecasts, air-quality data and news you viewed and, if you allowed it, your approximate location with the name of the place (up to 24 hours), so they open instantly and offline'
     },
