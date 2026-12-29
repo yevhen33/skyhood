@@ -105,6 +105,7 @@ export const en = {
       send: 'Send',
       end: 'End',
       photo: 'Photo',
+      you: 'You',
       seen: 'Seen',
       minimize: 'Minimize'
     },

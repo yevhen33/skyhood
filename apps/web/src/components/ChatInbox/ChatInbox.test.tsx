@@ -136,3 +136,18 @@ it('reports messages as seen once a lost connection is back', () => {
   expect(reportSeen).toHaveBeenCalledTimes(1);
   act(() => useChatStore.setState({ reportSeen: original }));
 });
+
+it('says that a chat has ended, and gives the focus to the page', () => {
+  renderWithProviders(
+    <>
+      <main id="main" tabIndex={-1} />
+      <ChatInbox />
+    </>
+  );
+  act(() => signIn('me'));
+  act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected' }));
+  expect(screen.queryByText('The connection ended.')).not.toBeInTheDocument();
+  act(() => useChatStore.getState().closeConnected());
+  expect(screen.getByText('The connection ended.')).toBeInTheDocument();
+  expect(screen.getByRole('main')).toHaveFocus();
+});

@@ -42,9 +42,17 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
     return () => clearTimeout(timer);
   }, [lastIncoming, t.window.photo]);
 
-  // Minimizing moves focus here, so a keyboard user doesn't lose their place.
+  // Minimizing moves focus here, so a keyboard user doesn't lose their place. While the window slides
+  // away, nothing else can have the focus, and closing it gives the focus back to an earlier button.
   useEffect(() => {
-    bubbleRef.current?.focus();
+    const takeFocus = (): void => bubbleRef.current?.focus();
+    const dialog = document.querySelector('dialog[open]');
+    if (!dialog) {
+      takeFocus();
+      return;
+    }
+    dialog.addEventListener('close', takeFocus, { once: true });
+    return () => dialog.removeEventListener('close', takeFocus);
   }, []);
 
   return (

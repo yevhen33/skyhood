@@ -262,6 +262,17 @@ export default function ChatInbox(): ReactElement | null {
     if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
   }, [isBlocked, connectedWith, endChatWith]);
 
+  // The window or the bubble goes away at once, and the focus with it.
+  const [hasEnded, setHasEnded] = useState(false);
+  useEffect(() => {
+    if (connectedWith === null) return;
+    return () => {
+      setHasEnded(true);
+      if (document.activeElement === document.body)
+        document.getElementById('main')?.focus({ preventScroll: true });
+    };
+  }, [connectedWith]);
+
   const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
   const isTalking = status === 'connected' || status === 'reconnecting';
   const actions = (
@@ -335,6 +346,9 @@ export default function ChatInbox(): ReactElement | null {
 
       <ToastArea>
         <div role="status">
+          {hasEnded && connectedWith === null && !outgoing && (
+            <p className="sr-only">{t.connected.closed}</p>
+          )}
           {outgoing && (
             <div className="pointer-events-auto mt-2 flex items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-sm text-text shadow-popover">
               <p>{outgoingText(outgoing, nameOf, t)}</p>
