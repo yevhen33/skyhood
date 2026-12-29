@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog, FULL_SCREEN_QUERY } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
-import { canRelay, hasRelay, loadIceServers } from '../../api/iceServers';
+import { canRelay, loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -19,8 +19,8 @@ import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatActions } from './ChatActions';
 import { ChatBubble } from './ChatBubble';
 import { ChatConnection } from './ChatConnection';
+import { ChatRequest } from './ChatRequest';
 import { ChatWindow } from './ChatWindow';
-import { RelaySwitch } from './RelaySwitch';
 
 /** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
 const WAIT_MS = 30_000;
@@ -71,7 +71,6 @@ export default function ChatInbox(): ReactElement | null {
   const rememberPartner = useChatStore(state => state.rememberPartner);
   const reset = useChatStore(state => state.reset);
   const reportSeen = useChatStore(state => state.reportSeen);
-  const isRelayOnly = useChatPrefsStore(state => state.relayOnly);
 
   // A forgotten tab in the background holds no connection: friends don't see it online either. But
   // nobody is left in the middle of a chat.
@@ -98,8 +97,9 @@ export default function ChatInbox(): ReactElement | null {
     if (!me || !isListening) return;
     // Somebody else signed in, perhaps in another tab: nothing of the first person's chats is theirs.
     if (useChatStore.getState().me !== me) reset();
-    useChatStore.setState({ me, isReady: true });
+    useChatStore.setState({ me });
     const stop = watchChatInbox(me, {
+      onListening: isReady => useChatStore.setState({ isReady }),
       onRequest: receiveRequest,
       onResponse: receiveResponse,
       onCancel: receiveCancel,
@@ -136,9 +136,11 @@ export default function ChatInbox(): ReactElement | null {
     void answer(accept);
   };
 
-  // Messages that came while the user was in another tab are seen once they are back.
+  // Messages that came while the user was in another tab are seen once they are back, and the friend
+  // is told once the connection is back too.
   useEffect(() => {
     if (status !== 'connected') return;
+    reportSeen();
     document.addEventListener('visibilitychange', reportSeen);
     return () => document.removeEventListener('visibilitychange', reportSeen);
   }, [status, reportSeen]);
@@ -299,22 +301,7 @@ export default function ChatInbox(): ReactElement | null {
         onClose={() => respond(false)}
         dismissible={false}
         title={incoming ? t.request.title(nameOf(incoming)) : ''}>
-        {incoming && (
-          <>
-            <p className="text-text-secondary">
-              {t.request.text} {!isRelayOnly && t.request.address}
-            </p>
-            {(hasRelay() || isRelayOnly) && <RelaySwitch />}
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => respond(false)}>
-                {t.request.decline}
-              </Button>
-              <Button className="flex-1" onClick={() => respond(true)}>
-                {t.request.accept}
-              </Button>
-            </div>
-          </>
-        )}
+        {incoming && <ChatRequest key={incoming} onAnswer={respond} />}
       </Dialog>
 
       {connectedWith && (
