@@ -92,6 +92,15 @@ export const enPages = {
         text: 'Phone, tablet and computer, light and dark themes, full keyboard and screen reader support.'
       }
     },
+    account: {
+      title: 'Your account',
+      text: 'Free and optional. Add friends, get weather warnings and see the same cities on all your devices.',
+      link: 'Open the account'
+    },
+    chat: {
+      title: 'Chat with friends',
+      text: 'Write to a friend who is online right now. Messages go directly between your devices, and nothing is stored.'
+    },
     contactTitle: 'Contact us',
     contactLead:
       'Found a bug, missing a feature or just want to say hi? Your message goes straight to the author.',

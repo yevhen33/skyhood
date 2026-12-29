@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { CARD, classNames } from '@skyhood/ui';
+import { Link } from 'react-router';
+import { CARD, classNames, TEXT_LINK } from '@skyhood/ui';
 import { Disclosure } from '../../components/Disclosure/Disclosure';
 import { FeedbackForm } from '../../components/FeedbackForm/FeedbackForm';
 import { IdeaForm } from '../../components/IdeaForm/IdeaForm';
@@ -8,7 +9,7 @@ import { TextPage } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import type { PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
-import { isAccountsEnabled } from '../../lib/accounts';
+import { hasAccountEntry, isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
 
 const FEATURES = ['result', 'security', 'tool'] as const;
@@ -42,6 +43,26 @@ export default function AboutPage(): ReactElement {
           </li>
         ))}
       </ul>
+
+      {hasAccountEntry() && (
+        <ul
+          className={classNames(
+            CARD,
+            'grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0'
+          )}>
+          <li className="grid content-start justify-items-start gap-2 p-5 md:p-8">
+            <h2 className="text-lg font-medium">{text.account.title}</h2>
+            <p className="text-sm text-text-secondary">{text.account.text}</p>
+            <Link to="/account" className={classNames('text-sm', TEXT_LINK)}>
+              {text.account.link}
+            </Link>
+          </li>
+          <li className="grid content-start gap-2 p-5 md:p-8">
+            <h2 className="text-lg font-medium">{text.chat.title}</h2>
+            <p className="text-sm text-text-secondary">{text.chat.text}</p>
+          </li>
+        </ul>
+      )}
 
       <section
         aria-labelledby="contact-title"
