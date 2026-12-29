@@ -19,11 +19,13 @@ const FILES: Record<string, string> = {
 };
 
 let server: Server;
+let html: string;
 let pages: number;
 let styles: number;
 let isThere: (url: string) => boolean;
 
 test.beforeEach(async () => {
+  html = PAGE;
   pages = 0;
   styles = 0;
   server = createServer((request, response) => {
@@ -31,7 +33,7 @@ test.beforeEach(async () => {
     if (url === '/') {
       pages += 1;
       response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-cache' });
-      response.end(PAGE);
+      response.end(html);
       return;
     }
     if (url.endsWith('.css')) styles += 1;
@@ -74,6 +76,19 @@ test('a page that came before its files starts by itself', async ({ page }) => {
   await expect(page.locator('#root')).toHaveText('started');
   await expect(page.locator('#root')).toHaveCSS('color', 'rgb(1, 2, 3)');
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+});
+
+test('the text for bots does not count as a start', async ({ page }) => {
+  let isDeployed = false;
+  isThere = () => isDeployed;
+  html = PAGE.replace('id="root">', 'id="root"><main data-bot-text>Weather</main>');
+  await page.clock.install();
+  await page.goto(address());
+  await pass(page, 30);
+  await expect(page.locator('#root')).toHaveText('Weather');
+  isDeployed = true;
+  await pass(page, 12);
+  await expect(page.locator('#root')).toHaveText('started');
 });
 
 test('a page whose files are gone stops reloading', async ({ page }) => {

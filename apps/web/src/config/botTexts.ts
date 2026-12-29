@@ -3,8 +3,8 @@
 import type { Language } from '../i18n/languages.js';
 
 interface BotTexts {
-  /** "Now, at 15:15 local time: -1°C, light snow." */
-  now: (time: string, temperature: string, weather: string) => string;
+  /** "Tuesday, December 29, 15:15 local time: -1°C, light snow." Dated: the page is cached for hours. */
+  now: (date: string, time: string, temperature: string, weather: string) => string;
   week: string;
   columns: { day: string; weather: string; low: string; high: string; chance: string };
   source: string;
@@ -16,8 +16,8 @@ interface BotTexts {
 
 export const BOT_TEXTS: Record<Language, BotTexts> = {
   en: {
-    now: (time, temperature, weather) =>
-      `Now, at ${time} local time: ${temperature}C, ${weather.toLowerCase()}.`,
+    now: (date, time, temperature, weather) =>
+      `${date}, ${time} local time: ${temperature}C, ${weather.toLowerCase()}.`,
     week: 'Forecast for 7 days',
     columns: {
       day: 'Day',
@@ -32,8 +32,8 @@ export const BOT_TEXTS: Record<Language, BotTexts> = {
     updated: 'Updated'
   },
   uk: {
-    now: (time, temperature, weather) =>
-      `Зараз, о ${time} за місцевим часом: ${temperature}C, ${weather.toLowerCase()}.`,
+    now: (date, time, temperature, weather) =>
+      `${date}, ${time} за місцевим часом: ${temperature}C, ${weather.toLowerCase()}.`,
     week: 'Прогноз на 7 днів',
     columns: {
       day: 'День',
@@ -48,8 +48,8 @@ export const BOT_TEXTS: Record<Language, BotTexts> = {
     updated: 'Оновлено'
   },
   ru: {
-    now: (time, temperature, weather) =>
-      `Сейчас, в ${time} по местному времени: ${temperature}C, ${weather.toLowerCase()}.`,
+    now: (date, time, temperature, weather) =>
+      `${date}, ${time} по местному времени: ${temperature}C, ${weather.toLowerCase()}.`,
     week: 'Прогноз на 7 дней',
     columns: {
       day: 'День',

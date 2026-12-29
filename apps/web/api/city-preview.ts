@@ -23,8 +23,8 @@ import {
 } from '../src/config/sharedLinks.js';
 import type { Language } from '../src/i18n/languages.js';
 import type { Forecast } from '../src/api/types.js';
-import { loadCityForecast, nearbyLinks, weatherText } from './_cityPage.js';
-import { cityWeather, isWellKnownCity } from './_cityWeather.js';
+import { isListedCity, loadCityForecast, nearbyLinks, weatherText } from './_cityPage.js';
+import { cityWeather } from './_cityWeather.js';
 import { loadNews, newsText, PAGE_MESSAGES } from './_newsPage.js';
 import {
   isPlaceId,
@@ -61,7 +61,7 @@ export function cityHead(place: GeocodedPlace, id: string, origin: string, langu
 export function cityText(
   place: GeocodedPlace,
   language: Language,
-  { id, forecast }: { id?: number; forecast?: Forecast | null } = {}
+  { id, forecast }: { id?: number; forecast?: Forecast } = {}
 ): string {
   const texts = LINK_TEXTS[language];
   const { region, timezone, population } = place;
@@ -83,19 +83,16 @@ export function cityText(
   ].join('');
 }
 
-const HOUR = 3600;
-const DAY = 24 * HOUR;
-/**
- * A page with the weather or the news. Long enough that bots reading every city in every language stay
- * within the free 10,000 requests a day of Open-Meteo.
- */
-const LIVE_SECONDS = 3 * HOUR;
+const DAY_SECONDS = 24 * 60 * 60;
 /** Its weather or news didn't load: may be back soon. */
 const INCOMPLETE_SECONDS = 5 * 60;
 
-function html(body: string, cacheSeconds: number, status = 200): Response {
-  // Names don't change, but nobody should get the weather of yesterday.
-  const staleSeconds = cacheSeconds > LIVE_SECONDS ? DAY : cacheSeconds;
+/** `staleSeconds`: how long after that a copy is still good enough while a new one is made. */
+function html(
+  body: string,
+  cacheSeconds: number,
+  { status = 200, staleSeconds = DAY_SECONDS } = {}
+) {
   return new Response(body, {
     status,
     headers: {
@@ -118,9 +115,9 @@ function orNull<T>(what: string, data: Promise<T>): Promise<T | null> {
 }
 
 async function newsPage(indexHtml: string, { origin }: URL, language: Language): Promise<Response> {
-  const news = await orNull('The news', loadNews(origin));
+  const loaded = await orNull('The news', loadNews(origin));
   const { title, description } = PAGE_MESSAGES[language].news.meta;
-  const page = applyPageHead(applyBotText(indexHtml, newsText(news, language)), {
+  const page = applyPageHead(applyBotText(indexHtml, newsText(loaded?.news ?? null, language)), {
     language,
     title: fullTitle(title),
     description,
@@ -128,7 +125,8 @@ async function newsPage(indexHtml: string, { origin }: URL, language: Language):
     alternates: alternates('/news', origin),
     picture: { url: `${origin}${sharePicturePath(language)}`, alt: fullTitle(title) }
   });
-  return html(page, news && news.unavailable.length === 0 ? HOUR : INCOMPLETE_SECONDS);
+  const seconds = loaded?.freshSeconds ?? INCOMPLETE_SECONDS;
+  return html(page, seconds, { staleSeconds: seconds });
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -153,29 +151,30 @@ export async function GET(request: Request): Promise<Response> {
     return newsPage(indexHtml, requestUrl, language);
 
   const id = requestUrl.searchParams.get('id') ?? '';
-  if (!isPlaceId(id)) return html(indexHtml, 3600, 404);
+  if (!isPlaceId(id)) return html(indexHtml, 3600, { status: 404 });
 
   try {
     const cityId = Number(id);
-    const [place, forecast] = await Promise.all([
+    const [place, weather] = await Promise.all([
       lookUpPlace(id, language),
-      orNull('The weather', loadCityForecast(cityId, requestUrl.origin))
+      orNull('The weather', loadCityForecast(cityId))
     ]);
-    const page = applyBotText(indexHtml, cityText(place, language, { id: cityId, forecast }));
+    const page = applyBotText(
+      indexHtml,
+      cityText(place, language, { id: cityId, forecast: weather?.forecast })
+    );
     const withHead = applyPageHead(page, cityHead(place, id, requestUrl.origin, language));
     const breadcrumb = breadcrumbStructuredData([
       { name: APP_NAME, url: `${requestUrl.origin}${localizedPath('/', language)}` },
       { name: placeLabel(place), url: `${requestUrl.origin}${sharedCityPath(id, language)}` }
     ]);
-    const cacheSeconds = forecast
-      ? LIVE_SECONDS
-      : isWellKnownCity(cityId)
-        ? INCOMPLETE_SECONDS
-        : 7 * DAY;
-    return html(appendToHead(withHead, breadcrumb), cacheSeconds);
+    const fullPage = appendToHead(withHead, breadcrumb);
+    if (!isListedCity(cityId)) return html(fullPage, 7 * DAY_SECONDS);
+    // No old copy: the weather of yesterday is worse than a moment of waiting.
+    return html(fullPage, weather?.freshSeconds ?? INCOMPLETE_SECONDS, { staleSeconds: 0 });
   } catch (error) {
     // The app shows its own "not found" state; search engines need the status.
-    if (error instanceof UnknownPlaceError) return html(indexHtml, 3600, 404);
+    if (error instanceof UnknownPlaceError) return html(indexHtml, 3600, { status: 404 });
     // A slow or failing geocoder must not break the link preview: fall back to the generic one.
     console.error('City preview lookup failed', id, error);
     return html(indexHtml, 60);

@@ -91,8 +91,12 @@ function seoPlugin(): Plugin {
       for (const page of botPages(index.source, siteUrl, features)) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
-      // After the copies above, which have texts of their own.
-      index.source = applyNoScript(index.source, homeText('en'));
+      // After the copies above, which have texts of their own. It also answers for every address without
+      // a file, so people without JS must still learn what is missing.
+      index.source = applyNoScript(
+        index.source,
+        `<p>You need to enable JavaScript to run this app.</p>${homeText('en')}`
+      );
       if (siteUrl) {
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(siteUrl) });
       }

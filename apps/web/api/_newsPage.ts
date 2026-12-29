@@ -7,7 +7,12 @@ import { enPages, type PageMessages } from '../src/i18n/messages/en.pages.js';
 import { ruPages } from '../src/i18n/messages/ru.pages.js';
 import { ukPages } from '../src/i18n/messages/uk.pages.js';
 import { formatArea } from '../src/lib/countries.js';
-import { newsResponseSchema, type NewsEvent, type NewsResponse } from '../src/lib/newsSchema.js';
+import {
+  FRESH_FOR_HEADER,
+  newsResponseSchema,
+  type NewsEvent,
+  type NewsResponse
+} from '../src/lib/newsSchema.js';
 import { eventDate, eventPlace, eventTitle } from '../src/lib/newsText.js';
 import type { Units } from '../src/lib/unitDefaults.js';
 import { MESSAGES } from './_cityPage.js';
@@ -18,8 +23,9 @@ export const PAGE_MESSAGES: Record<Language, PageMessages> = {
   ru: ruPages
 };
 
-/** The news asks four sources itself and is mostly in the CDN. */
-const NEWS_TIMEOUT_MS = 8000;
+/** Mostly in the CDN. When it has to ask its sources first, a messenger wouldn't wait for them. */
+const NEWS_TIMEOUT_MS = 2500;
+const DEFAULT_FRESH_SECONDS = 2 * 60;
 const GDACS_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 const METRIC: Units = {
   temperature: 'celsius',
@@ -31,12 +37,20 @@ const METRIC: Units = {
 /** Known to the minute, not only to the day. */
 const isExact = ({ type }: NewsEvent) => type === 'earthquake' || type === 'storm';
 
-export async function loadNews(origin: string): Promise<NewsResponse> {
+export interface FreshNews {
+  news: NewsResponse;
+  freshSeconds: number;
+}
+
+export async function loadNews(origin: string): Promise<FreshNews> {
   const response = await fetch(new URL('/api/news', origin), {
     signal: AbortSignal.timeout(NEWS_TIMEOUT_MS)
   });
   if (!response.ok) throw new Error(`Status ${response.status}`);
-  return newsResponseSchema.parse(await response.json());
+  return {
+    news: newsResponseSchema.parse(await response.json()),
+    freshSeconds: Number(response.headers.get(FRESH_FOR_HEADER)) || DEFAULT_FRESH_SECONDS
+  };
 }
 
 /** `news` is null when it didn't load: the page still says what it is about. */
@@ -62,9 +76,17 @@ export function newsText(news: NewsResponse | null, language: Language): string 
     enso &&
     (enso.phase === 'neutral' ? text.enso.neutral : text.enso[enso.stage ?? 'active'][enso.phase]);
   const updated = news && `${news.updatedAt.slice(0, 16).replace('T', ' ')} UTC`;
+  const missing = (news?.unavailable ?? []).map(source => text.missing[source]);
+  // An empty list means quiet only when every source has answered.
+  const notice = !news
+    ? text.failedText
+    : missing.length > 0
+      ? `${text.missingTitle}. ${missing.join(' ')}`
+      : events.length === 0 && text.none.all;
   return [
     `<h1>${escapeHtml(text.title)}</h1><p>${escapeHtml(text.lead)}</p>`,
     updated && `<p>${BOT_TEXTS[language].updated}: ${escapeHtml(updated)}</p>`,
+    notice && `<p>${escapeHtml(notice)}</p>`,
     events.length > 0 && `<h2>${escapeHtml(text.eventsLabel)}</h2><ul>${events.join('')}</ul>`,
     droughts.length > 0 &&
       `<h2>${escapeHtml(text.drought.title)}</h2><p>${escapeHtml(text.drought.text)}</p><ul>${droughts.join('')}</ul>`,

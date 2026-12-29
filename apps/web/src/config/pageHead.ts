@@ -145,7 +145,8 @@ export function applyNoScript(html: string, content: string): string {
 
 /**
  * The page for bots that don't run JS: its text where the app would be, because the tools that take the
- * text out of a page often skip <noscript>. In a browser that got it all the same, the app replaces it.
+ * text out of a page often skip <noscript>. In a browser that got it all the same, the app replaces it,
+ * and public/theme-init.js knows by the attribute that the app hasn't started yet.
  * `content` is trusted HTML.
  */
 export function applyBotText(html: string, content: string): string {
@@ -153,7 +154,7 @@ export function applyBotText(html: string, content: string): string {
   if (!html.includes(root)) throw new Error('index.html has no empty #root');
   return html
     .replace(/<noscript>[^]*?<\/noscript>\s*/, '')
-    .replace(root, () => `<div id="root"><main>${content}</main></div>`);
+    .replace(root, () => `<div id="root"><main data-bot-text>${content}</main></div>`);
 }
 
 /** index.html with this page's title, description, Open Graph / Twitter tags and canonical URL. */

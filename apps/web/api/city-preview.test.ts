@@ -15,7 +15,7 @@ function mockFetch(
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.pathname === '/index.html') return new Response(page);
-    if (url.pathname.startsWith('/api/')) return own(url);
+    if (url.pathname.startsWith('/api/') || url.hostname === 'api.open-meteo.com') return own(url);
     return geocoder();
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -30,19 +30,23 @@ function ogTitle(html: string): string | undefined {
   return /<meta\s+property="og:title"\s+content="([^"]*)"/.exec(html)?.[1];
 }
 
-const weather = () => Response.json(makeForecastResponse());
+const weather = () => Response.json({ ...makeForecastResponse(), utc_offset_seconds: 7200 });
 
 describe('city preview function', () => {
-  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-15T08:00:00Z'), toFake: ['Date'] });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it.each([
-    ['', /<p>Now, at \d\d:\d\d local time: -?\d+°C, /, /<p>Lviv tomorrow: /, 'Highest, °C'],
-    ['&lang=uk', /<p>Зараз, о \d\d:\d\d за місцевим часом: /, /завтра: /, 'Максимум, °C'],
-    ['&lang=ru', /<p>Сейчас, в \d\d:\d\d по местному времени: /, /завтра: /, 'Максимум, °C']
+    ['', /<p>\w+, \w+ \d+, \d\d:\d\d local time: -?\d+°C, /, /<p>Lviv tomorrow: /, 'Highest, °C'],
+    ['&lang=uk', /, \d\d:\d\d за місцевим часом: /, /завтра: /, 'Максимум, °C'],
+    ['&lang=ru', /, \d\d:\d\d по местному времени: /, /завтра: /, 'Максимум, °C']
   ])('tells the weather in words and in a table (%s)', async (query, now, tomorrow, column) => {
     mockFetch(() => Response.json(LVIV), indexHtml, weather);
     const html = await (await preview('702550', query)).text();
@@ -53,6 +57,22 @@ describe('city preview function', () => {
     expect(html.match(/<tr><td>/g)).toHaveLength(3);
     expect(html).toContain('<a href="https://open-meteo.com/">');
     expect(html).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it('asks for few enough values to count as one request, and forgets them at midnight', async () => {
+    // 21:30 in Lviv.
+    vi.setSystemTime(new Date('2026-12-15T19:30:00Z'));
+    const fetchMock = mockFetch(() => Response.json(LVIV), indexHtml, weather);
+    const response = await preview('702550');
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=9000,');
+    const asked = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter(({ hostname }) => hostname === 'api.open-meteo.com');
+    expect(asked).toHaveLength(1);
+    const variables = ['current', 'daily', 'hourly'].flatMap(
+      name => asked[0]?.searchParams.get(name)?.split(',') ?? []
+    );
+    expect(variables.length).toBeLessThanOrEqual(10);
   });
 
   it('links to the cities nearby', async () => {
@@ -97,12 +117,14 @@ describe('city preview function', () => {
   };
 
   it('tells the news', async () => {
-    mockFetch(noWeather, indexHtml, () => Response.json(news));
+    mockFetch(noWeather, indexHtml, () =>
+      Response.json(news, { headers: { 'X-Fresh-For': '900' } })
+    );
     const response = await GET(
       new Request('https://weather.example/api/city-preview?page=news&lang=en')
     );
     const html = await response.text();
-    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=3600,');
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=900,');
     expect(html).toContain('<title>World news · Skyhood</title>');
     expect(html).toContain('<link rel="canonical" href="https://weather.example/news" />');
     expect(html).toContain(
@@ -112,6 +134,21 @@ describe('city preview function', () => {
     expect(html).toContain('La Niña may develop');
     expect(html).toContain('>Spain</a>');
     expect(html).toContain('CC BY 4.0');
+    expect(html).not.toMatch(/missing|No major events/);
+  });
+
+  it.each([
+    [['gdacs'], 'Some events are missing. Some floods, wildfires', 'No major events'],
+    [[], 'No major events right now.', 'Some events are missing']
+  ])('tells an incomplete list from a quiet week (%j)', async (unavailable, said, notSaid) => {
+    mockFetch(noWeather, indexHtml, () => Response.json({ ...news, events: [], unavailable }));
+    const response = await GET(
+      new Request('https://weather.example/api/city-preview?page=news&lang=en')
+    );
+    const html = await response.text();
+    expect(html).toContain(said);
+    expect(html).not.toContain(notSaid);
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
   });
 
   it('says what the news page is about when the news fails', async () => {
@@ -121,7 +158,9 @@ describe('city preview function', () => {
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=300,');
-    expect(await response.text()).toContain('<h1>Новости мира</h1>');
+    const html = await response.text();
+    expect(html).toContain('<h1>Новости мира</h1>');
+    expect(html).toContain('Источники сейчас не отвечают');
   });
 
   it('labels places with their country', () => {
@@ -138,10 +177,10 @@ describe('city preview function', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
-    expect(response.headers.get('Cache-Control')).toContain('s-maxage=10800');
+    expect(response.headers.get('Cache-Control')).toContain('s-maxage=14400');
     // vercel.json's no-cache rule matches /search/:id too, so the CDN needs its own header.
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toBe(
-      'max-age=10800, stale-while-revalidate=10800'
+      'max-age=14400, stale-while-revalidate=0'
     );
     expect(ogTitle(html)).toBe('Lviv weather: tomorrow and 14-day forecast · Skyhood');
     expect(html).toContain('<title>Lviv weather: tomorrow and 14-day forecast · Skyhood</title>');
@@ -154,7 +193,7 @@ describe('city preview function', () => {
       [1, 'Skyhood', 'https://weather.example/'],
       [2, 'Lviv, Ukraine', 'https://weather.example/search/702550']
     ]);
-    expect(html).toContain('<div id="root"><main><h1>Weather in Lviv, Ukraine</h1>');
+    expect(html).toContain('<div id="root"><main data-bot-text><h1>Weather in Lviv, Ukraine</h1>');
     expect(html).not.toContain('<noscript>');
 
     const geocoderUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));

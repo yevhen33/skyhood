@@ -87,3 +87,6 @@ export type Enso = z.infer<typeof ensoSchema>;
 export type Drought = z.infer<typeof droughtSchema>;
 export type NewsSource = (typeof NEWS_SOURCES)[number];
 export type NewsResponse = z.infer<typeof newsResponseSchema>;
+
+/** Seconds for which `/api/news` calls its answer fresh: less when a source or the staff's decisions are missing. */
+export const FRESH_FOR_HEADER = 'X-Fresh-For';

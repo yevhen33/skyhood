@@ -240,7 +240,7 @@ describe('pages for bots', () => {
 
   it('have their text where the app would be', () => {
     for (const { fileName, source } of pages(true)) {
-      expect(source, fileName).toMatch(/<div id="root"><main><h1>.+<\/main><\/div>/);
+      expect(source, fileName).toMatch(/<div id="root"><main data-bot-text><h1>.+<\/main><\/div>/);
       expect(source, fileName).not.toContain('<noscript>');
       expect(source, fileName).toContain('rel="canonical"');
     }

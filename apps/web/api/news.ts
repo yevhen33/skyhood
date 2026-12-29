@@ -2,7 +2,14 @@
 // requests; the sources are asked at most once per CACHE_SECONDS. Sources and rules: #67, #121.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import * as z from 'zod/mini';
-import type { Drought, Enso, NewsEvent, NewsResponse, NewsSource } from '../src/lib/newsSchema.js';
+import {
+  FRESH_FOR_HEADER,
+  type Drought,
+  type Enso,
+  type NewsEvent,
+  type NewsResponse,
+  type NewsSource
+} from '../src/lib/newsSchema.js';
 
 // Every earthquake of the last 30 days from M 6.5 or with an impact alert, and some smaller ones.
 const USGS_URL =
@@ -469,6 +476,8 @@ function json(body: NewsResponse | { error: string }, status: number, cacheSecon
     headers: {
       // A browser or proxy keeps no error: "Retry" must reach us.
       'Cache-Control': status === 200 ? 'public, max-age=30' : 'no-store',
+      // The CDN keeps its own rule to itself, and _newsPage.ts should keep the page no longer than this.
+      [FRESH_FOR_HEADER]: String(cacheSeconds),
       // The CDN's own rule: an old list is answered at once while it's being renewed.
       'Vercel-CDN-Cache-Control': `max-age=${cacheSeconds}, stale-while-revalidate=${4 * cacheSeconds}`
     }
