@@ -18,5 +18,7 @@ export function filterPath({ scope, topic }: FeedFilter): string {
   const params = new URLSearchParams();
   if (scope !== 'all') params.set('scope', scope);
   if (topic) params.set('topic', topic);
-  return params.size > 0 ? `${FORUM_PATH}?${params.toString()}` : FORUM_PATH;
+  // Not `size`, which Safari 16 doesn't have.
+  const query = params.toString();
+  return query ? `${FORUM_PATH}?${query}` : FORUM_PATH;
 }

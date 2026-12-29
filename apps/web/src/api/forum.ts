@@ -84,6 +84,12 @@ export async function loadWeek(): Promise<WeekThread[]> {
   return weekSchema.parse(unwrap(await supabase.rpc('forum_week')));
 }
 
+/** One's own replies in conversations that this person can't open any more. */
+export async function loadLostReplies(): Promise<ForumReply[]> {
+  const supabase = await getSupabase();
+  return repliesSchema.parse(unwrap(await supabase.rpc('forum_lost_replies')));
+}
+
 export interface ThreadValues {
   topic: Topic;
   title: string;

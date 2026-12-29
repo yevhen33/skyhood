@@ -93,8 +93,9 @@ function Thread({ me, id, hasUsername }: ThreadProps): ReactElement | null {
         thread={id}
         target={target}
         onClose={() => setTarget(undefined)}
-        onSaved={() => {
-          setTarget(undefined);
+        onSaved={saved => {
+          // Another one may be open by now.
+          setTarget(current => (current === saved ? undefined : current));
           setWasSent(true);
         }}
       />

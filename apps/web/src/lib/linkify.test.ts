@@ -22,6 +22,17 @@ describe('linkify', () => {
     }
   );
 
+  it('works without URL.canParse, as in Safari 16', () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static canParse = undefined as never;
+      }
+    );
+    expect(linkify('https://a.com')).toEqual([link('https://a.com')]);
+    vi.unstubAllGlobals();
+  });
+
   it('ends an address before markup', () => {
     expect(linkify('https://a.com"onclick="x')[0]).toEqual(link('https://a.com'));
   });

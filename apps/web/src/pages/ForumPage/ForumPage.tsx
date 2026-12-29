@@ -22,6 +22,7 @@ import { isNotActive, peopleErrorText } from '../FriendsPage/peopleErrorText';
 import { FilterLinks } from './FilterLinks';
 import { TopicsCard, WeekCard } from './ForumAside';
 import { filterPath, parseFilter, type FeedFilter } from './forumParams';
+import { LostReplies } from './LostReplies';
 import { ThreadCard } from './ThreadCard';
 
 /** Tailwind's `xl`: room for a column next to the list, besides the menu of the account. */
@@ -168,6 +169,7 @@ export default function ForumPage(): ReactElement {
             {!hasAside && <TopicPills {...filter} />}
             <AskCard account={account} />
             <Feed {...filter} hasAside={hasAside} />
+            {filter.scope === 'mine' && !filter.topic && <LostReplies me={account.id} />}
           </div>
           {hasAside && (
             <div className="grid w-64 shrink-0 gap-4">

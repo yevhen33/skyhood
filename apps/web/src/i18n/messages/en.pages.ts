@@ -507,6 +507,7 @@ export const enPages = {
     like: 'Like',
     hearts: (count: number) => `Like, ${count} ${count === 1 ? 'like' : 'likes'}`,
     repliesCount: (count: number) => `${count} ${count === 1 ? 'reply' : 'replies'}`,
+    lostTitle: 'Your replies in threads closed to you',
     noReplies: 'No replies yet.',
     moreReplies: (count: number) => `${count} more ${count === 1 ? 'reply' : 'replies'}`,
     yourReply: 'Your reply',
@@ -768,7 +769,7 @@ export const enPages = {
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       forum:
-        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Everyone allowed to see a conversation sees your name, username and avatar next to your words, whatever your profile settings say, except people you have blocked or hidden your profile from. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time. Deleting your account deletes all of it, with the replies in your conversations.',
+        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Everyone allowed to see a conversation sees your name, username and avatar next to your words, whatever your profile settings say, except people you have blocked or hidden your profile from. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:

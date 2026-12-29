@@ -14,6 +14,7 @@ import {
   editReply,
   editThread,
   loadFeed,
+  loadLostReplies,
   loadReplies,
   loadThread,
   loadTopicCounts,
@@ -94,10 +95,16 @@ export function useWeek() {
   return useQuery({ queryKey: [...FORUM_KEY, 'week'], queryFn: loadWeek });
 }
 
-function useForumChange<T, R>(change: (values: T) => Promise<R>) {
+export function useLostReplies() {
+  return useQuery({ queryKey: [...FORUM_KEY, 'lost'], queryFn: loadLostReplies });
+}
+
+/** `onSaved` is called even if the form is closed by then. */
+function useForumChange<T, R>(change: (values: T) => Promise<R>, onSaved?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: change,
+    onSuccess: onSaved,
     onError: error => {
       if (isUnexpectedQueryError(error)) reportError('Failed to change the forum', error);
     },
@@ -124,9 +131,11 @@ export interface ReplyChange {
   edited?: string;
 }
 
-export function useSaveReply(thread: string) {
-  return useForumChange(({ body, parent, edited }: ReplyChange) =>
-    edited ? editReply(edited, body) : addReply(thread, parent ?? null, body)
+export function useSaveReply(thread: string, onSaved: () => void) {
+  return useForumChange(
+    ({ body, parent, edited }: ReplyChange) =>
+      edited ? editReply(edited, body) : addReply(thread, parent ?? null, body),
+    onSaved
   );
 }
 

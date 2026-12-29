@@ -24,7 +24,7 @@ function putInAddress(language: Language): boolean {
   if (path === pathname && !hasOldParam) return false;
   params.delete(LANGUAGE_PARAM);
   // Other queries stay as they were written.
-  const query = hasOldParam ? (params.size > 0 ? `?${params}` : '') : search;
+  const query = hasOldParam ? (params.toString() ? `?${params}` : '') : search;
   // The state is the router's: it tells how far "back" can go.
   // With the origin: "//news" alone would mean another site, which the browser refuses.
   const url = window.location.origin + path + query + hash;

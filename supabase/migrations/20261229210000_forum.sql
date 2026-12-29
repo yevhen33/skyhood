@@ -183,11 +183,18 @@ begin
 end;
 $$;
 
--- Trims spaces and empty lines at both ends.
+-- Trims spaces and empty lines at both ends, and removes control characters and those that turn the
+-- direction of the text around: they could make an address look like another one. Empty when there is
+-- nothing to see.
 create function private.clean_text(value text)
 returns text
 language sql immutable set search_path = ''
-as $$ select regexp_replace(value, '^\s+|\s+$', '', 'g'); $$;
+as $$
+  select case when private.clean_name(value) = '' then '' else regexp_replace(
+    regexp_replace(value, '[\u0001-\u0008\u000E-\u001F\u202A-\u202E\u2066-\u2069]', '', 'g'),
+    '^\s+|\s+$', '', 'g'
+  ) end;
+$$;
 
 -- Reading -------------------------------------------------------------------------------------------
 
@@ -316,15 +323,56 @@ as $$
 declare
   me uuid := private.require_active_user();
 begin
+  -- Who may read what is checked only for the busiest ones: for every reply of a week it is too slow.
   return query
-    select t.id, t.title, count(*) as replies
+    select busy.id, busy.title, readable.replies
+    from (
+      select t.id, t.title, t.last_activity_at
+      from (
+        select p.thread_id, count(*) as replies from public.forum_posts p
+        where p.created_at > now() - interval '7 days'
+        group by p.thread_id
+        order by count(*) desc
+        offset 0
+      ) counted
+      join lateral (
+        select * from public.forum_threads t where t.id = counted.thread_id
+      ) t on private.can_read_thread(me, t::public.forum_threads)
+      order by counted.replies desc
+      limit 10
+    ) busy
+    cross join lateral (
+      select count(*) as replies from public.forum_posts p
+      where p.thread_id = busy.id and p.created_at > now() - interval '7 days' and private.can_read_post(me, p)
+    ) readable
+    where readable.replies > 0
+    order by readable.replies desc, busy.last_activity_at desc
+    limit 3;
+end;
+$$;
+
+-- One's own replies that can't be reached any more: the friendship ended, or the reply above is hidden.
+-- Others may still read them, so their author has to be able to delete them.
+create function private.forum_lost_replies()
+returns table (
+  id uuid, parent_id uuid, body text, created_at timestamptz, edited_at timestamptz, hidden boolean,
+  mine boolean, author_id uuid, username text, display_name text, avatar text,
+  hearts bigint, hearted boolean
+)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  me uuid := private.require_active_user();
+begin
+  return query
+    select p.id, p.parent_id, p.body, p.created_at, p.edited_at, p.hidden_at is not null,
+      true, a.id, a.username, a.display_name, a.avatar, 0::bigint, false
     from public.forum_posts p
     join public.forum_threads t on t.id = p.thread_id
-    where p.created_at > now() - interval '7 days'
-      and private.can_read_thread(me, t) and private.can_read_post(me, p)
-    group by t.id
-    order by count(*) desc, t.last_activity_at desc
-    limit 3;
+    join public.profiles a on a.id = p.author_id
+    where p.author_id = me and not (private.can_read_thread(me, t) and private.can_read_post(me, p))
+    order by p.created_at desc, p.id
+    limit 100;
 end;
 $$;
 
@@ -357,8 +405,8 @@ begin
     place_id, place_name, place_region, place_country, place_timezone, place_latitude, place_longitude
   )
   values (
-    me, topic, private.clean_text(title), private.clean_text(body), audience,
-    (place ->> 'id')::bigint, place ->> 'name', place ->> 'region', place ->> 'country',
+    me, topic, private.clean_name(title), private.clean_text(body), audience,
+    (place ->> 'id')::bigint, private.clean_name(place ->> 'name'), place ->> 'region', place ->> 'country',
     place ->> 'timezone', (place ->> 'latitude')::numeric, (place ->> 'longitude')::numeric
   )
   returning id into added;
@@ -378,9 +426,9 @@ declare
 begin
   perform private.check_rate_limit(me, 'forum_edit_hour', 60, interval '1 hour');
   update public.forum_threads t set
-    topic = edit_forum_thread.topic, title = private.clean_text(edit_forum_thread.title),
+    topic = edit_forum_thread.topic, title = private.clean_name(edit_forum_thread.title),
     body = private.clean_text(edit_forum_thread.body), edited_at = now(),
-    place_id = (place ->> 'id')::bigint, place_name = place ->> 'name',
+    place_id = (place ->> 'id')::bigint, place_name = private.clean_name(place ->> 'name'),
     place_region = place ->> 'region', place_country = place ->> 'country',
     place_timezone = place ->> 'timezone', place_latitude = (place ->> 'latitude')::numeric,
     place_longitude = (place ->> 'longitude')::numeric
@@ -591,8 +639,54 @@ alter table public.moderation_actions
     'delete_account', 'hide_news', 'pin_news', 'unhide_news', 'unpin_news', 'show_content'
   ));
 
--- The decision "hide_content". Unlike the others it is about what the person wrote, so it covers only the
--- reports the moderator had on the screen: one that arrived meanwhile stays open.
+-- As before, but closes only the reports the moderator had on the screen (`shown`): each can now be about
+-- something else, and one that arrived meanwhile stays open. Without `shown`, all of them.
+drop function public.close_reports(uuid, text, text, integer);
+drop function private.close_reports(uuid, text, text, integer);
+
+create function private.close_reports(person uuid, decision text, reason text, days integer, shown bigint[])
+returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  actor public.user_access := private.require_staff();
+  why text := private.clean_reason(reason);
+  details jsonb := jsonb_build_object('decision', decision);
+  closed integer;
+begin
+  if decision is null or decision not in ('no_violation', 'hide_name', 'suspend', 'ban') then
+    raise exception using errcode = 'PT400', message = 'invalid_decision';
+  end if;
+  -- Before anything changes, also for "no violation": closing is a decision about the person.
+  perform private.lock_target(actor, person);
+
+  perform 1 from public.reports where reported_id = person and status <> 'closed' for update;
+  if private.is_taken_by_other(actor.user_id, person) then
+    raise exception using errcode = 'PT409', message = 'taken_by_someone_else';
+  end if;
+
+  update public.reports r
+  set status = 'closed', decision = close_reports.decision, decision_reason = why,
+    closed_by = actor.user_id, closed_at = now()
+  where r.reported_id = person and r.status <> 'closed' and (shown is null or r.id = any (shown));
+  get diagnostics closed = row_count;
+  if closed = 0 then
+    raise exception using errcode = 'PT404', message = 'no_open_reports';
+  end if;
+
+  case decision
+    when 'suspend' then details := details || private.apply_suspension(person, days);
+    when 'ban' then perform private.apply_ban(person);
+    when 'hide_name' then perform private.apply_hidden_name(person);
+    else null;
+  end case;
+
+  perform private.log_action(actor.user_id, person, 'close_reports', why, details || jsonb_build_object('count', closed));
+  return closed;
+end;
+$$;
+
+-- The decision "hide_content". Unlike the others it is about what the person wrote.
 create function private.hide_reported_content(person uuid, shown bigint[], reason text)
 returns integer
 language plpgsql security definer set search_path = ''
@@ -712,6 +806,15 @@ returns table (id uuid, title text, replies bigint)
 language sql stable set search_path = ''
 as $$ select * from private.forum_week(); $$;
 
+create function public.forum_lost_replies()
+returns table (
+  id uuid, parent_id uuid, body text, created_at timestamptz, edited_at timestamptz, hidden boolean,
+  mine boolean, author_id uuid, username text, display_name text, avatar text,
+  hearts bigint, hearted boolean
+)
+language sql stable set search_path = ''
+as $$ select * from private.forum_lost_replies(); $$;
+
 create function public.add_forum_thread(
   topic text, title text, body text, audience text, invited uuid[] default '{}', place jsonb default null
 )
@@ -754,6 +857,13 @@ returns text
 language sql set search_path = ''
 as $$ select private.report_forum_content(kind, content, reason, details); $$;
 
+create function public.close_reports(
+  person uuid, decision text, reason text, days integer default null, shown bigint[] default null
+)
+returns integer
+language sql set search_path = ''
+as $$ select private.close_reports(person, decision, reason, days, shown); $$;
+
 create function public.hide_reported_content(person uuid, shown bigint[], reason text)
 returns integer
 language sql set search_path = ''
@@ -770,6 +880,7 @@ grant execute on function
   private.forum_replies(uuid, timestamptz, uuid), public.forum_replies(uuid, timestamptz, uuid),
   private.forum_topics(), public.forum_topics(),
   private.forum_week(), public.forum_week(),
+  private.forum_lost_replies(), public.forum_lost_replies(),
   private.add_forum_thread(text, text, text, text, uuid[], jsonb),
   public.add_forum_thread(text, text, text, text, uuid[], jsonb),
   private.edit_forum_thread(uuid, text, text, text, jsonb),
@@ -780,6 +891,8 @@ grant execute on function
   private.delete_forum_reply(uuid), public.delete_forum_reply(uuid),
   private.set_forum_heart(text, uuid, boolean), public.set_forum_heart(text, uuid, boolean),
   private.report_forum_content(text, uuid, text, text), public.report_forum_content(text, uuid, text, text),
+  private.close_reports(uuid, text, text, integer, bigint[]),
+  public.close_reports(uuid, text, text, integer, bigint[]),
   private.hide_reported_content(uuid, bigint[], text), public.hide_reported_content(uuid, bigint[], text),
   private.show_forum_content(text, uuid, text), public.show_forum_content(text, uuid, text)
 to authenticated;

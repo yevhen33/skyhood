@@ -46,6 +46,8 @@ select throws_ok($$ select public.add_forum_thread('travel', 'Title', E' \n ', '
 select throws_ok($$ select public.add_forum_thread('politics', 'Title', 'text', 'everyone') $$, '23514', null, 'a known topic');
 select throws_ok($$ select public.add_forum_thread('travel', 'Title', 'text', 'everyone', '{}', '{"id": 1}') $$,
   '23514', null, 'a whole city or none');
+select throws_ok($$ select public.add_forum_thread('travel', E'\u200B\u200B\u200B\u2800', 'text', 'everyone') $$, '23514', null, 'a title one can see');
+select throws_ok($$ select public.add_forum_thread('travel', 'Title', E'\u200B\u2060', 'everyone') $$, '23514', null, 'and such a text');
 select results_eq($$ select title, body, place_name, mine, username from public.forum_thread(pg_temp.thread('For everyone')) $$,
   $$ values ('For everyone', 'text', 'Bukovel', true, 'forum_a') $$, 'trimmed, with the city and the author');
 
@@ -113,17 +115,24 @@ select public.block_person(pg_temp.id('c'));
 select results_eq($$ select body from public.forum_replies(pg_temp.thread('For everyone')) $$,
   $$ select 'x'::text where false $$, 'b sees nothing by c, nor the replies below it');
 select is((select replies from public.forum_thread(pg_temp.thread('For everyone'))), 0::bigint, 'nor in the number');
+select results_eq($$ select body from public.forum_lost_replies() $$, array['second'], 'b still finds the own reply');
 select pg_temp.sign_in('c');
+select is_empty($$ select 1 from public.forum_lost_replies() $$, 'c has none like that');
 select results_eq($$ select body from public.forum_replies(pg_temp.thread('For everyone')) order by body $$,
   array['first', 'third, better'], 'and c nothing by b');
 
 -- An end of the friendship closes private conversations
+select pg_temp.sign_in('b');
+select lives_ok($$ select public.add_forum_reply(pg_temp.thread('For friends'), E'among\u202E friends') $$, 'a reply among friends');
 select pg_temp.sign_in('a');
 set local role postgres;
 delete from public.friendships where user_b = pg_temp.id('b') or user_a = pg_temp.id('b');
 set local role authenticated;
 select pg_temp.sign_in('b');
 select results_eq($$ select title from public.forum_feed() $$, array['For everyone'], 'no longer a friend');
+select results_eq($$ select body from public.forum_lost_replies() order by body $$, array['among friends', 'second'], 'the own words are still there');
+select lives_ok($$ select public.delete_forum_reply(id) from public.forum_lost_replies() where body = 'among friends' $$, 'to be deleted');
+select results_eq($$ select body from public.forum_lost_replies() $$, array['second'], 'and gone');
 
 -- Reports and moderation
 select is(public.report_person(pg_temp.id('a'), 'spam'), 'reported', 'about the person');
@@ -156,6 +165,8 @@ select is(public.hide_reported_content(pg_temp.id('a'), (select ids from shown),
 select is((select hidden from public.forum_thread(pg_temp.thread('Not seen yet'))), false, 'but not what the moderator has not seen');
 select results_eq($$ select content_text from public.reports where reported_id = pg_temp.id('a') and status <> 'closed' $$,
   array[E'Not seen yet\n\ntext'], 'whose report stays open');
+select throws_ok($$ select public.close_reports(pg_temp.id('a'), 'no_violation', 'fine', shown => (select ids from shown)) $$,
+  'PT404', 'no_open_reports', 'no decision covers what was not on the screen');
 select is(public.close_reports(pg_temp.id('a'), 'no_violation', 'fine'), 1, 'until it is decided');
 set local role postgres;
 delete from public.forum_threads where title = 'Not seen yet';

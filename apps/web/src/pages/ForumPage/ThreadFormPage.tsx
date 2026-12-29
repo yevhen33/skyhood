@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useParams } from 'react-router';
@@ -50,13 +50,17 @@ const formSchema = z
       .check(z.trim(), z.minLength(1, 'bodyEmpty'), z.maxLength(MAX_THREAD_LENGTH, 'tooLong')),
     topic: z.enum(TOPICS, { error: 'topicRequired' }),
     audience: z.enum(AUDIENCES),
-    invited: z.array(z.string()).check(z.maxLength(MAX_INVITED, 'invitedMany')),
+    invited: z.array(z.string()),
     place: z.custom<ForumPlace | null>()
   })
   .check(
     z.refine(({ audience, invited }) => audience !== 'invited' || invited.length > 0, {
       path: ['invited'],
       error: 'invitedEmpty'
+    }),
+    z.refine(({ audience, invited }) => audience !== 'invited' || invited.length <= MAX_INVITED, {
+      path: ['invited'],
+      error: 'invitedMany'
     })
   );
 
@@ -218,17 +222,20 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
 
 function EditThread({ me, id }: { me: string; id: string }): ReactElement | null {
   const t = usePageT();
-  const { data: thread, error, isPending, refetch } = useThread(id);
-  if (isPending) {
+  const { data: thread, error, dataUpdatedAt, refetch } = useThread(id);
+  const [openedAt] = useState(Date.now);
+  // A copy from before may be older than what was written on another device, and would replace it.
+  const isFresh = dataUpdatedAt >= openedAt;
+  if (!isFresh && !error) {
     return (
       <p role="status" className="text-text-muted">
         {t.forum.loading}
       </p>
     );
   }
-  if (thread?.mine && !thread.hidden) return <ThreadForm me={me} thread={thread} />;
+  if (isFresh && thread?.mine && !thread.hidden) return <ThreadForm me={me} thread={thread} />;
   if (isNotActive(error)) return null;
-  return thread || isGone(error) ? (
+  return (isFresh && thread) || isGone(error) ? (
     <ErrorState title={t.forum.goneTitle} message={t.forum.goneText} />
   ) : (
     <ErrorState

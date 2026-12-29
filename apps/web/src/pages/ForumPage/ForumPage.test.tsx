@@ -38,6 +38,7 @@ vi.mock('../../api/forum', async importOriginal => ({
   loadReplies: vi.fn(),
   loadTopicCounts: vi.fn(),
   loadWeek: vi.fn(),
+  loadLostReplies: vi.fn(),
   addThread: vi.fn(),
   editThread: vi.fn(),
   addReply: vi.fn(),
@@ -123,6 +124,7 @@ beforeEach(() => {
   vi.mocked(api.loadReplies).mockResolvedValue([reply('r1')]);
   vi.mocked(api.loadTopicCounts).mockResolvedValue({ weather: 4 });
   vi.mocked(api.loadWeek).mockResolvedValue([{ id: 'hot', title: 'Hot one', replies: 9 }]);
+  vi.mocked(api.loadLostReplies).mockResolvedValue([]);
   vi.mocked(api.addThread).mockResolvedValue('one');
   for (const change of [
     api.editThread,
@@ -142,6 +144,18 @@ describe('forum feed', () => {
     const { container } = open();
     await title('Title of one');
     await expectAccessible(container);
+  });
+
+  it('shows own replies out of reach among the own conversations, to delete them', async () => {
+    vi.mocked(api.loadLostReplies).mockResolvedValue([reply('lost', content('lost', true))]);
+    const { container } = open('?scope=mine');
+    expect(await screen.findByText('Text of lost')).toBeVisible();
+    await expectAccessible(container);
+    await userEvent.click(screen.getByRole('button', { name: 'More, by Me' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    expect(api.deleteContent).toHaveBeenCalledWith('reply', 'lost');
   });
 
   it('is a section of the account, unless it is hidden', async () => {
@@ -291,6 +305,24 @@ describe('a conversation', () => {
     expect(dialog.getByRole('textbox', { name: 'Text' })).toHaveValue('Hello');
   });
 
+  it('keeps the text when the dialog is closed by accident, until it is sent', async () => {
+    open('/one');
+    const answer = await screen.findByRole('button', { name: 'Your reply' });
+    const field = () => screen.getByRole('textbox', { name: 'Text' });
+    await userEvent.click(answer);
+    await userEvent.type(field(), 'Hello');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(answer);
+    expect(field()).toHaveValue('Hello');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Your reply is published.');
+    await userEvent.click(answer);
+    expect(field()).toHaveValue('');
+  });
+
   it('lets the author delete it, after a question', async () => {
     vi.mocked(api.loadThread).mockResolvedValue(thread('one', { ...content('one', true) }));
     open('/one');
@@ -432,8 +464,18 @@ describe('the form', () => {
     open('/new');
     await userEvent.click(await screen.findByRole('radio', { name: 'By invitation' }));
     for (const box of await screen.findAllByRole('checkbox')) fireEvent.click(box);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'A trip');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Text' }), 'Who is in?');
+    await userEvent.click(screen.getByRole('radio', { name: 'Travel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('You can invite up to 50 friends')).toBeVisible();
+    // The limit is only about invitations.
+    await userEvent.click(screen.getByRole('radio', { name: 'Friends' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await title('Title of one');
+    expect(api.addThread).toHaveBeenCalledWith(
+      expect.objectContaining({ audience: 'friends', invited: [] })
+    );
   });
 
   it('changes an own conversation and keeps its city', async () => {
@@ -454,6 +496,24 @@ describe('the form', () => {
           place: expect.objectContaining({ id: 7, name: 'Lviv' }) as unknown
         })
       )
+    );
+  });
+
+  it('waits for the newest text instead of an older copy', async () => {
+    const mine = content('one', true);
+    vi.mocked(api.loadThread).mockResolvedValue(thread('one', mine));
+    open('/one');
+    await userEvent.click(await screen.findByRole('button', { name: 'More, by Me' }));
+    // The clock of the tests stands still.
+    vi.setSystemTime(Date.now() + 1000);
+    let answer: (newest: ForumThread) => void = () => {};
+    vi.mocked(api.loadThread).mockReturnValue(new Promise(resolve => (answer = resolve)));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('heading', { name: 'Edit the conversation' })).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Text' })).not.toBeInTheDocument();
+    act(() => answer(thread('one', { ...mine, body: 'Written on the phone' })));
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveValue(
+      'Written on the phone'
     );
   });
 

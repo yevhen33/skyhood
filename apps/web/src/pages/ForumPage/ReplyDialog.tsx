@@ -14,35 +14,33 @@ export type ReplyTarget =
 interface ReplyFormProps {
   thread: string;
   target: ReplyTarget;
+  body: string;
+  onChange: (body: string) => void;
   onSaved: () => void;
 }
 
-function ReplyForm({ thread, target, onSaved }: ReplyFormProps): ReactElement {
+function ReplyForm({ thread, target, body, onChange, onSaved }: ReplyFormProps): ReactElement {
   const t = usePageT();
   const text = t.forum;
-  const save = useSaveReply(thread);
-  const [body, setBody] = useState(target.to === 'edit' ? target.reply.body : '');
+  const save = useSaveReply(thread, onSaved);
   return (
     <form
       className="grid gap-6"
       onSubmit={event => {
         event.preventDefault();
         if (!body.trim() || save.isPending) return;
-        save.mutate(
-          {
-            body,
-            parent: target.to === 'reply' ? target.reply.id : undefined,
-            edited: target.to === 'edit' ? target.reply.id : undefined
-          },
-          { onSuccess: onSaved }
-        );
+        save.mutate({
+          body,
+          parent: target.to === 'reply' ? target.reply.id : undefined,
+          edited: target.to === 'edit' ? target.reply.id : undefined
+        });
       }}>
       <TextArea
         label={text.replyLabel}
         rows={6}
         maxLength={MAX_REPLY_LENGTH}
         value={body}
-        onChange={event => setBody(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
       <Button type="submit" disabled={!body.trim() || save.isPending}>
         {target.to === 'edit' ? text.save : text.send}
@@ -58,8 +56,11 @@ interface ReplyDialogProps {
   thread: string;
   target: ReplyTarget | undefined;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (target: ReplyTarget) => void;
 }
+
+const draftKey = (target: ReplyTarget): string =>
+  target.to === 'thread' ? 'thread' : `${target.to} ${target.reply.id}`;
 
 /**
  * A dialog, not a field on the page: on phones a field above the tab bar would end up behind the
@@ -68,6 +69,10 @@ interface ReplyDialogProps {
 export function ReplyDialog({ thread, target, onClose, onSaved }: ReplyDialogProps): ReactElement {
   const t = usePageT();
   const text = t.forum;
+  // Kept when the dialog is closed by accident: a tap beside it is enough.
+  const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
+  const setDraft = (of: ReplyTarget, body: string | undefined) =>
+    setDrafts(current => ({ ...current, [draftKey(of)]: body }));
   const title =
     target?.to === 'edit'
       ? text.editReply
@@ -83,10 +88,15 @@ export function ReplyDialog({ thread, target, onClose, onSaved }: ReplyDialogPro
       hasSearch>
       {target && (
         <ReplyForm
-          key={target.to === 'thread' ? 'thread' : target.reply.id}
+          key={draftKey(target)}
           thread={thread}
           target={target}
-          onSaved={onSaved}
+          body={drafts[draftKey(target)] ?? (target.to === 'edit' ? target.reply.body : '')}
+          onChange={body => setDraft(target, body)}
+          onSaved={() => {
+            setDraft(target, undefined);
+            onSaved(target);
+          }}
         />
       )}
     </Dialog>

@@ -19,7 +19,7 @@ export interface DecisionInput {
   decision: Decision;
   reason: string;
   days: SuspensionDays | null;
-  /** The reports on the screen: only what they are about may be hidden. */
+  /** The reports on the screen: the decision is about nothing else. */
   reports: number[];
 }
 
