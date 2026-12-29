@@ -7,8 +7,8 @@ import { LANGUAGES, type Language } from '../i18n/languages';
 export const PLACES_STORAGE_KEY = 'skyhood:places';
 export const MAX_RECENT_PLACES = 5;
 export const MAX_FAVORITE_PLACES = 12;
-/** The lists of two devices that are synced for the first time may be longer together (#73). */
-const MAX_STORED_FAVORITES = 2 * MAX_FAVORITE_PLACES;
+/** Lists of several devices may be longer together (#73): this only stops a broken entry. */
+const MAX_STORED_FAVORITES = 200;
 
 /** A place that can be opened again by id (/search/:id). */
 export type SavedPlace = Place & {

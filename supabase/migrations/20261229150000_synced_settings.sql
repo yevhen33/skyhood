@@ -3,6 +3,9 @@
 
 create table public.synced_settings (
   user_id uuid primary key references public.profiles (id) on delete cascade,
+  -- Stays the same until the copy is deleted: a device must not take the cities missing from a new
+  -- copy for cities that were removed.
+  copy_id uuid not null default gen_random_uuid(),
   temperature_unit text not null
     constraint synced_settings_temperature_known check (temperature_unit in ('celsius', 'fahrenheit')),
   wind_unit text not null
@@ -48,7 +51,7 @@ create policy "delete own synced settings" on public.synced_settings
 create policy "read own synced places" on public.synced_places
   for select to authenticated using ((select auth.uid()) = user_id);
 
--- Saves everything at once and returns the new revision. `known` is the revision the device has read
+-- Saves everything at once and returns the id of the copy. `known` is the revision the device has read
 -- last, null for the first copy. `places`, in their order:
 -- [{id, name, region, country, timezone, latitude, longitude}].
 create function private.save_synced_settings(
@@ -62,7 +65,7 @@ set search_path = ''
 as $$
 declare
   me uuid := private.require_active_user();
-  saved uuid := gen_random_uuid();
+  saved uuid;
 begin
   if places is null or jsonb_typeof(places) <> 'array' or jsonb_array_length(places) > 12 then
     raise exception using errcode = 'PT400', message = 'invalid_places';
@@ -70,17 +73,20 @@ begin
 
   if known is null then
     insert into public.synced_settings
-      (user_id, temperature_unit, wind_unit, precipitation_unit, pressure_unit, revision)
-    values (me, new_temperature, new_wind, new_precipitation, new_pressure, saved)
-    on conflict (user_id) do nothing;
+      (user_id, temperature_unit, wind_unit, precipitation_unit, pressure_unit)
+    values (me, new_temperature, new_wind, new_precipitation, new_pressure)
+    on conflict (user_id) do nothing
+    returning copy_id into saved;
   else
     update public.synced_settings s set
       temperature_unit = new_temperature, wind_unit = new_wind,
-      precipitation_unit = new_precipitation, pressure_unit = new_pressure, revision = saved
-    where s.user_id = me and s.revision = known;
+      precipitation_unit = new_precipitation, pressure_unit = new_pressure,
+      revision = gen_random_uuid()
+    where s.user_id = me and s.revision = known
+    returning s.copy_id into saved;
   end if;
   -- Another device was faster, or has deleted the copy.
-  if not found then
+  if saved is null then
     raise exception using errcode = 'PT409', message = 'changed_elsewhere';
   end if;
 

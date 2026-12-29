@@ -30,30 +30,34 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
       return;
     }
 
-    const base = isFirst && attempt === 0 ? { placeIds: [], units: null } : useSyncStore.getState();
+    const last = useSyncStore.getState();
+    const base = copy && copy.id === last.copyId ? last : { placeIds: [], units: null };
     const device = readDevice();
     const merged = mergeSynced(base, device, copy);
-    // At once, before anything else can change them. The rest is still to be saved, so the base is
-    // the copy as it is now: if saving fails, the next sync finds the same changes again.
-    useSyncStore.setState({
-      userId: me,
-      placeIds: copy ? placeIdsOf(copy) : [],
-      units: copy?.units ?? null
-    });
+    // At once, before anything else can change them. The base comes last, and it is the copy as it is
+    // now: whatever fails here or in saving, the next sync finds the same changes again.
     if (!hasSameIds(placeIdsOf(merged), placeIdsOf(device))) {
       usePlacesStore.setState({ favorites: merged.places });
     }
     if (!hasSameUnits(merged.units, device.units)) useUnitsStore.getState().setUnits(merged.units);
+    useSyncStore.setState({
+      userId: me,
+      copyId: copy?.id ?? null,
+      placeIds: copy ? placeIdsOf(copy) : [],
+      units: copy?.units ?? null
+    });
     if (!merged.upload) return;
 
+    let copyId: string;
     try {
-      await saveAccountCopy(merged.upload, copy?.revision ?? null);
+      copyId = await saveAccountCopy(merged.upload, copy?.revision ?? null);
     } catch (error) {
       if (error instanceof SyncConflict) continue;
       throw error;
     }
     if (useSyncStore.getState().userId === me) {
-      useSyncStore.setState({ placeIds: placeIdsOf(merged.upload), units: merged.upload.units });
+      const { upload } = merged;
+      useSyncStore.setState({ copyId, placeIds: placeIdsOf(upload), units: upload.units });
     }
     return;
   }
@@ -61,11 +65,11 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
 }
 
 /** One at a time: two would both start from the same copy. */
-let last: Promise<unknown> = Promise.resolve();
+let previous: Promise<unknown> = Promise.resolve();
 
 function inTurn(run: () => Promise<void>): Promise<void> {
-  const next = last.then(run);
-  last = next.catch(() => {});
+  const next = previous.then(run);
+  previous = next.catch(() => {});
   return next;
 }
 

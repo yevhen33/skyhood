@@ -1,23 +1,25 @@
 import { act, render } from '@testing-library/react';
 import { watchSignedInUser } from '../../api/presence';
+import { hasStoredSession } from '../../lib/accounts';
 import { syncNow } from '../../lib/sync';
 import { PLACES_STORAGE_KEY, usePlacesStore } from '../../store/placesStore';
-import { useSyncStore } from '../../store/syncStore';
+import { forgetSync, useSyncStore } from '../../store/syncStore';
 import SyncTracker from './SyncTracker';
 
 vi.mock('../../api/presence', () => ({ watchSignedInUser: vi.fn(() => () => {}) }));
+vi.mock('../../lib/accounts', { spy: true });
 vi.mock('../../lib/sync', () => ({ syncNow: vi.fn(() => Promise.resolve()) }));
 
 const kyiv = { id: 1, name: 'Kyiv', latitude: 50, longitude: 30 };
 
-function signIn(me: string): void {
+function signIn(me: string | null): void {
   act(() => vi.mocked(watchSignedInUser).mock.lastCall?.[0](me));
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(syncNow).mockClear();
-  useSyncStore.setState({ userId: 'me', placeIds: [], units: null });
+  useSyncStore.setState({ userId: 'me', copyId: 'copy', placeIds: [], units: null });
 });
 
 it('syncs at the start, after a change, and on coming back', () => {
@@ -43,9 +45,20 @@ it('never syncs with the account of someone else who signs in here', () => {
   expect(useSyncStore.getState().userId).toBeNull();
 });
 
-it('takes over what another tab has changed', () => {
+it('forgets the account after signing out, but not when the session only could not be renewed', () => {
   render(<SyncTracker />);
+  vi.mocked(hasStoredSession).mockReturnValue(true);
+  signIn(null);
+  expect(useSyncStore.getState().userId).toBe('me');
   signIn('me');
+  vi.mocked(hasStoredSession).mockReturnValue(false);
+  signIn(null);
+  expect(useSyncStore.getState().userId).toBeNull();
+});
+
+it('takes over what another tab has changed, also while the sync is off here', () => {
+  act(() => forgetSync());
+  render(<SyncTracker />);
   localStorage.setItem(
     PLACES_STORAGE_KEY,
     JSON.stringify({ state: { favorites: [kyiv], recents: [] }, version: 0 })

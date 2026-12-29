@@ -76,3 +76,13 @@ it('takes the units of the account, unless they were changed here', () => {
   expect(units(METRIC_UNITS, METRIC_UNITS, F)).toEqual(['fahrenheit', null]);
   expect(units(METRIC_UNITS, F, METRIC_UNITS)).toEqual(['fahrenheit', 'fahrenheit']);
 });
+
+it('merges every unit on its own', () => {
+  const here = { ...METRIC_UNITS, windSpeed: 'mph' as const };
+  const { units } = mergeSynced(
+    { placeIds: [], units: METRIC_UNITS },
+    settings([], here as typeof METRIC_UNITS),
+    settings([], F as never)
+  );
+  expect(units).toMatchObject({ temperature: 'fahrenheit', windSpeed: 'mph' });
+});

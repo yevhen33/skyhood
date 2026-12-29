@@ -12,7 +12,7 @@ interface SyncState extends SyncBase {
   userId: string | null;
 }
 
-const OFF: SyncState = { userId: null, placeIds: [], units: null };
+const OFF: SyncState = { userId: null, copyId: null, placeIds: [], units: null };
 
 export const useSyncStore = create<SyncState>()(persist(() => OFF, { name: SYNC_STORAGE_KEY }));
 

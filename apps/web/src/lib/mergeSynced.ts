@@ -8,6 +8,8 @@ export interface SyncedSettings {
 
 /** What this device and the account had in common after the last sync. */
 export interface SyncBase {
+  /** Of which copy: one that was deleted and made again has nothing in common with the old one. */
+  copyId: string | null;
   placeIds: number[];
   /** Null before the first sync. */
   units: Units | null;
@@ -41,7 +43,7 @@ export function hasSameUnits(a: Units, b: Units): boolean {
  * only one side has was either added there or removed on the other side.
  */
 export function mergeSynced(
-  base: SyncBase,
+  base: Pick<SyncBase, 'placeIds' | 'units'>,
   local: SyncedSettings,
   remote: SyncedSettings | null
 ): Merged {
@@ -76,8 +78,16 @@ export function mergeSynced(
   );
   const uploaded = places.filter(({ id }) => accountIds.has(id));
 
-  const isChangedHere = base.units !== null && !hasSameUnits(base.units, local.units);
-  const units = remote && !isChangedHere ? remote.units : local.units;
+  const pick = <K extends keyof Units>(unit: K): Units[K] => {
+    const isChangedHere = base.units !== null && base.units[unit] !== local.units[unit];
+    return remote && !isChangedHere ? remote.units[unit] : local.units[unit];
+  };
+  const units: Units = {
+    temperature: pick('temperature'),
+    windSpeed: pick('windSpeed'),
+    precipitation: pick('precipitation'),
+    pressure: pick('pressure')
+  };
   const isSaved =
     remote !== null &&
     hasSameIds(idsOf(uploaded), idsOf(remotePlaces)) &&

@@ -1,5 +1,7 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { loadAccountCopy, type AccountCopy } from '../../api/sync';
+import { METRIC_UNITS } from '../../api/openMeteo';
 import { turnOffSync, turnOnSync } from '../../lib/sync';
 import { MAX_FAVORITE_PLACES, usePlacesStore } from '../../store/placesStore';
 import { forgetSync, useSyncStore } from '../../store/syncStore';
@@ -10,6 +12,8 @@ vi.mock('../../lib/sync', () => ({
   turnOnSync: vi.fn(() => Promise.resolve()),
   turnOffSync: vi.fn(() => Promise.resolve())
 }));
+
+vi.mock('../../api/sync', () => ({ loadAccountCopy: vi.fn(() => Promise.resolve(null)) }));
 
 beforeEach(() => forgetSync());
 
@@ -46,4 +50,15 @@ it('tells how many cities are only on this device', () => {
   useSyncStore.setState({ userId: 'me' });
   renderWithProviders(<SyncSettings me="me" canTurnOn />);
   expect(screen.getByText(/Only on this device: 2/)).toBeVisible();
+});
+
+it('lets a copy from another device be deleted, also while the account is restricted', async () => {
+  const copy: AccountCopy = { id: 'copy', revision: '1', places: [], units: METRIC_UNITS };
+  vi.mocked(loadAccountCopy).mockResolvedValueOnce(copy);
+  renderWithProviders(<SyncSettings me="me" canTurnOn={false} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete the copy' }));
+  expect(turnOffSync).toHaveBeenCalledWith('me');
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Delete the copy' })).not.toBeInTheDocument()
+  );
 });

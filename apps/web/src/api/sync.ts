@@ -11,8 +11,12 @@ import { getSupabase } from './supabase';
 
 /** The longest name in supabase/migrations. */
 const MAX_NAME_LENGTH = 100;
+/** The next sync waits for this one, so a network that never answers must not hold it forever. */
+const TIMEOUT_MS = 15_000;
 
 export interface AccountCopy extends SyncedSettings {
+  /** Stays the same until the copy is deleted. */
+  id: string;
   /** Goes back with the next change, so that it can't undo one from another device. */
   revision: string;
 }
@@ -20,6 +24,7 @@ export interface AccountCopy extends SyncedSettings {
 const text = z.nullable(z.string());
 const copySchema = z.nullable(
   z.object({
+    copy_id: z.string(),
     revision: z.string(),
     temperature_unit: z.enum(TEMPERATURE_UNITS),
     wind_unit: z.enum(WIND_SPEED_UNITS),
@@ -57,14 +62,16 @@ export async function loadAccountCopy(me: string): Promise<AccountCopy | null> {
   const { data, error, status } = await supabase
     .from('synced_settings')
     .select(
-      'revision,temperature_unit,wind_unit,precipitation_unit,pressure_unit,synced_places(place_id,position,name,region,country,timezone,latitude,longitude)'
+      'copy_id,revision,temperature_unit,wind_unit,precipitation_unit,pressure_unit,synced_places(place_id,position,name,region,country,timezone,latitude,longitude)'
     )
     .eq('user_id', me)
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS))
     .maybeSingle();
   if (error) throw new SyncError(status, 'The synced settings did not load');
   const row = copySchema.parse(data);
   return (
     row && {
+      id: row.copy_id,
       revision: row.revision,
       units: {
         temperature: row.temperature_unit,
@@ -87,36 +94,43 @@ export async function loadAccountCopy(me: string): Promise<AccountCopy | null> {
   );
 }
 
-/** `revision`: of the copy that was read last, null for the first one. */
+/** `revision`: of the copy that was read last, null for a new one. Returns the id of the copy. */
 export async function saveAccountCopy(
   { places, units }: SyncedSettings,
   revision: string | null
-): Promise<void> {
+): Promise<string> {
   const supabase = await getSupabase();
-  const { error, status } = await supabase.rpc('save_synced_settings', {
-    known: revision,
-    new_temperature: units.temperature,
-    new_wind: units.windSpeed,
-    new_precipitation: units.precipitation,
-    new_pressure: units.pressure,
-    // Not the names in other languages: every device looks them up.
-    places: places.map(({ id, name, region, country, timezone, latitude, longitude }) => ({
-      id,
-      name: name.slice(0, MAX_NAME_LENGTH),
-      region: region?.slice(0, MAX_NAME_LENGTH),
-      country: country?.slice(0, MAX_NAME_LENGTH),
-      timezone,
-      latitude,
-      longitude
-    }))
-  });
+  const { data, error, status } = await supabase
+    .rpc('save_synced_settings', {
+      known: revision,
+      new_temperature: units.temperature,
+      new_wind: units.windSpeed,
+      new_precipitation: units.precipitation,
+      new_pressure: units.pressure,
+      // Not the names in other languages: every device looks them up.
+      places: places.map(({ id, name, region, country, timezone, latitude, longitude }) => ({
+        id,
+        name: name.slice(0, MAX_NAME_LENGTH),
+        region: region?.slice(0, MAX_NAME_LENGTH),
+        country: country?.slice(0, MAX_NAME_LENGTH),
+        timezone,
+        latitude,
+        longitude
+      }))
+    })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
   if (error && status === 409) throw new SyncConflict();
   if (error) throw new SyncError(status, 'The synced settings were not saved');
+  return z.string().parse(data);
 }
 
 /** Turns the sync off on every device: they keep their cities. */
 export async function deleteAccountCopy(me: string): Promise<void> {
   const supabase = await getSupabase();
-  const { error, status } = await supabase.from('synced_settings').delete().eq('user_id', me);
+  const { error, status } = await supabase
+    .from('synced_settings')
+    .delete()
+    .eq('user_id', me)
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
   if (error) throw new SyncError(status, 'The synced settings were not deleted');
 }

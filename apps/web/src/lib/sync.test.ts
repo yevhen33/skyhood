@@ -15,20 +15,24 @@ const setHere = (...ids: number[]) => usePlacesStore.setState({ favorites: ids.m
 /** The copy in the account, with the rule of the database: only the last revision can be changed. */
 let copy: api.AccountCopy | null;
 let revisions: number;
+let copies: number;
 const store = (ids: number[], units = METRIC_UNITS) => {
   revisions += 1;
-  copy = { places: ids.map(place), units, revision: String(revisions) };
+  if (!copy) copies += 1;
+  copy = { id: `copy ${copies}`, places: ids.map(place), units, revision: String(revisions) };
+  return copy.id;
 };
 const inAccount = () => copy?.places.map(({ id }) => id);
 
 beforeEach(() => {
   copy = null;
   revisions = 0;
+  copies = 0;
   forgetSync();
   vi.mocked(api.loadAccountCopy).mockImplementation(async () => copy);
   vi.mocked(api.saveAccountCopy).mockImplementation(async (settings: SyncedSettings, known) => {
     if ((copy?.revision ?? null) !== known) throw new api.SyncConflict();
-    store(
+    return store(
       settings.places.map(({ id }) => id),
       settings.units
     );
@@ -88,7 +92,7 @@ it('keeps a change made while it was saving', async () => {
   setHere(1, 2);
   vi.mocked(api.saveAccountCopy).mockImplementationOnce(async settings => {
     setHere(1, 2, 3);
-    store(settings.places.map(({ id }) => id));
+    return store(settings.places.map(({ id }) => id));
   });
   await syncNow('me');
   await syncNow('me');
@@ -121,4 +125,26 @@ it('deletes the copy when it is turned off', async () => {
   setHere(1, 2);
   await syncNow('me');
   expect(copy).toBeNull();
+});
+
+it('takes a copy that was deleted and made again for a new one', async () => {
+  setHere(1, 2);
+  await turnOnSync('me');
+  copy = null;
+  store([7]);
+  await syncNow('me');
+  expect(here()).toEqual([7, 1, 2]);
+  expect(inAccount()).toEqual([7, 1, 2]);
+});
+
+it('loses nothing when the copy is deleted while it is being turned on', async () => {
+  store([1, 2]);
+  setHere(1, 2, 3);
+  vi.mocked(api.saveAccountCopy).mockImplementationOnce(async () => {
+    copy = null;
+    throw new api.SyncConflict();
+  });
+  await turnOnSync('me');
+  expect(here()).toEqual([1, 2, 3]);
+  expect(inAccount()).toEqual([1, 2, 3]);
 });

@@ -88,6 +88,7 @@ export function useSignOut() {
     mutationFn: async () => {
       await disconnectPush();
       await signOut();
+      forgetSync();
     },
     onSuccess: () => forgetAccount(queryClient),
     // Still signed in, but this browser gets no warnings any more: their card has to say so.

@@ -376,6 +376,8 @@ export const enPages = {
       title: 'Cities and units',
       agree: 'Sync on this device',
       hint: 'The same favorite cities and units on every device where this is on. Turning it off stops the sync everywhere, and your cities stay.',
+      copy: 'The account has a copy from another device.',
+      deleteCopy: 'Delete the copy',
       extra: (count: number, max: number) =>
         `The account keeps up to ${max} cities. Only on this device: ${count}.`
     },

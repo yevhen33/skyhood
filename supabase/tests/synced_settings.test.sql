@@ -39,8 +39,10 @@ select results_eq('select place_id, latitude from synced_places order by positio
 select throws_ok($$ select pg_temp.save(null, '[]') $$, 'PT409', 'changed_elsewhere', 'a second first copy');
 select throws_ok($$ select pg_temp.save(gen_random_uuid(), '[]') $$, 'PT409', 'changed_elsewhere', 'an old revision');
 select is((select count(*) from synced_places), 2::bigint, 'a refused change changes nothing');
-select is(pg_temp.save(pg_temp.revision(), jsonb_build_array(pg_temp.city(3)), 'fahrenheit'), pg_temp.revision(),
-  'returns the new revision');
+create temp table before as select copy_id, revision from synced_settings;
+select is(pg_temp.save(pg_temp.revision(), jsonb_build_array(pg_temp.city(3)), 'fahrenheit'), (select copy_id from before),
+  'returns the id of the copy, which stays');
+select isnt(pg_temp.revision(), (select revision from before), 'the revision is new');
 select results_eq('select place_id from synced_places', $$ values (3::bigint) $$, 'replaces the cities');
 select is((select temperature_unit from synced_settings), 'fahrenheit', 'and the units');
 

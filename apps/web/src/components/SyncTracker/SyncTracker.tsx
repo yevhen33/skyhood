@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HttpError } from '../../api/http';
 import { watchSignedInUser } from '../../api/presence';
+import { hasStoredSession } from '../../lib/accounts';
 import { hasSameIds, hasSameUnits } from '../../lib/mergeSynced';
 import { reportError } from '../../lib/monitoring';
 import { syncNow } from '../../lib/sync';
@@ -39,10 +40,6 @@ function keepInSync(me: string): () => void {
     clearTimeout(timer);
     timer = setTimeout(run, delay);
   };
-  const onStorage = ({ key }: StorageEvent): void => {
-    void STORES.get(key)?.persist.rehydrate();
-  };
-
   const stopPlaces = usePlacesStore.subscribe(({ favorites }, before) => {
     const ids = favorites.map(({ id }) => id);
     const idsBefore = before.favorites.map(({ id }) => id);
@@ -53,7 +50,6 @@ function keepInSync(me: string): () => void {
   });
   document.addEventListener('visibilitychange', run);
   window.addEventListener('online', run);
-  window.addEventListener('storage', onStorage);
   run();
   return () => {
     isStopped = true;
@@ -62,23 +58,35 @@ function keepInSync(me: string): () => void {
     stopUnits();
     document.removeEventListener('visibilitychange', run);
     window.removeEventListener('online', run);
-    window.removeEventListener('storage', onStorage);
   };
 }
 
 /** Keeps the favorite cities and units the same on the devices of a person who has turned it on. */
 export default function SyncTracker(): null {
-  const [me, setMe] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>();
   useEffect(() => watchSignedInUser(setMe), []);
   const userId = useSyncStore(state => state.userId);
 
-  // Someone else has signed in here: their account isn't the one these cities belong to.
+  // Also while the sync is off here: another tab may have just turned it on.
   useEffect(() => {
-    if (me !== null && userId !== null && userId !== me) forgetSync();
+    const onStorage = ({ key }: StorageEvent): void => {
+      void STORES.get(key)?.persist.rehydrate();
+    };
+    window.addEventListener('storage', onStorage);
+    // What has changed before this tab began to listen.
+    for (const store of STORES.values()) void store.persist.rehydrate();
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Signed out, or someone else has signed in: what is changed here now isn't for that account.
+  useEffect(() => {
+    if (me === undefined || userId === null || userId === me) return;
+    // Without a network an old session can't be renewed, and no one has signed out.
+    if (me !== null || !hasStoredSession()) forgetSync();
   }, [me, userId]);
 
   useEffect(() => {
-    if (me !== null && userId === me) return keepInSync(me);
+    if (me && userId === me) return keepInSync(me);
   }, [me, userId]);
 
   return null;
