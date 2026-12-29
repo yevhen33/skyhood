@@ -12,7 +12,7 @@ import {
 import { createClient } from './supabase/server';
 
 const REPORT_COLUMNS =
-  'id, reported_id, reason, details, status, created_at, assigned_to, decision, decision_reason, closed_by, closed_at';
+  'id, reported_id, reason, details, status, created_at, assigned_to, decision, decision_reason, closed_by, closed_at, content_kind, content_id, content_text';
 /** Open work is shown whole; of the closed reports, the newest. */
 const MAX_ROWS = 1000;
 const MAX_CLOSED_ROWS = 200;

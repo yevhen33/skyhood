@@ -46,7 +46,7 @@ export const en = {
   },
   reports: {
     newBadge: (count: number) => `, ${count} new`,
-    lead: 'Newest first. Moderators see the reason and the note, but no conversation: nobody keeps one.',
+    lead: 'Newest first. You see the reason, the note, and only the forum text that was reported. Chats are not stored.',
     tabsLabel: 'Report status',
     tabs: { new: 'New', in_progress: 'In progress', closed: 'Closed' },
     columns: { person: 'Reported person', reason: 'Reason', count: 'Reports', when: 'When' },
@@ -70,10 +70,14 @@ export const en = {
     notesTitle: 'Notes from the reporters',
     noNote: 'No note.',
     noEvidence:
-      'Reports carry no messages or screenshots: nobody stores conversations. Decide by the profile and the notes.',
+      'Reports about the person carry no messages: nobody stores chats. Decide by the profile and the notes.',
+    contentTitle: 'What was reported, as it was then',
+    showAgain: 'Show it again',
+    shownAgain: 'It is shown again.',
     decisionTitle: 'Decision',
     decisions: {
       no_violation: 'No violation',
+      hide_content: 'Hide what was written',
       hide_name: 'Hide name',
       suspend: 'Suspend',
       ban: 'Ban'
@@ -147,6 +151,7 @@ export const en = {
       hide_name: 'Hid the name',
       set_role: (role: string) => `Changed the role to ${role}`,
       delete_account: 'Deleted the account',
+      show_content: 'Showed hidden forum content again',
       hide_news: (title: string) => `Hid the news: ${title}`,
       unhide_news: (title: string) => `Brought the news back: ${title}`,
       pin_news: (title: string) => `Pinned the news: ${title}`,
@@ -280,6 +285,7 @@ export const en = {
       hide_name: 'Name hidden',
       set_role: 'Role changed',
       delete_account: 'Account deleted',
+      show_content: 'Forum content shown again',
       hide_news: 'News hidden',
       unhide_news: 'News brought back',
       pin_news: 'News pinned',
@@ -333,6 +339,8 @@ export const en = {
     taken_by_someone_else:
       'Someone else is working on reports about this person: see “In progress”.',
     already_banned: 'The person is already banned. Lift the ban first to suspend them.',
+    no_reported_content: 'No reported text to hide. Reload the page.',
+    not_found: 'It is not hidden any more, or was deleted.',
     no_open_reports: 'These reports are already closed. Reload the page.',
     invalid_decision: 'Choose a decision.',
     invalid_days: 'Choose for how long.',

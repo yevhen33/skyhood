@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDecisionForm } from './decisionForm';
+import { parseDecisionForm, parseShowForm } from './decisionForm';
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -33,5 +33,23 @@ describe('parseDecisionForm', () => {
     [{ decision: 'ban', reason: 'x'.repeat(501) }, 'reason_too_long']
   ])('refuses %o', (fields, error) => {
     expect(parseDecisionForm(form({ person: PERSON, ...fields }))).toEqual({ error });
+  });
+});
+
+describe('parseShowForm', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  it('reads what to show again', () => {
+    expect(parseShowForm(form({ kind: 'reply', id, reason: ' A mistake ' }))).toEqual({
+      kind: 'reply',
+      id,
+      reason: 'A mistake'
+    });
+  });
+  it.each([
+    [{ kind: 'photo', id, reason: 'x' }, 'not_found'],
+    [{ kind: 'thread', id: '1', reason: 'x' }, 'not_found'],
+    [{ kind: 'thread', id, reason: ' ' }, 'reason_required']
+  ])('%o → %s', (values, error) => {
+    expect(parseShowForm(form(values))).toEqual({ error });
   });
 });

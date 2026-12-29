@@ -5,6 +5,7 @@ import {
   countPeople,
   groupReports,
   parseTab,
+  reportedContent,
   toActionError,
   type ReportRow
 } from './reportQueue';
@@ -23,6 +24,9 @@ function report(overrides: Partial<ReportRow>): ReportRow {
     decision_reason: null,
     closed_by: null,
     closed_at: null,
+    content_kind: null,
+    content_id: null,
+    content_text: null,
     ...overrides
   };
 }
@@ -131,5 +135,23 @@ describe('canTakeOver', () => {
     expect(canTakeOver({ role: 'moderator' }, { isActiveStaff: true })).toBe(false);
     expect(canTakeOver({ role: 'moderator' }, { isActiveStaff: false })).toBe(true);
     expect(canTakeOver({ role: 'moderator' }, undefined)).toBe(true);
+  });
+});
+
+describe('reportedContent', () => {
+  it('shows each reported text once, and none for reports about the person', () => {
+    const about = { content_kind: 'thread', content_id: 'a' };
+    expect(
+      reportedContent([
+        report({ ...about, content_text: 'Newest' }),
+        report({ ...about, content_text: 'Older' }),
+        report({ content_kind: 'reply', content_id: 'b', content_text: 'Reply' }),
+        report({ content_kind: 'photo', content_id: 'c', content_text: 'Unknown' }),
+        report({})
+      ])
+    ).toEqual([
+      { kind: 'thread', id: 'a', text: 'Newest' },
+      { kind: 'reply', id: 'b', text: 'Reply' }
+    ]);
   });
 });

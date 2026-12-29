@@ -34,6 +34,8 @@ interface DecisionFormProps {
   person: string;
   /** New reports can be taken first; taken ones only decided. */
   canTake: boolean;
+  /** Something they wrote was reported, so it can be hidden. */
+  hasContent: boolean;
   text: DecisionFormText;
 }
 
@@ -44,7 +46,12 @@ const FIELD_ERRORS = new Set<ActionError>([
   'reason_too_long'
 ]);
 
-export function DecisionForm({ person, canTake, text }: DecisionFormProps): ReactElement {
+export function DecisionForm({
+  person,
+  canTake,
+  hasContent,
+  text
+}: DecisionFormProps): ReactElement {
   const [state, act, isPending] = useActionState<DecisionState, FormData>(actOnReports, {});
   const [decision, setDecision] = useState<string>('');
   const error = state.error;
@@ -66,7 +73,10 @@ export function DecisionForm({ person, canTake, text }: DecisionFormProps): Reac
         label={text.decisionTitle}
         required
         error={fieldError('invalid_decision')}
-        options={DECISIONS.map(value => ({ value, label: text.decisions[value] }))}
+        options={DECISIONS.filter(value => hasContent || value !== 'hide_content').map(value => ({
+          value,
+          label: text.decisions[value]
+        }))}
         inputProps={{ name: 'decision', onChange: event => setDecision(event.target.value) }}
       />
       {decision === 'suspend' && (

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { parseDecisionForm, type DecisionState } from '@/lib/decisionForm';
+import { parseDecisionForm, parseShowForm, type DecisionState } from '@/lib/decisionForm';
 import { toActionError } from '@/lib/reportQueue';
 import { checkStaff } from '@/lib/staff';
 import { createClient } from '@/lib/supabase/server';
@@ -43,4 +43,28 @@ export async function actOnReports(_state: DecisionState, form: FormData): Promi
   if (error) return { error: toActionError(error.message) };
   revalidatePath('/', 'layout');
   redirect('/reports?tab=closed');
+}
+
+export interface ShowContentState extends DecisionState {
+  done?: boolean;
+}
+
+/** Shows a hidden conversation or reply again. The database checks the rank and writes the log. */
+export async function showContent(
+  _state: ShowContentState,
+  form: FormData
+): Promise<ShowContentState> {
+  const parsed = parseShowForm(form);
+  if ('error' in parsed) return parsed;
+  const check = await checkStaff();
+  if ('error' in check) return check;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('show_forum_content', {
+    kind: parsed.kind,
+    content: parsed.id,
+    reason: parsed.reason
+  });
+  if (error) return { error: toActionError(error.message) };
+  // Not the whole page: the form itself says that it worked.
+  return { done: true };
 }
