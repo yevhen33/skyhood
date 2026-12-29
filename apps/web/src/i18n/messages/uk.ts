@@ -114,6 +114,7 @@ export const uk: Messages = {
       send: 'Надіслати',
       end: 'Завершити',
       photo: 'Фото',
+      you: 'Ви',
       seen: 'Переглянуто',
       minimize: 'Згорнути'
     },

@@ -56,6 +56,7 @@ export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProp
   // Their own message always brings them back to it.
   const lastMessage = messages.at(-1);
   const ownLastId = lastMessage?.mine ? lastMessage.id : undefined;
+  const lastIncoming = messages.findLast(message => !message.mine);
   useEffect(() => {
     if (ownLastId !== undefined) isAtEndRef.current = true;
   }, [ownLastId]);
@@ -147,11 +148,13 @@ export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProp
             {/* The corner at the edge is sharper: it shows whose message it is, like a tail. */}
             <div
               className={classNames(
-                'max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
+                'relative max-w-[85%] overflow-hidden rounded-lg text-sm wrap-anywhere',
                 message.mine
                   ? 'rounded-br-xs bg-primary text-on-primary'
                   : 'rounded-bl-xs bg-sunken text-text'
               )}>
+              {/* What the side and the color show. */}
+              <span className="sr-only">{message.mine ? t.window.you : friendName}: </span>
               {message.photoUrl ? (
                 <img
                   src={message.photoUrl}
@@ -172,6 +175,14 @@ export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProp
         ))}
       </ul>
 
+      {/* Not the list itself: it would read out the user's own messages, times and "seen" too. */}
+      <div className="sr-only" aria-live="polite">
+        {lastIncoming && (
+          <p key={lastIncoming.id}>
+            {friendName}: {lastIncoming.text ?? t.window.photo}
+          </p>
+        )}
+      </div>
       <p className="h-4 shrink-0 text-xs text-text-secondary" aria-live="polite">
         {peerTyping ? t.window.typing(friendName) : ''}
       </p>

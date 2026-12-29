@@ -136,3 +136,52 @@ it('reports messages as seen once a lost connection is back', () => {
   expect(reportSeen).toHaveBeenCalledTimes(1);
   act(() => useChatStore.setState({ reportSeen: original }));
 });
+
+function renderWithPage(): void {
+  renderWithProviders(
+    <>
+      <main id="main" tabIndex={-1} />
+      <ChatInbox />
+    </>
+  );
+  act(() => signIn('me'));
+}
+
+it('says once that a chat has ended, and gives the focus to the page', () => {
+  renderWithPage();
+  const text = 'The connection ended.';
+  act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected' }));
+  expect(screen.queryByText(text)).not.toBeInTheDocument();
+  act(() => useChatStore.getState().closeConnected());
+  expect(screen.getByText(text)).toBeInTheDocument();
+  expect(screen.getByRole('main')).toHaveFocus();
+  // Not again after an ask that has nothing to do with it.
+  act(() => useChatStore.setState({ outgoing: { to: 'bob', status: 'declined' } }));
+  act(() => useChatStore.getState().clearOutgoing());
+  expect(screen.queryByText(text)).not.toBeInTheDocument();
+});
+
+it.each([
+  ['moves the focus to the page when it was on the bubble', 'bubble'],
+  ['moves the focus to the page when the window was still closing', 'window'],
+  ['leaves the reading position alone when it was elsewhere', 'elsewhere']
+])('ending a minimized chat %s', async (_name, place) => {
+  renderWithPage();
+  act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected' }));
+  act(() => useChatStore.getState().minimize());
+  const bubble = screen.getByRole('button', { name: /^Open the chat/, hidden: true });
+  if (place === 'window') {
+    // jsdom has no transitions, so the real window is gone at once: this one stands in for it.
+    const closing = document.createElement('dialog');
+    closing.open = true;
+    closing.tabIndex = -1;
+    document.body.append(closing);
+    closing.focus();
+    onTestFinished(() => closing.remove());
+  } else act(() => (place === 'bubble' ? bubble.focus() : bubble.blur()));
+  act(() => useChatStore.getState().closeConnected());
+  await Promise.resolve();
+  expect(document.activeElement).toBe(
+    place === 'elsewhere' ? document.body : screen.getByRole('main')
+  );
+});
