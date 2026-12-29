@@ -1,0 +1,372 @@
+import axe from 'axe-core';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as accountApi from '../../api/account';
+import * as api from '../../api/forum';
+import * as weatherApi from '../../api/openMeteo';
+import * as peopleApi from '../../api/people';
+import * as presenceApi from '../../api/presence';
+import { AppRoutes } from '../../app/AppRoutes';
+import { LANGUAGES } from '../../i18n/languages';
+import type { ForumReply, ForumThread } from '../../lib/forumSchema';
+import { useLanguageStore } from '../../store/languageStore';
+import { renderWithProviders } from '../../test/utils';
+
+vi.mock('../../api/account', async importOriginal => ({
+  ...(await importOriginal<typeof accountApi>()),
+  loadAccount: vi.fn(),
+  onUserChange: vi.fn(() => () => {})
+}));
+vi.mock('../../api/presence', async importOriginal => ({
+  ...(await importOriginal<typeof presenceApi>()),
+  loadPresenceFriends: vi.fn(),
+  watchPresence: vi.fn()
+}));
+vi.mock('../../api/people', async importOriginal => ({
+  ...(await importOriginal<typeof peopleApi>()),
+  loadConnections: vi.fn()
+}));
+vi.mock('../../api/openMeteo', async importOriginal => ({
+  ...(await importOriginal<typeof weatherApi>()),
+  getCurrentWeather: vi.fn()
+}));
+vi.mock('../../api/forum', async importOriginal => ({
+  ...(await importOriginal<typeof api>()),
+  loadFeed: vi.fn(),
+  loadThread: vi.fn(),
+  loadReplies: vi.fn(),
+  loadTopicCounts: vi.fn(),
+  loadWeek: vi.fn(),
+  addThread: vi.fn(),
+  editThread: vi.fn(),
+  addReply: vi.fn(),
+  editReply: vi.fn(),
+  deleteContent: vi.fn(),
+  setHeart: vi.fn(),
+  reportContent: vi.fn()
+}));
+
+const TIME = '2026-12-28T10:00:00.123456+00:00';
+const content = (id: string, mine: boolean) => ({
+  id,
+  body: `Text of ${id}`,
+  created_at: TIME,
+  edited_at: null,
+  hidden: false,
+  hearts: 1,
+  hearted: false,
+  mine,
+  author_id: mine ? 'me' : 'ann',
+  username: mine ? 'me' : 'ann',
+  display_name: mine ? 'Me' : 'Ann',
+  avatar: null
+});
+const thread = (id: string, changes: Partial<ForumThread> = {}): ForumThread => ({
+  ...content(id, false),
+  topic: 'weather',
+  title: `Title of ${id}`,
+  audience: 'everyone',
+  place_id: null,
+  place_name: null,
+  place_region: null,
+  place_country: null,
+  place_timezone: null,
+  place_latitude: null,
+  place_longitude: null,
+  last_activity_at: TIME,
+  replies: 0,
+  ...changes
+});
+const reply = (id: string, changes: Partial<ForumReply> = {}): ForumReply => ({
+  ...content(id, false),
+  parent_id: null,
+  ...changes
+});
+const LVIV = {
+  place_id: 7,
+  place_name: 'Lviv',
+  place_latitude: 49.8,
+  place_longitude: 24
+};
+
+const account = (username: string | null): accountApi.Account => ({
+  signedIn: true,
+  id: 'me',
+  email: 'me@example.com',
+  profile: { username, display_name: 'Me', avatar: null, visibility: 'everyone' },
+  access: { status: 'active', suspended_until: null }
+});
+const open = (path = '') => renderWithProviders(<AppRoutes />, { route: `/account/forum${path}` });
+const title = (name: string) => screen.findByRole('heading', { name });
+
+async function expectAccessible(container: HTMLElement) {
+  const { violations } = await axe.run(container, {
+    rules: { 'color-contrast': { enabled: false } }
+  });
+  expect(violations.map(violation => violation.id)).toEqual([]);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+  vi.mocked(accountApi.loadAccount).mockResolvedValue(account('me'));
+  vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([]);
+  vi.mocked(presenceApi.watchPresence).mockReturnValue({ update: () => {}, stop: () => {} });
+  vi.mocked(peopleApi.loadConnections).mockResolvedValue([
+    { id: 'ann', username: 'ann', display_name: 'Ann', relation: 'friend' }
+  ]);
+  vi.mocked(weatherApi.getCurrentWeather).mockResolvedValue([]);
+  vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { ...LVIV, replies: 2 })]);
+  vi.mocked(api.loadThread).mockResolvedValue(thread('one', { replies: 1 }));
+  vi.mocked(api.loadReplies).mockResolvedValue([reply('r1')]);
+  vi.mocked(api.loadTopicCounts).mockResolvedValue({ weather: 4 });
+  vi.mocked(api.loadWeek).mockResolvedValue([{ id: 'hot', title: 'Hot one', replies: 9 }]);
+  vi.mocked(api.addThread).mockResolvedValue('one');
+  for (const change of [
+    api.editThread,
+    api.addReply,
+    api.editReply,
+    api.deleteContent,
+    api.setHeart,
+    api.reportContent
+  ])
+    vi.mocked(change).mockResolvedValue(undefined);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('forum feed', () => {
+  it.each(LANGUAGES)('has no accessibility violations (%s)', async language => {
+    useLanguageStore.setState({ language });
+    const { container } = open();
+    await title('Title of one');
+    await expectAccessible(container);
+  });
+
+  it('is a section of the account, unless it is hidden', async () => {
+    const { unmount } = open();
+    await title('Title of one');
+    expect(screen.getAllByRole('link', { name: 'Forum' })[0]).toHaveAttribute(
+      'href',
+      '/account/forum'
+    );
+    unmount();
+    vi.stubEnv('VITE_FORUM_HIDDEN', 'true');
+    vi.mocked(api.loadFeed).mockClear();
+    open();
+    await waitFor(() => expect(document.title).toMatch(/not found/i));
+    expect(api.loadFeed).not.toHaveBeenCalled();
+  });
+
+  it('asks to sign in first', async () => {
+    vi.mocked(accountApi.loadAccount).mockResolvedValue({ signedIn: false, signInFailed: false });
+    open();
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    expect(api.loadFeed).not.toHaveBeenCalled();
+  });
+
+  it('shows topics with their numbers and the week', async () => {
+    open();
+    expect(await screen.findByRole('link', { name: /Hot one/ })).toHaveAttribute(
+      'href',
+      '/account/forum/hot'
+    );
+    await userEvent.click(await screen.findByRole('link', { name: /^Weather\s*4$/ }));
+    await waitFor(() => expect(api.loadFeed).toHaveBeenLastCalledWith('all', 'weather', null));
+    await userEvent.click(screen.getByRole('link', { name: 'Mine' }));
+    await waitFor(() => expect(api.loadFeed).toHaveBeenLastCalledWith('mine', 'weather', null));
+  });
+
+  it('says when there is nothing', async () => {
+    vi.mocked(api.loadFeed).mockResolvedValue([]);
+    open('?scope=friends');
+    expect(
+      await screen.findByText('Your friends have not started a conversation yet')
+    ).toBeVisible();
+  });
+
+  it('loads the next page after the last conversation', async () => {
+    const page = Array.from({ length: api.THREADS_PER_PAGE }, (_, i) => thread(`t${i}`));
+    // A conversation that moved up in between is shown once.
+    vi.mocked(api.loadFeed).mockResolvedValueOnce(page);
+    vi.mocked(api.loadFeed).mockResolvedValueOnce([thread('t19'), thread('last')]);
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+    await title('Title of last');
+    expect(api.loadFeed).toHaveBeenLastCalledWith('all', null, { time: TIME, id: 't19' });
+    expect(screen.getAllByRole('heading', { name: 'Title of t19' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('shows a heart at once and takes it back after a failure', async () => {
+    let refuse: (error: Error) => void = () => {};
+    vi.mocked(api.setHeart).mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      })
+    );
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Like, 1 like' }));
+    const pressed = await screen.findByRole('button', { name: 'Like, 2 likes' });
+    expect(pressed).toHaveAttribute('aria-pressed', 'true');
+    expect(api.setHeart).toHaveBeenCalledWith('thread', 'one', true);
+    refuse(new peopleApi.PeopleError(429, 'too_many_requests'));
+    expect(await screen.findByRole('button', { name: 'Like, 1 like' })).toBeVisible();
+  });
+});
+
+describe('a conversation', () => {
+  it('has no accessibility violations', async () => {
+    const { container } = open('/one');
+    await title('Title of one');
+    await screen.findByText('Text of r1');
+    await expectAccessible(container);
+  });
+
+  it('opens links in a new tab without telling where from', async () => {
+    vi.mocked(api.loadThread).mockResolvedValue(thread('one', { body: 'See https://a.com/x.' }));
+    open('/one');
+    const link = await screen.findByRole('link', { name: /https:\/\/a\.com\/x/ });
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
+    expect(link).toHaveAttribute('rel', expect.stringContaining('nofollow'));
+  });
+
+  it('shows two answers under a reply, and the others on request', async () => {
+    const below = ['a', 'b', 'c'].map(id => reply(id, { parent_id: 'r1' }));
+    vi.mocked(api.loadReplies).mockResolvedValue([reply('r1'), ...below]);
+    open('/one');
+    await screen.findByText('Text of b');
+    expect(screen.queryByText('Text of c')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '1 more reply' }));
+    expect(screen.getByText('Text of c')).toBeVisible();
+  });
+
+  it.each([
+    ['the conversation', 'Your reply', null],
+    ['a reply', 'Reply to Ann', 'r1']
+  ])('answers %s', async (_, button, parent) => {
+    open('/one');
+    await screen.findByText('Text of r1');
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Text' }), 'Hello');
+    await userEvent.click(dialog.getByRole('button', { name: 'Send' }));
+    expect(api.addReply).toHaveBeenCalledWith('one', parent, 'Hello');
+    expect(await screen.findByText('Your reply is published.')).toBeInTheDocument();
+  });
+
+  it('keeps the text after a refusal', async () => {
+    vi.mocked(api.addReply).mockRejectedValue(new peopleApi.PeopleError(404, 'not_found'));
+    open('/one');
+    await userEvent.click(await screen.findByRole('button', { name: 'Your reply' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Text' }), 'Hello');
+    await userEvent.click(dialog.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(dialog.getByRole('status')).not.toBeEmptyDOMElement());
+    expect(dialog.getByRole('textbox', { name: 'Text' })).toHaveValue('Hello');
+  });
+
+  it('lets the author delete it, after a question', async () => {
+    vi.mocked(api.loadThread).mockResolvedValue(thread('one', { ...content('one', true) }));
+    open('/one');
+    await userEvent.click(await screen.findByRole('button', { name: 'More, by Me' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(api.deleteContent).not.toHaveBeenCalled();
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete the conversation?' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    expect(api.deleteContent).toHaveBeenCalledWith('thread', 'one');
+    expect(await title('Forum')).toBeVisible();
+  });
+
+  it('reports what somebody else wrote', async () => {
+    open('/one');
+    await screen.findByText('Text of r1');
+    const item = within(screen.getByRole('article', { name: 'Reply by Ann' }));
+    await userEvent.click(item.getByRole('button', { name: 'More, by Ann' }));
+    expect(item.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.click(item.getByRole('button', { name: 'Report' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('radio', { name: /spam/i }));
+    await userEvent.click(dialog.getByRole('button', { name: /report/i }));
+    await waitFor(() => expect(api.reportContent).toHaveBeenCalledWith('reply', 'r1', 'spam', ''));
+  });
+
+  it('cannot be answered while hidden, or without a username', async () => {
+    vi.mocked(api.loadThread).mockResolvedValue(
+      thread('one', { ...content('one', true), hidden: true })
+    );
+    const { unmount } = open('/one');
+    await screen.findByText('Hidden by a moderator. Only you can see this.');
+    expect(screen.queryByRole('button', { name: 'Your reply' })).not.toBeInTheDocument();
+    unmount();
+    vi.mocked(api.loadThread).mockResolvedValue(thread('one'));
+    vi.mocked(accountApi.loadAccount).mockResolvedValue(account(null));
+    open('/one');
+    expect(await screen.findByText('Choose a username first')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Your reply' })).not.toBeInTheDocument();
+  });
+
+  it('says when it is not there', async () => {
+    vi.mocked(api.loadThread).mockRejectedValue(new peopleApi.PeopleError(404, 'not_found'));
+    open('/one');
+    expect(await screen.findByText('This conversation is not available')).toBeVisible();
+  });
+});
+
+describe('the form', () => {
+  it('has no accessibility violations and names what is missing', async () => {
+    const { container } = open('/new');
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Write a title, at least 3 characters')).toBeVisible();
+    expect(screen.getByText('Choose a topic')).toBeVisible();
+    expect(api.addThread).not.toHaveBeenCalled();
+    await expectAccessible(container);
+  });
+
+  it('publishes for invited friends only', async () => {
+    open('/new');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'A trip');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Text' }), 'Who is in?');
+    await userEvent.click(screen.getByRole('radio', { name: 'Travel' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'By invitation' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Choose at least one friend')).toBeVisible();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ann' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await title('Title of one');
+    expect(api.addThread).toHaveBeenCalledWith({
+      title: 'A trip',
+      body: 'Who is in?',
+      topic: 'travel',
+      audience: 'invited',
+      invited: ['ann'],
+      place: null
+    });
+  });
+
+  it('changes an own conversation and keeps its city', async () => {
+    vi.mocked(api.loadThread).mockResolvedValue(
+      thread('one', { ...content('one', true), ...LVIV })
+    );
+    open('/one/edit');
+    const field = await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'New title');
+    expect(screen.queryByRole('radio', { name: 'Everyone' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.editThread).toHaveBeenCalledWith(
+        'one',
+        expect.objectContaining({
+          title: 'New title',
+          place: expect.objectContaining({ id: 7, name: 'Lviv' }) as unknown
+        })
+      )
+    );
+  });
+
+  it('does not open for the words of others', async () => {
+    open('/one/edit');
+    expect(await screen.findByText('This conversation is not available')).toBeVisible();
+  });
+});

@@ -2,12 +2,14 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Avatar, Button, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
 import { ACCOUNT_PATH, SETTINGS_PATH, type SignedIn } from '../../api/account';
+import { FORUM_PATH } from '../../api/forum';
 import { FRIENDS_PATH } from '../../api/people';
 import { useAccount, useSignIn } from '../../hooks/useAccount';
 import { useConnections } from '../../hooks/usePeople';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { isForumEnabled } from '../../lib/accounts';
 import { isPushEnabled } from '../../lib/push';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { Icon } from '../Icon/Icon';
@@ -83,6 +85,9 @@ function useSections(me: string) {
   return [
     { to: ACCOUNT_PATH, label: text.profileTitle, icon: 'user', badge: 0 },
     { to: FRIENDS_PATH, label: text.friendsTitle, icon: 'users', badge: requests },
+    ...(isForumEnabled()
+      ? [{ to: FORUM_PATH, label: text.forumTitle, icon: 'chat', badge: 0 } as const]
+      : []),
     { to: SETTINGS_PATH, label: text.settings.title, icon: 'settings', badge: 0 }
   ] as const;
 }
@@ -125,7 +130,8 @@ function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
             <li key={section.to}>
               <NavLink
                 to={section.to}
-                end
+                // A conversation is still the forum; the profile is not every account page.
+                end={section.to !== FORUM_PATH}
                 className={classNames(
                   'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
                   FOCUS_RING
@@ -156,12 +162,14 @@ function AccountTabBar({ me }: AccountTabBarProps): ReactElement {
       // The layout makes room for it under the footer.
       data-tab-bar
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] font-sans">
-      <ul className="mx-auto grid max-w-120 grid-cols-3">
+      <ul className="mx-auto flex max-w-120">
         {sections.map(section => (
-          <li key={section.to}>
+          // As wide as its word needs: "Налаштування" doesn't fit a quarter of 320 px.
+          <li key={section.to} className="flex-auto">
             <NavLink
               to={section.to}
-              end
+              // A conversation is still the forum; the profile is not every account page.
+              end={section.to !== FORUM_PATH}
               className={classNames(
                 'flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-text-secondary aria-[current=page]:font-medium aria-[current=page]:text-text',
                 FOCUS_RING
@@ -184,11 +192,19 @@ interface AccountFrameProps {
   lead: string;
   /** Room for two columns of cards, as on the friends page. */
   wide?: boolean;
+  /** Instead of the title, the text under it and the person's own name on phones. */
+  header?: ReactNode;
   children: (account: SignedIn) => ReactNode;
 }
 
 /** The frame of the account pages: they all need a signed-in person, and offer to sign in. */
-export function AccountFrame({ title, lead, wide, children }: AccountFrameProps): ReactElement {
+export function AccountFrame({
+  title,
+  lead,
+  wide,
+  header,
+  children
+}: AccountFrameProps): ReactElement {
   const text = usePageT().account;
   const { data: account, isPending, isError, refetch } = useAccount();
   const isWide = useMediaQuery(WIDE_QUERY);
@@ -199,16 +215,18 @@ export function AccountFrame({ title, lead, wide, children }: AccountFrameProps)
         {/* One of them, so that there is one section menu and one "Sign out". */}
         {isWide && <AccountSidebar account={account} />}
         <div className={classNames('grid content-start gap-6', !wide && 'max-w-170')}>
-          {!isWide && (
+          {!isWide && header === undefined && (
             <AccountIdentity
               account={account}
               className="rounded-lg border border-border bg-card p-3"
             />
           )}
-          <div className="grid gap-3">
-            <h1 className="text-2xl wrap-break-word hyphens-auto">{title}</h1>
-            <p className="text-pretty text-text-secondary">{lead}</p>
-          </div>
+          {header ?? (
+            <div className="grid gap-3">
+              <h1 className="text-2xl wrap-break-word hyphens-auto">{title}</h1>
+              <p className="text-pretty text-text-secondary">{lead}</p>
+            </div>
+          )}
           <StatusNotice access={account.access} />
           {children(account)}
         </div>

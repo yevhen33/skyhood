@@ -24,6 +24,11 @@ export const geocodingResultSchema = z.object({
   timezone: z.optional(z.string())
 });
 
+const cityWeatherSchema = z.object({
+  current: z.object({ temperature_2m: nullableNumber, weather_code: nullableNumber })
+});
+export const cityWeatherResponseSchema = z.union([z.array(cityWeatherSchema), cityWeatherSchema]);
+
 const cityTemperatureSchema = z.object({ current: z.object({ temperature_2m: nullableNumber }) });
 
 /** One object for a single city, an array for several. */

@@ -16,7 +16,10 @@ const ERROR_CODES = {
   username_required: 'usernameRequired',
   account_not_active: 'notActive',
   too_many_requests: 'tooMany',
-  invalid_report: 'failed'
+  invalid_report: 'failed',
+  not_found: 'gone',
+  not_friends: 'notFriends',
+  hidden_by_moderator: 'hidden'
 } as const;
 
 export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -39,7 +42,8 @@ interface Result {
   status: number;
 }
 
-function unwrap({ data, error, status }: Result): unknown {
+/** The data of an answer, or the error in it. */
+export function unwrap({ data, error, status }: Result): unknown {
   if (error) throw new PeopleError(status, error.message);
   // The request itself succeeded, so the refusal has no status of its own.
   if (typeof data === 'string' && Object.hasOwn(ERROR_CODES, data)) {

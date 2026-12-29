@@ -371,6 +371,7 @@ export const enPages = {
       orange: 'Orange'
     },
     friendsTitle: 'Friends',
+    forumTitle: 'Forum',
     displayName: 'Name',
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
@@ -480,6 +481,80 @@ export const enPages = {
     cancel: 'Cancel'
   },
 
+  forum: {
+    meta: { title: 'Forum', description: 'Conversations of people who use Skyhood.' },
+    title: 'Forum',
+    lead: 'Ask for advice or tell others about the weather where you are.',
+    loading: 'Loading the forum…',
+    scopesTitle: 'Whose conversations',
+    scopes: { all: 'All', friends: 'From friends', mine: 'Mine' },
+    topicsTitle: 'Topics',
+    allTopics: 'All topics',
+    topics: { weather: 'Weather', travel: 'Travel', garden: 'Garden', skyhood: 'About Skyhood' },
+    weekTitle: 'Discussed this week',
+    ask: 'What would you like to talk about?',
+    write: 'Write',
+    empty: {
+      title: 'It is quiet here',
+      all: 'Start the first conversation',
+      friends: 'Your friends have not started a conversation yet',
+      mine: 'You have not started a conversation yet'
+    },
+    showMore: 'Show more',
+    edited: 'edited',
+    hidden: 'Hidden by a moderator. Only you can see this.',
+    badges: { friends: 'For friends', invited: 'By invitation' },
+    like: 'Like',
+    hearts: (count: number) => `Like, ${count} ${count === 1 ? 'like' : 'likes'}`,
+    repliesCount: (count: number) => `${count} ${count === 1 ? 'reply' : 'replies'}`,
+    noReplies: 'No replies yet.',
+    moreReplies: (count: number) => `${count} more ${count === 1 ? 'reply' : 'replies'}`,
+    yourReply: 'Your reply',
+    replyLabel: 'Text',
+    reply: 'Reply',
+    replyTo: (name: string) => `Reply to ${name}`,
+    replyBy: (name: string) => `Reply by ${name}`,
+    replySent: 'Your reply is published.',
+    editReply: 'Edit the reply',
+    send: 'Send',
+    save: 'Save',
+    publish: 'Publish',
+    more: (name: string) => `More, by ${name}`,
+    edit: 'Edit',
+    delete: 'Delete',
+    deleteTitle: { thread: 'Delete the conversation?', reply: 'Delete the reply?' },
+    deleteText: {
+      thread: 'All replies in it are deleted too. This cannot be undone.',
+      reply: 'This cannot be undone.'
+    },
+    goneTitle: 'This conversation is not available',
+    goneText: 'It was deleted, or it is only for some people.',
+    newThread: 'New conversation',
+    editThread: 'Edit the conversation',
+    backToThread: 'Back to the conversation',
+    fields: { title: 'Title', body: 'Text', topic: 'Topic', audience: 'Who can see it' },
+    audiences: { everyone: 'Everyone', friends: 'Friends', invited: 'By invitation' },
+    noFriends: 'You have no friends to invite yet.',
+    city: {
+      title: 'City with its weather',
+      add: 'Add a city',
+      label: 'City name',
+      none: 'Nothing found',
+      remove: 'Remove the city'
+    },
+    errors: {
+      titleShort: 'Write a title, at least 3 characters',
+      bodyEmpty: 'Write something',
+      tooLong: 'This is too long',
+      topicRequired: 'Choose a topic',
+      invitedEmpty: 'Choose at least one friend'
+    },
+    username: {
+      title: 'Choose a username first',
+      text: 'It shows others who wrote.',
+      link: 'Open the profile'
+    }
+  },
   friends: {
     requestsCount: (count: number) =>
       count === 1 ? '1 friend request' : `${count} friend requests`,
@@ -542,6 +617,7 @@ export const enPages = {
         inappropriate: 'Offensive name',
         other: 'Something else'
       },
+      inappropriateContent: 'Offensive content',
       reasonRequired: 'Choose what happened',
       details: 'Details',
       detailsHint: 'Optional, up to 500 characters. Do not include personal data.',
@@ -563,6 +639,9 @@ export const enPages = {
       }
     },
     errors: {
+      gone: 'This is not available any more. It may have been deleted.',
+      notFriends: 'Only friends can be invited. Check the list and try again.',
+      hidden: 'A moderator has hidden this conversation, so it cannot go on.',
       notFound: 'This person is not available. The profile may be hidden or deleted.',
       usernameRequired: 'Choose a username in your profile first, so that people see who asks.',
       notActive: 'Your account is suspended or blocked, so this is not available.',
@@ -608,6 +687,8 @@ export const enPages = {
       'You can block anyone and report them. Moderators read reports and may hide a name, suspend an account for a while or close it for good. In serious cases we act without a warning.',
       'If you think a decision was wrong, write to us through the feedback form on the About page.'
     ],
+    forum:
+      'On the forum you answer for what you write. Do not publish private data, other people’s work without permission, or anything illegal. Moderators can hide a conversation or a reply; they see only what was reported, not the rest of a private conversation.',
     leavingTitle: 'Leaving',
     leaving: [
       'You can delete your account in your account settings, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
@@ -685,6 +766,8 @@ export const enPages = {
       sync: 'If you turn on the sync of cities, we store your favorite cities (up to 12) with their order, and your units, to show them on your other devices. Recently viewed cities and your location are not stored. Turning the sync off deletes the copy.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
+      forum:
+        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Everyone allowed to see a conversation sees your name, username and avatar next to your words, whatever your profile settings say, except people you have blocked or hidden your profile from. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time. Deleting your account deletes all of it, with the replies in your conversations.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:

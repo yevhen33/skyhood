@@ -2,7 +2,7 @@ import { useEffect, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { Layout } from '../components/Layout/Layout';
 import HomePage from '../pages/HomePage/HomePage';
-import { isAccountsEnabled } from '../lib/accounts';
+import { isAccountsEnabled, isForumEnabled } from '../lib/accounts';
 import { lazyModule } from '../lib/lazyModule';
 import { prefetchLikelyRoutes, routeModules } from './routeModules';
 
@@ -15,6 +15,9 @@ const TermsPage = lazyModule(routeModules.terms);
 const AccountPage = lazyModule(routeModules.account);
 const SettingsPage = lazyModule(routeModules.accountSettings);
 const FriendsPage = lazyModule(routeModules.friends);
+const ForumPage = lazyModule(routeModules.forum);
+const ThreadPage = lazyModule(routeModules.forumThread);
+const ThreadFormPage = lazyModule(routeModules.forumForm);
 const UnsubscribePage = lazyModule(routeModules.unsubscribe);
 const NotFoundPage = lazyModule(routeModules.notFound);
 
@@ -36,6 +39,14 @@ export function AppRoutes(): ReactElement {
             <Route index element={<AccountPage />} />
             <Route path="friends" element={<FriendsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            {isForumEnabled() && (
+              <Route path="forum">
+                <Route index element={<ForumPage />} />
+                <Route path="new" element={<ThreadFormPage />} />
+                <Route path=":id" element={<ThreadPage />} />
+                <Route path=":id/edit" element={<ThreadFormPage />} />
+              </Route>
+            )}
           </Route>
         )}
         {isAccountsEnabled() && <Route path="unsubscribe" element={<UnsubscribePage />} />}

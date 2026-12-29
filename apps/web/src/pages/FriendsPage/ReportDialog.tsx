@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod/mini';
 import { Button, Checkbox, Dialog, RadioPills, TextArea } from '@skyhood/ui';
+import type { ContentKind } from '../../api/forum';
 import { REPORT_REASONS } from '../../api/people';
 import { useReportPerson } from '../../hooks/usePeople';
 import { usePageT } from '../../i18n/pages';
@@ -22,14 +23,21 @@ const reportSchema = z.object({
 type ReportValues = z.output<typeof reportSchema>;
 type ReportInput = z.input<typeof reportSchema>;
 
+/** Something the person wrote, reported instead of the person. */
+export interface ReportedContent {
+  kind: ContentKind;
+  id: string;
+}
+
 interface ReportFormProps {
   me: string;
   person: Person;
+  content?: ReportedContent;
   isBlocked: boolean;
   onClose: () => void;
 }
 
-function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactElement {
+function ReportForm({ me, person, content, isBlocked, onClose }: ReportFormProps): ReactElement {
   const t = usePageT();
   const text = t.friends.report;
   const report = useReportPerson(me);
@@ -64,14 +72,21 @@ function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactE
       noValidate
       onSubmit={handleSubmit(values => {
         if (values.block) endChatWith(person.id);
-        report.mutate({ person: person.id, ...values });
+        report.mutate({ person: person.id, content, ...values });
       })}>
       <p className="text-text-secondary">{text.text}</p>
       <RadioPills
         label={text.reason}
         required
         error={errorText(errors.reason?.message)}
-        options={REPORT_REASONS.map(value => ({ value, label: text.reasons[value] }))}
+        options={REPORT_REASONS.filter(value => !content || value !== 'impersonation').map(
+          value => ({
+            value,
+            // Of a text it says something else than of a name.
+            label:
+              content && value === 'inappropriate' ? text.inappropriateContent : text.reasons[value]
+          })
+        )}
         inputProps={register('reason')}
       />
       <TextArea
@@ -95,12 +110,19 @@ function ReportForm({ me, person, isBlocked, onClose }: ReportFormProps): ReactE
 interface ReportDialogProps {
   me: string;
   person: Person | undefined;
+  content?: ReportedContent;
   /** Already blocked: the form doesn't offer it again. */
   isBlocked: boolean;
   onClose: () => void;
 }
 
-export function ReportDialog({ me, person, isBlocked, onClose }: ReportDialogProps): ReactElement {
+export function ReportDialog({
+  me,
+  person,
+  content,
+  isBlocked,
+  onClose
+}: ReportDialogProps): ReactElement {
   const t = usePageT();
   return (
     <Dialog
@@ -111,9 +133,10 @@ export function ReportDialog({ me, person, isBlocked, onClose }: ReportDialogPro
       {/* A new form for each person. */}
       {person && (
         <ReportForm
-          key={person.id}
+          key={content?.id ?? person.id}
           me={me}
           person={person}
+          content={content}
           isBlocked={isBlocked}
           onClose={onClose}
         />

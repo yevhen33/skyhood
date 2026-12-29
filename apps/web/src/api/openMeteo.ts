@@ -266,6 +266,33 @@ export async function getForecast(
   return toForecast(data);
 }
 
+export interface CityWeather {
+  temperature: number | null;
+  weatherCode: number | null;
+}
+
+/** The weather right now in several cities, in their order. */
+export async function getCurrentWeather(
+  places: Pick<Place, 'latitude' | 'longitude'>[],
+  unit: TemperatureUnit,
+  signal?: AbortSignal
+): Promise<CityWeather[]> {
+  const data = await fetchJson(
+    buildUrl(FORECAST_URL, {
+      latitude: places.map(place => place.latitude).join(','),
+      longitude: places.map(place => place.longitude).join(','),
+      current: 'temperature_2m,weather_code',
+      temperature_unit: unit
+    }),
+    schemas => schemas.cityWeatherResponseSchema,
+    signal
+  );
+  return (Array.isArray(data) ? data : [data]).map(({ current }) => ({
+    temperature: current.temperature_2m,
+    weatherCode: current.weather_code
+  }));
+}
+
 /** Current temperatures of several places, in the same order, with a single request. */
 export async function getCurrentTemperatures(
   places: Pick<Place, 'latitude' | 'longitude'>[],

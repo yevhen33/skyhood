@@ -75,6 +75,9 @@ const PATHS = {
   play: <path d="M8 5.5v13L18.5 12Z" fill="currentColor" />,
   pause: <path d="M8.500 6v12M15.500 6v12" strokeWidth={3} />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  heart: (
+    <path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20Z" />
+  ),
   shield: <path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6Z" />,
   gauge: <path d="M4.6 18a9 9 0 1 1 14.8 0M12 14l3.5-4.5" />,
   eye: (

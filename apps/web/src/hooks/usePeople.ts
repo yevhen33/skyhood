@@ -7,6 +7,7 @@ import {
   type PeopleAction,
   type ReportReason
 } from '../api/people';
+import { reportContent, type ContentKind } from '../api/forum';
 import { reportError } from '../lib/monitoring';
 import { isUnexpectedQueryError } from '../app/queryClient';
 
@@ -48,6 +49,8 @@ export function useChangeConnection(me: string) {
 
 export interface Report {
   person: string;
+  /** What they wrote on the forum; without it the report is about the person. */
+  content?: { kind: ContentKind; id: string };
   reason: ReportReason;
   details: string;
   block: boolean;
@@ -56,8 +59,9 @@ export interface Report {
 export function useReportPerson(me: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ person, reason, details, block }: Report) => {
-      await reportPerson(person, reason, details);
+    mutationFn: async ({ person, content, reason, details, block }: Report) => {
+      if (content) await reportContent(content.kind, content.id, reason, details);
+      else await reportPerson(person, reason, details);
       if (block) await changeConnection('block', me, person);
     },
     onError: error => {

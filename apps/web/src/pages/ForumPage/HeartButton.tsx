@@ -1,0 +1,35 @@
+import type { ReactElement } from 'react';
+import { buttonClassName, classNames } from '@skyhood/ui';
+import type { ContentKind } from '../../api/forum';
+import { Icon } from '../../components/Icon/Icon';
+import { useHeart } from '../../hooks/useForum';
+import { usePageT } from '../../i18n/pages';
+
+interface HeartButtonProps {
+  kind: ContentKind;
+  content: { id: string; hearts: number; hearted: boolean };
+}
+
+export function HeartButton({ kind, content }: HeartButtonProps): ReactElement {
+  const text = usePageT().forum;
+  const heart = useHeart(kind, content.id);
+  return (
+    <button
+      type="button"
+      aria-pressed={content.hearted}
+      aria-label={text.hearts(content.hearts)}
+      title={text.like}
+      // Not `disabled`: the button would lose the focus after every click.
+      aria-disabled={heart.isPending}
+      onClick={() => {
+        if (!heart.isPending) heart.mutate(!content.hearted);
+      }}
+      className={buttonClassName(
+        'text',
+        classNames('-ml-3', content.hearted ? 'text-danger!' : 'text-text-secondary!')
+      )}>
+      <Icon name="heart" size={20} fill={content.hearted ? 'currentColor' : 'none'} />
+      {content.hearts > 0 && content.hearts}
+    </button>
+  );
+}
