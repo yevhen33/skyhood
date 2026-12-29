@@ -1,22 +1,24 @@
 import { useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { CARD, classNames, FOCUS_RING } from '@skyhood/ui';
-import { FORUM_PATH, threadPath } from '../../api/forum';
-import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
+import { FORUM_PATH, threadPath } from '../../config/forumPaths';
+import { useAccount } from '../../hooks/useAccount';
 import { useThread, useThreadWeather } from '../../hooks/useForum';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
 import { isGone, isNotActive, peopleErrorText } from '../FriendsPage/peopleErrorText';
 import { BackLink } from './BackLink';
 import { ContentMenu } from './ContentMenu';
+import { ForumFrame, SignInCard } from './ForumFrame';
 import { Replies } from './Replies';
 import { ReplyDialog, type ReplyTarget } from './ReplyDialog';
 import { ThreadCard } from './ThreadCard';
 import { UsernameNotice } from './UsernameNotice';
 
 interface ThreadProps {
-  me: string;
+  /** Null for a guest. */
+  me: string | null;
   id: string;
   hasUsername: boolean;
 }
@@ -62,16 +64,18 @@ function Thread({ me, id, hasUsername }: ThreadProps): ReactElement | null {
         weather={thread.place_id === null ? undefined : weather.get(thread.place_id)}
         isOpen
         menu={
-          <ContentMenu
-            me={me}
-            kind="thread"
-            content={thread}
-            onEdit={() => void navigate(`${threadPath(id)}/edit`)}
-            onDeleted={() => void navigate(FORUM_PATH, { replace: true })}
-          />
+          me !== null && (
+            <ContentMenu
+              me={me}
+              kind="thread"
+              content={thread}
+              onEdit={() => void navigate(`${threadPath(id)}/edit`)}
+              onDeleted={() => void navigate(FORUM_PATH, { replace: true })}
+            />
+          )
         }
       />
-      {!hasUsername && <UsernameNotice />}
+      {me !== null && !hasUsername && <UsernameNotice />}
       {canWrite && (
         <button
           type="button"
@@ -89,8 +93,10 @@ function Thread({ me, id, hasUsername }: ThreadProps): ReactElement | null {
         {wasSent && text.replySent}
       </p>
       <Replies me={me} thread={id} count={thread.replies} onWrite={canWrite ? write : undefined} />
+      {me === null && <SignInCard text={text.guest.reply} />}
       <ReplyDialog
         thread={id}
+        isPublic={thread.audience === 'everyone'}
         target={target}
         onClose={() => setTarget(undefined)}
         onSaved={saved => {
@@ -103,25 +109,30 @@ function Thread({ me, id, hasUsername }: ThreadProps): ReactElement | null {
   );
 }
 
+const DESCRIPTION_LENGTH = 160;
+
 export default function ThreadPage(): ReactElement {
   const text = usePageT().forum;
   const { id = '' } = useParams();
-  // Never the title of the conversation: it would stay in the history of a shared computer.
-  usePageMeta(text.meta.title, text.meta.description, { noIndex: true });
+  const { data: account } = useAccount();
+  const { data: thread } = useThread(id, { enabled: account !== undefined });
+  // Never the title of one that isn't for everyone: it would stay in the history of a shared computer.
+  const open = thread?.audience === 'everyone' && !thread.hidden ? thread : undefined;
+  usePageMeta(
+    open?.title ?? text.meta.title,
+    open?.body.replace(/\s+/g, ' ').slice(0, DESCRIPTION_LENGTH) ?? text.meta.description,
+    { noIndex: open === undefined }
+  );
   return (
-    <AccountFrame
-      title={text.title}
-      lead={text.lead}
-      wide
-      header={<BackLink to={FORUM_PATH} label={text.title} />}>
+    <ForumFrame header={<BackLink to={FORUM_PATH} label={text.title} />}>
       {account => (
         <Thread
-          key={`${account.id} ${id}`}
-          me={account.id}
+          key={`${account?.id} ${id}`}
+          me={account?.id ?? null}
           id={id}
-          hasUsername={account.profile.username !== null}
+          hasUsername={typeof account?.profile.username === 'string'}
         />
       )}
-    </AccountFrame>
+    </ForumFrame>
   );
 }

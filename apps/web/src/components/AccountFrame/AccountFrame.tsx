@@ -1,54 +1,21 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
-import { Avatar, Button, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
-import { ACCOUNT_PATH, SETTINGS_PATH, type SignedIn } from '../../api/account';
-import { FORUM_PATH } from '../../api/forum';
+import { NavLink } from 'react-router';
+import { Avatar, CARD, classNames, FOCUS_RING } from '@skyhood/ui';
+import { ACCOUNT_PATH, SETTINGS_PATH, type SignedIn, type SignedOut } from '../../api/account';
 import { FRIENDS_PATH } from '../../api/people';
-import { useAccount, useSignIn } from '../../hooks/useAccount';
+import { FORUM_PATH } from '../../config/forumPaths';
+import { useAccount } from '../../hooks/useAccount';
 import { useConnections } from '../../hooks/usePeople';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { isForumEnabled } from '../../lib/accounts';
-import { isPushEnabled } from '../../lib/push';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { Icon } from '../Icon/Icon';
 import { Notice } from '../Notice/Notice';
 import { TextPage } from '../TextPage/TextPage';
+import { SignIn } from './SignIn';
 import { SignOutButton } from './SignOutButton';
-
-function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
-  const text = usePageT().account;
-  const signIn = useSignIn();
-  // An invite link has to survive the trip to Google.
-  const { pathname, search } = useLocation();
-  // After a success the browser is already on its way to Google.
-  const isLeaving = signIn.isPending || signIn.isSuccess;
-  return (
-    <section className={classNames(CARD, 'grid justify-items-start gap-4 p-5 md:p-8')}>
-      {isPushEnabled() && <p>{text.alerts.benefit}</p>}
-      <p className="text-text-secondary">
-        {text.signInText}{' '}
-        <Link to="/privacy" className={TEXT_LINK}>
-          {text.privacyLink}
-        </Link>
-      </p>
-      <p className="text-text-secondary">
-        {text.termsBefore}
-        <Link to="/terms" className={TEXT_LINK}>
-          {text.termsLink}
-        </Link>
-        {text.termsAfter}
-      </p>
-      <Button disabled={isLeaving} onClick={() => signIn.mutate(pathname + search)}>
-        {text.signIn}
-      </Button>
-      <p role="status" className="text-sm text-danger empty:sr-only">
-        {!isLeaving && (signIn.isError || signInFailed) && text.signInFailed}
-      </p>
-    </section>
-  );
-}
 
 function StatusNotice({ access }: Pick<SignedIn, 'access'>): ReactElement | null {
   const text = usePageT().account;
@@ -195,6 +162,8 @@ interface AccountFrameProps {
   /** Instead of the title, the text under it and the person's own name on phones. */
   header?: ReactNode;
   children: (account: SignedIn) => ReactNode;
+  /** Instead of the offer to sign in, where a page has something for people without an account. */
+  guest?: (account: SignedOut) => ReactNode;
 }
 
 /** The frame of the account pages: they all need a signed-in person, and offer to sign in. */
@@ -203,7 +172,8 @@ export function AccountFrame({
   lead,
   wide,
   header,
-  children
+  children,
+  guest
 }: AccountFrameProps): ReactElement {
   const text = usePageT().account;
   const { data: account, isPending, isError, refetch } = useAccount();
@@ -235,9 +205,15 @@ export function AccountFrame({
     );
   }
 
+  if (account && guest) return <>{guest(account)}</>;
+
   return (
     <TextPage title={title} lead={lead}>
-      {account && <SignIn signInFailed={account.signInFailed} />}
+      {account && (
+        <section className={classNames(CARD, 'p-5 md:p-8')}>
+          <SignIn signInFailed={account.signInFailed} />
+        </section>
+      )}
       {isPending && (
         <p role="status" className="text-text-muted">
           {text.loading}

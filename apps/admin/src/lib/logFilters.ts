@@ -14,7 +14,12 @@ export const LOG_ACTIONS = [
   'hide_news',
   'unhide_news',
   'pin_news',
-  'unpin_news'
+  'unpin_news',
+  'open_section',
+  'rename_section',
+  'close_section',
+  'reopen_section',
+  'decline_section'
 ] as const;
 export type LogAction = (typeof LOG_ACTIONS)[number];
 

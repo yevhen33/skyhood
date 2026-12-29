@@ -3,9 +3,8 @@ import { Avatar } from '@skyhood/ui';
 import { useNow } from '../../hooks/useNow';
 import { useLanguage, useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
-import { authorOf, type ForumAuthor, type ForumReply } from '../../lib/forumSchema';
+import { authorName, type ForumAuthor, type ForumReply } from '../../lib/forumSchema';
 import { formatTimeAgo } from '../../lib/format';
-import { personName } from '../../lib/peopleSchema';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -27,7 +26,7 @@ export function AuthorLine({ content, before, children }: AuthorLineProps): Reac
   const time = isRecent
     ? formatTimeAgo(written.getTime(), now.getTime(), t)
     : written.toLocaleDateString(language, { dateStyle: 'medium' });
-  const name = personName(authorOf(content));
+  const name = authorName(content, text.nameless);
   return (
     <div className="flex items-center gap-3">
       <Avatar value={content.avatar} name={name} />

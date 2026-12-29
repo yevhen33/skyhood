@@ -16,6 +16,12 @@ const PATHS = {
       <path d="M5 4h12l-2.2 4L17 12H5" />
     </>
   ),
+  sections: (
+    <>
+      <path d="M4 5h12v9H9l-3.5 3v-3H4z" />
+      <path d="M19 9h1.5v8H19v2.5L16 17h-4" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8" r="3.4" />

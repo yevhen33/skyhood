@@ -43,12 +43,39 @@ export const uk: Messages = {
     skipToContent: 'Перейти до вмісту',
     mainNav: 'Основна навігація',
     footerNav: 'Навігація внизу сторінки',
-    nav: { news: 'Новини', about: 'Про проєкт' },
-    copyright: (year: number) => `Skyhood © ${year}`,
+    nav: { home: 'Погода', news: 'Новини', forum: 'Форум', about: 'Про проєкт' },
+    copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Конфіденційність',
     terms: 'Умови',
     weatherDataBy: 'Дані про погоду:',
-    placesDataBy: 'місця:'
+    placesDataBy: 'місця:',
+    footer: {
+      warnings: 'Дізнавайтеся про негоду заздалегідь',
+      join: 'Створити акаунт',
+      setUp: 'Налаштувати попередження',
+      warningsText: 'Попередження для ваших міст. Безкоштовно, вимикаються будь-коли.',
+      ideaTitle: 'Знайшли помилку чи маєте ідею?',
+      ideaText: 'Повідомлення надійде прямо автору.',
+      write: 'Написати',
+      citiesTitle: 'Погода в містах',
+      // In the order of FOOTER_CITIES.
+      cities: [
+        'Київ',
+        'Кишинів',
+        'Париж',
+        'Мадрид',
+        'Нью-Йорк',
+        'Стамбул',
+        'Рим',
+        'Мехіко',
+        'Лондон',
+        'Берлін',
+        'Афіни',
+        'Токіо'
+      ],
+      sections: { weather: 'Погода', travel: 'Подорожі', skyhood: 'Про Skyhood' },
+      source: 'Вихідний код'
+    }
   },
 
   language: {

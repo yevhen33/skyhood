@@ -1,16 +1,20 @@
-import { FORUM_PATH } from '../../api/forum';
-import { SCOPES, TOPICS, type Scope, type Topic } from '../../lib/forumSchema';
+import { FORUM_PATH } from '../../config/forumPaths';
+import { SCOPES, type Scope } from '../../lib/forumSchema';
 
 export interface FeedFilter {
   scope: Scope;
-  topic: Topic | null;
+  /** The address of a section. */
+  topic: string | null;
 }
+
+const SECTION = /^[a-z0-9-]{1,44}$/;
 
 /** The filter is in the address, so that "Back" from a conversation returns to the same list. */
 export function parseFilter(params: URLSearchParams): FeedFilter {
+  const topic = params.get('topic');
   return {
     scope: SCOPES.find(scope => scope === params.get('scope')) ?? 'all',
-    topic: TOPICS.find(topic => topic === params.get('topic')) ?? null
+    topic: topic && SECTION.test(topic) ? topic : null
   };
 }
 

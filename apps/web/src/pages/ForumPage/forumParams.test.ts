@@ -2,14 +2,14 @@ import { filterPath, parseFilter } from './forumParams';
 
 describe('the filter in the address', () => {
   it.each([
-    ['', { scope: 'all', topic: null }, '/account/forum'],
-    ['scope=mine', { scope: 'mine', topic: null }, '/account/forum?scope=mine'],
+    ['', { scope: 'all', topic: null }, '/forum'],
+    ['scope=mine', { scope: 'mine', topic: null }, '/forum?scope=mine'],
     [
-      'scope=friends&topic=garden',
-      { scope: 'friends', topic: 'garden' },
-      '/account/forum?scope=friends&topic=garden'
+      'scope=friends&topic=parties-2',
+      { scope: 'friends', topic: 'parties-2' },
+      '/forum?scope=friends&topic=parties-2'
     ],
-    ['scope=x&topic=y', { scope: 'all', topic: null }, '/account/forum']
+    ['scope=x&topic=Y%20z', { scope: 'all', topic: null }, '/forum']
   ])('%s', (query, filter, path) => {
     const parsed = parseFilter(new URLSearchParams(query));
     expect(parsed).toEqual(filter);

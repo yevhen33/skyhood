@@ -43,12 +43,39 @@ export const ru: Messages = {
     skipToContent: 'Перейти к содержимому',
     mainNav: 'Основная навигация',
     footerNav: 'Навигация внизу страницы',
-    nav: { news: 'Новости', about: 'О проекте' },
-    copyright: (year: number) => `Skyhood © ${year}`,
+    nav: { home: 'Погода', news: 'Новости', forum: 'Форум', about: 'О проекте' },
+    copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Конфиденциальность',
     terms: 'Условия',
     weatherDataBy: 'Данные о погоде:',
-    placesDataBy: 'места:'
+    placesDataBy: 'места:',
+    footer: {
+      warnings: 'Узнавайте о плохой погоде заранее',
+      join: 'Создать аккаунт',
+      setUp: 'Настроить предупреждения',
+      warningsText: 'Предупреждения для ваших городов. Бесплатно, отключаются в любой момент.',
+      ideaTitle: 'Нашли ошибку или есть идея?',
+      ideaText: 'Сообщение придёт прямо автору.',
+      write: 'Написать',
+      citiesTitle: 'Погода в городах',
+      // In the order of FOOTER_CITIES.
+      cities: [
+        'Киев',
+        'Кишинёв',
+        'Париж',
+        'Мадрид',
+        'Нью-Йорк',
+        'Стамбул',
+        'Рим',
+        'Мехико',
+        'Лондон',
+        'Берлин',
+        'Афины',
+        'Токио'
+      ],
+      sections: { weather: 'Погода', travel: 'Путешествия', skyhood: 'О Skyhood' },
+      source: 'Исходный код'
+    }
   },
 
   language: {

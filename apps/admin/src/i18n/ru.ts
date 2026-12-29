@@ -8,6 +8,7 @@ export const ru: Messages = {
   nav: {
     overview: 'Обзор',
     reports: 'Жалобы',
+    sections: 'Разделы форума',
     users: 'Пользователи',
     news: 'Новости',
     messages: 'Сообщения',
@@ -178,7 +179,12 @@ export const ru: Messages = {
       hide_news: (title: string) => `Новость скрыта: ${title}`,
       unhide_news: (title: string) => `Новость возвращена: ${title}`,
       pin_news: (title: string) => `Новость закреплена: ${title}`,
-      unpin_news: (title: string) => `Новость откреплена: ${title}`
+      unpin_news: (title: string) => `Новость откреплена: ${title}`,
+      open_section: (title: string) => `Открыт раздел: ${title}`,
+      rename_section: (title: string) => `Переименован раздел: ${title}`,
+      close_section: (title: string) => `Закрыт раздел: ${title}`,
+      reopen_section: (title: string) => `Снова открыт раздел: ${title}`,
+      decline_section: (title: string) => `Отклонён раздел: ${title}`
     },
     roleTitle: 'Роль',
     roleLead: 'Роли меняют только админы. Модератор не может действовать против админа.',
@@ -253,6 +259,42 @@ export const ru: Messages = {
     signupsDay: (day: string, count: string) => `${day}: ${count}`,
     open: 'Открыть'
   },
+  forumSections: {
+    lead: 'Люди предлагают разделы, а решает администратор. Раздел появляется на форуме после открытия.',
+    adminsOnly: 'О разделах решают только администраторы.',
+    tabsLabel: 'Разделы по состоянию',
+    tabs: { new: 'Новые', open: 'На форуме', declined: 'Отклонённые' },
+    newCount: (count: number) =>
+      plural('ru', count, {
+        one: `${count} новое предложение`,
+        few: `${count} новых предложения`,
+        other: `${count} новых предложений`
+      }),
+    empty: { new: 'Новых предложений нет.', declined: 'Отклонённых нет.' },
+    loadFailed: 'Разделы не загрузились. Перезагрузите страницу через минуту.',
+    same: (count: number) => `Просят о том же: ещё ${count}`,
+    names: { en: 'Название по-английски', uk: 'Название по-украински', ru: 'Название по-русски' },
+    answer: 'Ответ автору, если отклоняете',
+    answerHint: 'Автор увидит его среди своих тем.',
+    answered: 'Ответ',
+    open: 'Открыть раздел',
+    decline: 'Отклонить',
+    threads: (count: number) => `Тем: ${count}`,
+    closed: 'Закрыт',
+    add: 'Новый раздел',
+    rename: 'Переименовать',
+    renameTitle: (name: string) => `Переименовать «${name}»`,
+    save: 'Сохранить',
+    actions: { close: 'Закрыть', reopen: 'Открыть снова' },
+    confirm: {
+      close: (name: string) => `Закрыть «${name}»?`,
+      reopen: (name: string) => `Снова открыть «${name}»?`
+    },
+    effects: {
+      close: 'Начать там новую тему будет нельзя. Те, что есть, можно будет читать.',
+      reopen: 'Раздел снова будет на форуме, и в нём можно будет писать.'
+    }
+  },
   inbox: {
     lead: 'Отзывы и идеи из форм на сайте. Видят только админы. Сообщение удаляется через 90 дней после получения, если его не сохранить.',
     adminsOnly: 'Сообщения читают только админы: в них есть адреса почты.',
@@ -321,7 +363,12 @@ export const ru: Messages = {
       hide_news: 'Новость скрыта',
       unhide_news: 'Новость возвращена',
       pin_news: 'Новость закреплена',
-      unpin_news: 'Новость откреплена'
+      unpin_news: 'Новость откреплена',
+      open_section: 'Раздел открыт',
+      rename_section: 'Раздел переименован',
+      close_section: 'Раздел закрыт',
+      reopen_section: 'Раздел снова открыт',
+      decline_section: 'Раздел отклонён'
     },
     columns: {
       when: 'Когда',
@@ -396,6 +443,11 @@ export const ru: Messages = {
     test_first:
       'Сначала отправьте себе пробное письмо именно с этими текстами и дождитесь всех трёх.',
     no_subscribers: 'Новости ещё никто не включил.',
+    invalid_section_names: 'Нужно название на каждом языке, от 2 до 40 символов.',
+    section_exists: 'Раздел с одним из этих названий уже есть.',
+    section_not_found: 'Этот раздел изменился. Перезагрузите страницу.',
+    suggestion_not_found:
+      'На это предложение уже ответили или его отозвали. Перезагрузите страницу.',
     failed: 'Не получилось. Попробуйте через минуту.'
   }
 };

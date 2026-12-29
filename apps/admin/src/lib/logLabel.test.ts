@@ -32,6 +32,10 @@ describe('logLabel', () => {
       'Closed reports: Hide what was written'
     ],
     [{ action: 'show_content', details: {} }, 'Showed hidden forum content again'],
+    [
+      { action: 'open_section', details: { title: 'Parties', section: 'parties' } },
+      'Opened the section: Parties'
+    ],
     [{ action: 'ban', details: {} }, 'Banned'],
     [{ action: 'something_new', details: {} }, 'something_new']
   ])('%o → %s', (entry, expected) => {

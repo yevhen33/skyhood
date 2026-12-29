@@ -39,14 +39,14 @@ export function AppRoutes(): ReactElement {
             <Route index element={<AccountPage />} />
             <Route path="friends" element={<FriendsPage />} />
             <Route path="settings" element={<SettingsPage />} />
-            {isForumEnabled() && (
-              <Route path="forum">
-                <Route index element={<ForumPage />} />
-                <Route path="new" element={<ThreadFormPage />} />
-                <Route path=":id" element={<ThreadPage />} />
-                <Route path=":id/edit" element={<ThreadFormPage />} />
-              </Route>
-            )}
+          </Route>
+        )}
+        {isForumEnabled() && (
+          <Route path="forum">
+            <Route index element={<ForumPage />} />
+            <Route path="new" element={<ThreadFormPage />} />
+            <Route path=":id" element={<ThreadPage />} />
+            <Route path=":id/edit" element={<ThreadFormPage />} />
           </Route>
         )}
         {isAccountsEnabled() && <Route path="unsubscribe" element={<UnsubscribePage />} />}

@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
+import type { Language } from '../i18n/languages.js';
 
-export const TOPICS = ['weather', 'travel', 'garden', 'skyhood'] as const;
 export const AUDIENCES = ['everyone', 'friends', 'invited'] as const;
 export const SCOPES = ['all', 'friends', 'mine'] as const;
 
@@ -9,9 +9,12 @@ export const TITLE_LENGTH = { min: 3, max: 120 };
 export const MAX_THREAD_LENGTH = 5000;
 export const MAX_REPLY_LENGTH = 3000;
 export const MAX_INVITED = 50;
+export const SECTION_NAME_LENGTH = { min: 2, max: 40 };
+export const MAX_SECTION_DESCRIPTION = 500;
 
 const authorShape = {
-  author_id: z.string(),
+  // Without an account one sees neither this nor the username.
+  author_id: z.nullable(z.string()),
   username: z.nullable(z.string()),
   display_name: z.nullable(z.string()),
   avatar: z.nullable(z.string()),
@@ -32,7 +35,8 @@ const contentShape = {
 const threadSchema = z.object({
   ...contentShape,
   ...authorShape,
-  topic: z.enum(TOPICS),
+  /** The address of the section. */
+  topic: z.string(),
   title: z.string(),
   audience: z.enum(AUDIENCES),
   place_id: z.nullable(z.number()),
@@ -50,12 +54,34 @@ export const threadsSchema = z.array(threadSchema);
 export const repliesSchema = z.array(
   z.object({ ...contentShape, ...authorShape, parent_id: z.nullable(z.string()) })
 );
-export const topicCountsSchema = z.array(z.object({ topic: z.enum(TOPICS), threads: z.number() }));
+export const sectionsSchema = z.array(
+  z.object({
+    slug: z.string(),
+    name_en: z.string(),
+    name_uk: z.string(),
+    name_ru: z.string(),
+    /** Its conversations stay, but nothing new can be started. */
+    closed: z.boolean(),
+    /** How many of its conversations this person can read. */
+    threads: z.number()
+  })
+);
+export const suggestionsSchema = z.array(
+  z.object({
+    id: z.number(),
+    name: z.string(),
+    description: z.string(),
+    status: z.enum(['waiting', 'opened', 'declined']),
+    answer: z.nullable(z.string()),
+    section: z.nullable(z.string())
+  })
+);
 export const weekSchema = z.array(
   z.object({ id: z.string(), title: z.string(), replies: z.number() })
 );
 
-export type Topic = (typeof TOPICS)[number];
+export type ForumSection = z.output<typeof sectionsSchema>[number];
+export type Suggestion = z.output<typeof suggestionsSchema>[number];
 export type Audience = (typeof AUDIENCES)[number];
 export type Scope = (typeof SCOPES)[number];
 export type ForumThread = z.output<typeof threadsSchema>[number];
@@ -65,5 +91,17 @@ export type ForumAuthor = Pick<ForumReply, 'author_id' | 'username' | 'display_n
 
 /** The author in the shape of the people lists. */
 export function authorOf({ author_id, username, display_name, avatar }: ForumAuthor) {
-  return { id: author_id, username, display_name, avatar };
+  return { id: author_id ?? '', username, display_name, avatar };
+}
+
+/** Guests don't get the username of an author without a name. */
+export function authorName(
+  { display_name, username }: Pick<ForumAuthor, 'display_name' | 'username'>,
+  nameless: string
+): string {
+  return display_name ?? username ?? nameless;
+}
+
+export function sectionName(section: ForumSection, language: Language): string {
+  return section[`name_${language}`];
 }

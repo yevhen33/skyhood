@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon/Icon';
 import { useHeart } from '../../hooks/useForum';
 import { usePageT } from '../../i18n/pages';
 import { actionClassName } from './actionClass';
+import { useSignInPrompt } from './signInPrompt';
 
 interface HeartButtonProps {
   kind: ContentKind;
@@ -14,6 +15,7 @@ interface HeartButtonProps {
 export function HeartButton({ kind, content }: HeartButtonProps): ReactElement {
   const text = usePageT().forum;
   const heart = useHeart(kind, content.id);
+  const askToSignIn = useSignInPrompt();
   return (
     <button
       type="button"
@@ -23,7 +25,8 @@ export function HeartButton({ kind, content }: HeartButtonProps): ReactElement {
       // Not `disabled`: the button would lose the focus after every click.
       aria-disabled={heart.isPending}
       onClick={() => {
-        if (!heart.isPending) heart.mutate(!content.hearted);
+        if (askToSignIn) askToSignIn();
+        else if (!heart.isPending) heart.mutate(!content.hearted);
       }}
       className={classNames('-ml-3', actionClassName(content.hearted))}>
       <Icon name="heart" size={20} fill={content.hearted ? 'currentColor' : 'none'} />

@@ -515,15 +515,18 @@ export const enPages = {
   },
 
   forum: {
-    meta: { title: 'Forum', description: 'Conversations of people who use Skyhood.' },
+    meta: {
+      title: 'Weather and travel forum',
+      description:
+        'Questions and advice about the weather, trips and life in different cities, from people who live there.'
+    },
     title: 'Forum',
     lead: 'Ask for advice or tell others about the weather where you are.',
     loading: 'Loading the forum…',
     scopesTitle: 'Whose conversations',
     scopes: { all: 'All', friends: 'From friends', mine: 'Mine' },
-    topicsTitle: 'Topics',
-    allTopics: 'All topics',
-    topics: { weather: 'Weather', travel: 'Travel', garden: 'Garden', skyhood: 'About Skyhood' },
+    topicsTitle: 'Sections',
+    allTopics: 'All sections',
     weekTitle: 'Discussed this week',
     ask: 'What would you like to talk about?',
     write: 'Write',
@@ -566,9 +569,32 @@ export const enPages = {
     newThread: 'New conversation',
     editThread: 'Edit the conversation',
     backToThread: 'Back to the conversation',
-    fields: { title: 'Title', body: 'Text', topic: 'Topic', audience: 'Who can see it' },
+    fields: { title: 'Title', body: 'Text', topic: 'Section', audience: 'Who can see it' },
     audiences: { everyone: 'Everyone', friends: 'Friends', invited: 'By invitation' },
     noFriends: 'You have no friends to invite yet.',
+    guest: {
+      list: 'Everyone can read. To write, sign in.',
+      reply: 'Have something to say?',
+      signIn: 'Sign in'
+    },
+    // An author without a name; their username is only for people with an account.
+    nameless: 'Skyhood user',
+    publicThread: 'Everyone on the internet will see the conversation and the replies.',
+    publicReply: 'Everyone on the internet will see the reply.',
+    suggest: {
+      open: 'Suggest a section',
+      name: 'Name',
+      description: 'What is it about?',
+      hint: 'An admin will look at it. The answer appears in “Mine”.',
+      send: 'Send',
+      sent: 'Thank you! The suggestion is sent.',
+      nameLength: 'From 2 to 40 characters',
+      descriptionEmpty: 'Write a few words',
+      mine: 'Your sections',
+      status: { waiting: 'In review', opened: 'Open', declined: 'Declined' },
+      remove: { waiting: 'Take back', decided: 'Remove' },
+      removeLabel: (action: string, name: string) => `${action}: ${name}`
+    },
     city: {
       title: 'City with its weather',
       add: 'Add a city',
@@ -580,7 +606,7 @@ export const enPages = {
       titleShort: 'Write a title, at least 3 characters',
       bodyEmpty: 'Write something',
       tooLong: 'This is too long',
-      topicRequired: 'Choose a topic',
+      topicRequired: 'Choose a section',
       invitedEmpty: 'Choose at least one friend',
       invitedMany: 'You can invite up to 50 friends'
     },
@@ -675,6 +701,8 @@ export const enPages = {
     },
     errors: {
       gone: 'This is not available any more. It may have been deleted.',
+      sectionClosed: 'This section is closed. Choose another one.',
+      suggestionWaiting: 'Your last suggestion is still being reviewed.',
       notFriends: 'Only friends can be invited. Check the list and try again.',
       hidden: 'A moderator has hidden this conversation, so it cannot go on.',
       notFound: 'This person is not available. The profile may be hidden or deleted.',
@@ -688,7 +716,7 @@ export const enPages = {
     meta: page(STATIC_PAGES['/terms']),
     title: 'Terms of use',
     lead: 'Skyhood is a free weather app made by an independent developer. These are the rules for using it.',
-    updated: 'Last updated on 24 December 2026.',
+    updated: 'Last updated on 30 December 2026.',
     serviceTitle: 'What Skyhood is',
     service: [
       'Skyhood shows weather forecasts, air quality and news about natural events around the world. It is free, has no ads, and its code is open on GitHub.',
@@ -802,7 +830,7 @@ export const enPages = {
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       forum:
-        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Everyone allowed to see a conversation sees your name, username and avatar next to your words, whatever your profile settings say, except people you have blocked or hidden your profile from. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations.',
+        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Conversations “for everyone” and the replies in them are public: anyone on the internet can read them without an account, and search engines and AI services can index and copy them. People without an account see your name and avatar next to your words, but not your username or profile. People with an account also see your username, whatever your profile settings say, except people you have blocked or hidden your profile from; without signing in they can still read what is public. Conversations for friends and by invitation are seen only by those people. If you suggest a section, admins see your suggestion and username; the suggestion stays until you delete it or your account. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:

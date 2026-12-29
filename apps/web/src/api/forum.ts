@@ -1,29 +1,27 @@
 import {
   repliesSchema,
   threadsSchema,
-  topicCountsSchema,
+  sectionsSchema,
+  suggestionsSchema,
   weekSchema,
   type Audience,
   type ForumReply,
   type ForumThread,
   type Scope,
-  type Topic,
+  type ForumSection,
+  type Suggestion,
   type WeekThread
 } from '../lib/forumSchema';
 import type { Place } from './types';
 import { PeopleError, unwrap, type ReportReason } from './people';
 import { getSupabase } from './supabase';
 
-export const FORUM_PATH = '/account/forum';
-export const NEW_THREAD_PATH = `${FORUM_PATH}/new`;
 /** As many as the functions in supabase/migrations return at once. */
 export const THREADS_PER_PAGE = 20;
 export const REPLIES_PER_PAGE = 30;
 
 export type ContentKind = 'thread' | 'reply';
 export type ForumPlace = Place & { id: number };
-
-export const threadPath = (id: string): string => `${FORUM_PATH}/${id}`;
 
 /** Where the next page starts: after the last one of this page. */
 export interface Cursor {
@@ -33,7 +31,7 @@ export interface Cursor {
 
 export async function loadFeed(
   scope: Scope,
-  topic: Topic | null,
+  topic: string | null,
   before: Cursor | null
 ): Promise<ForumThread[]> {
   const supabase = await getSupabase();
@@ -73,10 +71,34 @@ export async function loadReplies(thread: string, after: Cursor | null): Promise
   );
 }
 
-export async function loadTopicCounts(): Promise<Partial<Record<Topic, number>>> {
+export async function loadSections(): Promise<ForumSection[]> {
   const supabase = await getSupabase();
-  const counts = topicCountsSchema.parse(unwrap(await supabase.rpc('forum_topics')));
-  return Object.fromEntries(counts.map(({ topic, threads }) => [topic, threads]));
+  return sectionsSchema.parse(unwrap(await supabase.rpc('forum_section_list')));
+}
+
+/** What this person has suggested, the newest first. An admin may read those of others as well. */
+export async function loadSuggestions(me: string): Promise<Suggestion[]> {
+  const supabase = await getSupabase();
+  return suggestionsSchema.parse(
+    unwrap(
+      await supabase
+        .from('forum_suggestions')
+        .select('id, name, description, status, answer, section')
+        .eq('author_id', me)
+        .order('id', { ascending: false })
+        .limit(20)
+    )
+  );
+}
+
+export async function suggestSection(name: string, description: string): Promise<void> {
+  const supabase = await getSupabase();
+  unwrap(await supabase.rpc('suggest_forum_section', { name, description }));
+}
+
+export async function deleteSuggestion(suggestion: number): Promise<void> {
+  const supabase = await getSupabase();
+  unwrap(await supabase.rpc('delete_forum_suggestion', { suggestion }));
 }
 
 export async function loadWeek(): Promise<WeekThread[]> {
@@ -91,7 +113,7 @@ export async function loadLostReplies(): Promise<ForumReply[]> {
 }
 
 export interface ThreadValues {
-  topic: Topic;
+  topic: string;
   title: string;
   body: string;
   place: ForumPlace | null;

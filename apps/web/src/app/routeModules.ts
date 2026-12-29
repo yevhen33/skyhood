@@ -54,7 +54,8 @@ const PATH_MODULES: Record<string, keyof typeof routeModules> = {
   '/about': 'about',
   '/privacy': 'privacy',
   '/terms': 'terms',
-  '/account': 'account'
+  '/account': 'account',
+  '/forum': 'forum'
 };
 
 export function prefetch(name: string, load: () => Promise<unknown>): void {

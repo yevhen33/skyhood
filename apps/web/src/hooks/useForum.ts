@@ -11,16 +11,19 @@ import {
   addReply,
   addThread,
   deleteContent,
+  deleteSuggestion,
   editReply,
   editThread,
   loadFeed,
   loadLostReplies,
   loadReplies,
   loadThread,
-  loadTopicCounts,
+  loadSections,
+  loadSuggestions,
   loadWeek,
   REPLIES_PER_PAGE,
   setHeart,
+  suggestSection,
   THREADS_PER_PAGE,
   type ContentKind,
   type Cursor,
@@ -29,7 +32,8 @@ import {
 } from '../api/forum';
 import { getCurrentWeather, type CityWeather } from '../api/openMeteo';
 import { isUnexpectedQueryError } from '../app/queryClient';
-import type { ForumReply, ForumThread, Scope, Topic } from '../lib/forumSchema';
+import { useLanguage } from '../i18n';
+import { sectionName, type ForumReply, type ForumThread, type Scope } from '../lib/forumSchema';
 import { reportError } from '../lib/monitoring';
 import { useUnits } from '../store/unitsStore';
 import { FORECAST_REFRESH_MS } from './queries';
@@ -46,7 +50,7 @@ const HEART_KEY = [...FORUM_KEY, 'heart'];
 
 const START: Cursor | null = null;
 
-export function useFeed(scope: Scope, topic: Topic | null) {
+export function useFeed(scope: Scope, topic: string | null) {
   return useInfiniteQuery({
     queryKey: [...FEED_KEY, scope, topic],
     queryFn: ({ pageParam }) => loadFeed(scope, topic, pageParam),
@@ -87,8 +91,32 @@ export function useReplies(thread: string) {
   });
 }
 
-export function useTopicCounts() {
-  return useQuery({ queryKey: [...FORUM_KEY, 'topics'], queryFn: loadTopicCounts });
+export function useSections() {
+  return useQuery({ queryKey: [...FORUM_KEY, 'sections'], queryFn: loadSections });
+}
+
+/** The name of a section by its address; undefined until the sections are there. */
+export function useSectionName(): (slug: string) => string | undefined {
+  const language = useLanguage();
+  const { data: sections } = useSections();
+  return slug => {
+    const section = sections?.find(section => section.slug === slug);
+    return section && sectionName(section, language);
+  };
+}
+
+export function useSuggestions(me: string) {
+  return useQuery({ queryKey: [...FORUM_KEY, 'suggestions'], queryFn: () => loadSuggestions(me) });
+}
+
+export function useSuggestSection() {
+  return useForumChange(({ name, description }: { name: string; description: string }) =>
+    suggestSection(name, description)
+  );
+}
+
+export function useDeleteSuggestion() {
+  return useForumChange((id: number) => deleteSuggestion(id));
 }
 
 export function useWeek() {

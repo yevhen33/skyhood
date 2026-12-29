@@ -72,7 +72,18 @@ function seoPlugin(): Plugin {
       if (!siteUrl) {
         this.warn('SITE_URL is not set: og:image, og:url and the sitemap are left out.');
       }
-      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(siteUrl) });
+      const hasSupabase = Boolean(
+        process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      );
+      const features = {
+        hasAccounts: hasSupabase && process.env.VITE_ACCOUNTS_HIDDEN !== 'true',
+        hasForum: hasSupabase && process.env.VITE_FORUM_HIDDEN !== 'true'
+      };
+      this.emitFile({
+        type: 'asset',
+        fileName: 'robots.txt',
+        source: robotsTxt(siteUrl, features.hasForum)
+      });
 
       const index = bundle['index.html'];
       if (index?.type !== 'asset' || typeof index.source !== 'string') {
@@ -81,13 +92,6 @@ function seoPlugin(): Plugin {
       for (const page of staticPages(index.source, siteUrl)) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
-      const features = {
-        hasAccounts: Boolean(
-          process.env.VITE_SUPABASE_URL &&
-          process.env.VITE_SUPABASE_PUBLISHABLE_KEY &&
-          process.env.VITE_ACCOUNTS_HIDDEN !== 'true'
-        )
-      };
       for (const page of botPages(index.source, siteUrl, features)) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
@@ -95,7 +99,7 @@ function seoPlugin(): Plugin {
       // a file, so people without JS must still learn what is missing.
       index.source = applyNoScript(
         index.source,
-        `<p>You need to enable JavaScript to run this app.</p>${homeText('en')}`
+        `<p>You need to enable JavaScript to run this app.</p>${homeText('en', features)}`
       );
       if (siteUrl) {
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(siteUrl) });

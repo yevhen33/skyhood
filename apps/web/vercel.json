@@ -62,6 +62,51 @@
       ],
       "destination": "/api/city-preview?page=news&lang=:lang"
     },
+    { "source": "/forum-sitemap.xml", "destination": "/api/city-preview?page=forum-sitemap" },
+    {
+      "source": "/forum",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=forum"
+    },
+    {
+      "source": "/:lang(uk|ru)/forum",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=forum&lang=:lang"
+    },
+    {
+      "source": "/forum/:id([0-9a-f-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=forum&thread=:id"
+    },
+    {
+      "source": "/:lang(uk|ru)/forum/:id([0-9a-f-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=forum&thread=:id&lang=:lang"
+    },
     { "source": "/uk", "destination": "/home.uk.html" },
     { "source": "/ru", "destination": "/home.ru.html" },
     { "source": "/uk/search", "destination": "/search.uk.html" },

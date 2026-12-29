@@ -233,10 +233,19 @@ describe('prerendered static pages', () => {
 });
 
 describe('pages for bots', () => {
-  const pages = (hasAccounts: boolean) =>
-    botPages(indexHtml, 'https://weather.example', { hasAccounts });
+  const pages = (hasAccounts: boolean, hasForum = false) =>
+    botPages(indexHtml, 'https://weather.example', { hasAccounts, hasForum });
   const text = (fileName: string, hasAccounts = true) =>
     pages(hasAccounts).find(item => item.fileName === fileName)?.source ?? '';
+
+  it('name the forum only where it is open', () => {
+    const home = (hasForum: boolean) =>
+      pages(true, hasForum).find(({ fileName }) => fileName === 'bots/home.uk.html')?.source;
+    expect(home(true)).toContain('<a href="/uk/forum">');
+    expect(home(false)).not.toContain('/forum');
+    expect(robotsTxt('https://weather.example', true)).toContain('/forum-sitemap.xml');
+    expect(robotsTxt('https://weather.example')).not.toContain('forum');
+  });
 
   it('have their text where the app would be', () => {
     for (const { fileName, source } of pages(true)) {

@@ -34,12 +34,39 @@ export const en = {
     skipToContent: 'Skip to content',
     mainNav: 'Main',
     footerNav: 'Footer',
-    nav: { news: 'News', about: 'About' },
-    copyright: (year: number) => `Skyhood © ${year}`,
+    nav: { home: 'Weather', news: 'News', forum: 'Forum', about: 'About' },
+    copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Privacy',
     terms: 'Terms',
     weatherDataBy: 'Weather data by',
-    placesDataBy: 'places by'
+    placesDataBy: 'places by',
+    footer: {
+      warnings: 'Know about bad weather in advance',
+      join: 'Create an account',
+      setUp: 'Set up the warnings',
+      warningsText: 'Warnings for your cities. Free, turned off at any time.',
+      ideaTitle: 'Found a mistake or have an idea?',
+      ideaText: 'Your message goes straight to the author.',
+      write: 'Write',
+      citiesTitle: 'Weather in cities',
+      // In the order of FOOTER_CITIES.
+      cities: [
+        'Kyiv',
+        'Chișinău',
+        'Paris',
+        'Madrid',
+        'New York',
+        'Istanbul',
+        'Rome',
+        'Mexico City',
+        'London',
+        'Berlin',
+        'Athens',
+        'Tokyo'
+      ],
+      sections: { weather: 'Weather', travel: 'Travel', skyhood: 'About Skyhood' },
+      source: 'Source code'
+    }
   },
 
   language: {

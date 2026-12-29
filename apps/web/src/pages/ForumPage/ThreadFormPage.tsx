@@ -13,10 +13,11 @@ import {
   TextArea,
   TextField
 } from '@skyhood/ui';
-import { FORUM_PATH, threadPath, type ForumPlace } from '../../api/forum';
+import type { ForumPlace } from '../../api/forum';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
-import { useAddThread, useEditThread, useThread } from '../../hooks/useForum';
+import { FORUM_PATH, threadPath } from '../../config/forumPaths';
+import { useAddThread, useEditThread, useSections, useThread } from '../../hooks/useForum';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useConnections } from '../../hooks/usePeople';
 import { useLanguage } from '../../i18n';
@@ -26,7 +27,7 @@ import {
   MAX_INVITED,
   MAX_THREAD_LENGTH,
   TITLE_LENGTH,
-  TOPICS,
+  sectionName,
   type ForumThread
 } from '../../lib/forumSchema';
 import { sortPeople } from '../../lib/peopleList';
@@ -34,6 +35,7 @@ import { personName } from '../../lib/peopleSchema';
 import { isGone, isNotActive, peopleErrorText } from '../FriendsPage/peopleErrorText';
 import { BackLink } from './BackLink';
 import { CityField } from './CityField';
+import { SuggestSection } from './SuggestSection';
 import { UsernameNotice } from './UsernameNotice';
 
 const formSchema = z
@@ -48,7 +50,7 @@ const formSchema = z
     body: z
       .string()
       .check(z.trim(), z.minLength(1, 'bodyEmpty'), z.maxLength(MAX_THREAD_LENGTH, 'tooLong')),
-    topic: z.enum(TOPICS, { error: 'topicRequired' }),
+    topic: z.string('topicRequired').check(z.minLength(1, 'topicRequired')),
     audience: z.enum(AUDIENCES),
     invited: z.array(z.string()),
     place: z.custom<ForumPlace | null>()
@@ -103,6 +105,7 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
   const add = useAddThread();
   const edit = useEditThread(thread?.id ?? '');
   const save = thread ? edit : add;
+  const sections = useSections();
   const connections = useConnections(me);
   const friends = sortPeople(
     (connections.data ?? []).filter(person => person.relation === 'friend'),
@@ -160,12 +163,23 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
         error={errorText(errors.body?.message)}
         {...register('body')}
       />
-      <RadioPills
-        label={text.fields.topic}
-        options={TOPICS.map(value => ({ value, label: text.topics[value] }))}
-        error={errorText(errors.topic?.message)}
-        inputProps={register('topic')}
-      />
+      <div className="grid gap-1">
+        <RadioPills
+          label={text.fields.topic}
+          options={(sections.data ?? [])
+            .filter(({ slug, closed }) => !closed || slug === thread?.topic)
+            .map(section => ({ value: section.slug, label: sectionName(section, language) }))}
+          error={errorText(errors.topic?.message)}
+          inputProps={register('topic')}
+        />
+        {sections.isError && !sections.data && (
+          <ErrorState
+            message={peopleErrorText(sections.error, t)}
+            onRetry={() => void sections.refetch()}
+          />
+        )}
+        <SuggestSection />
+      </div>
       <CityField value={place} onChange={next => setValue('place', next)} />
       {!thread && (
         <RadioPills
@@ -209,6 +223,9 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
             </p>
           )}
         </div>
+      )}
+      {(thread?.audience ?? audience) === 'everyone' && (
+        <p className="text-sm text-text-secondary">{text.publicThread}</p>
       )}
       <Button type="submit" className="justify-self-start" disabled={save.isPending}>
         {thread ? text.save : text.publish}
