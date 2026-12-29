@@ -77,6 +77,8 @@ interface ChatState {
   messages: ChatMessage[];
   /** What the user is writing. Here, because a minimized chat has no window to keep it. */
   draft: string;
+  /** Something has come that the friend hasn't been told is seen. */
+  hasUnseen: boolean;
   /** True while the friend is typing; cleared by a message or a short pause. */
   peerTyping: boolean;
   /** Bumped on every typing hint from the friend, so the UI can restart its hide timer. */
@@ -157,6 +159,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   safetyCode: null,
   messages: [],
   draft: '',
+  hasUnseen: false,
   peerTyping: false,
   typingTick: 0,
   photoError: null,
@@ -269,6 +272,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         ...state.messages,
         { id: nextMessageId++, mine: false, at: Date.now(), text: clean }
       ],
+      hasUnseen: true,
       peerTyping: false
     }));
     get().reportSeen();
@@ -277,6 +281,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const photoUrl = URL.createObjectURL(photo);
     set(state => ({
       messages: [...state.messages, { id: nextMessageId++, mine: false, at: Date.now(), photoUrl }],
+      hasUnseen: true,
       peerTyping: false
     }));
     get().reportSeen();
@@ -286,8 +291,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   clearPeerTyping: () => set({ peerTyping: false }),
   setDraft: draft => set({ draft }),
   reportSeen: () => {
-    const { minimized, channel } = get();
-    if (!minimized && document.visibilityState === 'visible') channel?.sendSeen();
+    const { hasUnseen, minimized, channel } = get();
+    // Only for something new: it counts for all the friend has sent, also for what is still on its way.
+    if (!hasUnseen || minimized || document.visibilityState !== 'visible') return;
+    set({ hasUnseen: false });
+    channel?.sendSeen();
   },
   markSeen: () => {
     const { connectedWith, messages } = get();
@@ -397,6 +405,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       safetyCode: null,
       messages: [],
       draft: '',
+      hasUnseen: false,
       peerTyping: false,
       photoError: null,
       seenUpTo: null,
@@ -440,6 +449,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       safetyCode: null,
       messages: [],
       draft: '',
+      hasUnseen: false,
       peerTyping: false,
       photoError: null,
       lastPartner: null,

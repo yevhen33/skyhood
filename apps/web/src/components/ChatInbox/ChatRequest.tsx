@@ -20,7 +20,8 @@ export function ChatRequest({ onAnswer }: ChatRequestProps): ReactElement {
   useEffect(() => {
     let isGone = false;
     void loadIceServers().then(() => {
-      if (!isGone) setCanRelay(hasRelay());
+      // Never back: the person may have just turned the switch on.
+      if (!isGone && hasRelay()) setCanRelay(true);
     });
     return () => {
       isGone = true;

@@ -322,6 +322,9 @@ describe('chatStore', () => {
     visibility.mockReturnValue('visible');
     get().reportSeen();
     expect(channel.sendSeen).toHaveBeenCalledTimes(1);
+    // Nothing new: the friend's next message may still be on its way.
+    get().reportSeen();
+    expect(channel.sendSeen).toHaveBeenCalledTimes(1);
     visibility.mockRestore();
   });
 
