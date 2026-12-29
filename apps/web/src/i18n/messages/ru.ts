@@ -114,6 +114,7 @@ export const ru: Messages = {
       send: 'Отправить',
       end: 'Завершить',
       photo: 'Фото',
+      you: 'Вы',
       seen: 'Просмотрено',
       minimize: 'Свернуть'
     },

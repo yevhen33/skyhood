@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/utils';
 import { useChatStore } from '../../store/chatStore';
@@ -115,4 +115,23 @@ it('repeats a name too long for the header with the safety code', async () => {
   renderWithProviders(<ChatActions safetyCode={[0, 1, 2, 3]} friendName={name} onEnd={vi.fn()} />);
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   expect(screen.getByText(name)).toBeInTheDocument();
+});
+
+it('tells a screen reader who wrote what, and reads out only what the friend writes', () => {
+  const at = Date.now();
+  useChatStore.setState({
+    connectedWith: 'f1',
+    status: 'connected',
+    messages: [{ id: 1, mine: false, at, text: 'hi' }]
+  });
+  const { container } = renderWithProviders(<ChatWindow {...props} />);
+  act(() =>
+    useChatStore.setState(({ messages }) => ({
+      messages: [...messages, { id: 2, mine: true, at, text: 'hello' }]
+    }))
+  );
+  const [theirs, own] = screen.getAllByRole('listitem');
+  expect(theirs).toHaveTextContent(/^Ann: hi/);
+  expect(own).toHaveTextContent(/^You: hello/);
+  expect(container.querySelector('[aria-live]')).toHaveTextContent(/^Ann: hi$/);
 });

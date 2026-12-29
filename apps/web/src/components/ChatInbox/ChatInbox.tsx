@@ -18,6 +18,7 @@ import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatActions } from './ChatActions';
 import { ChatBubble } from './ChatBubble';
+import { focusPage } from './focusPage';
 import { ChatConnection } from './ChatConnection';
 import { ChatRequest } from './ChatRequest';
 import { ChatWindow } from './ChatWindow';
@@ -26,6 +27,8 @@ import { ChatWindow } from './ChatWindow';
 const WAIT_MS = 30_000;
 /** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
 const RESOLVED_MS = 6_000;
+/** How long a screen reader can find that a chat has ended: longer, for someone in another tab. */
+const ENDED_MS = 60_000;
 /** A connection that isn't made by then never will be: the friend has left or can't be reached. */
 const CONNECT_MS = 30_000;
 /** A dropped connection has this long to come back before the chat ends. */
@@ -262,6 +265,27 @@ export default function ChatInbox(): ReactElement | null {
     if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
   }, [isBlocked, connectedWith, endChatWith]);
 
+  // The window goes away at once, and the focus with it. The bubble looks after its own.
+  const [hasEnded, setHasEnded] = useState(false);
+  const wasMinimized = useRef(false);
+  useEffect(() => {
+    if (connectedWith === null) return;
+    return () => {
+      setHasEnded(true);
+      if (!wasMinimized.current && document.activeElement === document.body) focusPage();
+    };
+  }, [connectedWith]);
+  useEffect(() => {
+    if (connectedWith !== null) wasMinimized.current = minimized;
+  }, [connectedWith, minimized]);
+  // Said until something new happens. Then it's over: coming back, it would be read out again.
+  if (hasEnded && active !== null) setHasEnded(false);
+  useEffect(() => {
+    if (!hasEnded) return;
+    const timer = setTimeout(() => setHasEnded(false), ENDED_MS);
+    return () => clearTimeout(timer);
+  }, [hasEnded]);
+
   const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
   const isTalking = status === 'connected' || status === 'reconnecting';
   const actions = (
@@ -304,6 +328,9 @@ export default function ChatInbox(): ReactElement | null {
         {incoming && <ChatRequest key={incoming} onAnswer={respond} />}
       </Dialog>
 
+      {/* Before the window: when both go away, the bubble still sees where the focus was. */}
+      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
+
       {connectedWith && (
         // The overlay can't close a chat; the header button minimizes it, and "End" ends it.
         <Dialog
@@ -331,10 +358,9 @@ export default function ChatInbox(): ReactElement | null {
         </Dialog>
       )}
 
-      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
-
       <ToastArea>
         <div role="status">
+          {hasEnded && <p className="sr-only">{t.connected.closed}</p>}
           {outgoing && (
             <div className="pointer-events-auto mt-2 flex items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-sm text-text shadow-popover">
               <p>{outgoingText(outgoing, nameOf, t)}</p>

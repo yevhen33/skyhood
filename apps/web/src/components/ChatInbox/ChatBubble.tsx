@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router';
 import { FOCUS_RING } from '@skyhood/ui';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
 import { useChatStore } from '../../store/chatStore';
 import { Icon } from '../Icon/Icon';
+import { focusPage } from './focusPage';
 
 /** How long a message that arrives while minimized shows next to the bubble. */
 const PREVIEW_MS = 5000;
@@ -33,6 +34,7 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   // Don't pop up for messages that were already there when the chat was minimized.
   const shownId = useRef<number | undefined>(lastIncoming?.id);
   const bubbleRef = useRef<HTMLButtonElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!lastIncoming || lastIncoming.id === shownId.current) return;
@@ -42,14 +44,37 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
     return () => clearTimeout(timer);
   }, [lastIncoming, t.window.photo]);
 
-  // Minimizing moves focus here, so a keyboard user doesn't lose their place.
+  // Minimizing moves focus here, so a keyboard user doesn't lose their place. While the window slides
+  // away, nothing else can have the focus, and closing it gives the focus back to an earlier button.
   useEffect(() => {
-    bubbleRef.current?.focus();
+    const takeFocus = (): void => bubbleRef.current?.focus();
+    const dialog = document.querySelector('dialog[open]');
+    if (!dialog) {
+      takeFocus();
+      return;
+    }
+    dialog.addEventListener('close', takeFocus, { once: true });
+    return () => dialog.removeEventListener('close', takeFocus);
+  }, []);
+
+  // The chat ended while the focus was here, or still in the window that slides away. A layout effect:
+  // its cleanup runs before they are gone.
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    return () => {
+      if (useChatStore.getState().connectedWith !== null) return;
+      const focused = document.activeElement;
+      // At once: a new ask may open its window next, and gives the focus back to where it was.
+      if (area?.contains(focused)) focusPage();
+      // Once the window is gone: next to an open modal nothing else can have the focus.
+      else if (focused?.closest('dialog[open]')) queueMicrotask(focusPage);
+    };
   }, []);
 
   return (
     // A live region, so a message arriving while minimized is announced, not only shown.
     <div
+      ref={areaRef}
       aria-live="polite"
       style={
         isAboveTabs && !isWide
