@@ -19,6 +19,8 @@ export interface DecisionInput {
   decision: Decision;
   reason: string;
   days: SuspensionDays | null;
+  /** The reports on the screen: only what they are about may be hidden. */
+  reports: number[];
 }
 
 function parseReason(form: FormData): { reason: string } | { error: ActionError } {
@@ -56,6 +58,7 @@ export function parseDecisionForm(form: FormData): DecisionInput | { error: Acti
     person,
     decision,
     reason: parsed.reason,
+    reports: form.getAll('report').map(Number).filter(Number.isSafeInteger),
     days: decision === 'suspend' && isSuspensionDays(days) ? days : null
   };
 }

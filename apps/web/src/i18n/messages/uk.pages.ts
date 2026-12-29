@@ -560,7 +560,8 @@ export const ukPages: PageMessages = {
       bodyEmpty: 'Напишіть текст',
       tooLong: 'Занадто довго',
       topicRequired: 'Виберіть розділ',
-      invitedEmpty: 'Виберіть хоча б одного друга'
+      invitedEmpty: 'Виберіть хоча б одного друга',
+      invitedMany: 'Можна запросити не більше ніж 50 друзів'
     },
     username: {
       title: 'Спочатку виберіть ім’я користувача',

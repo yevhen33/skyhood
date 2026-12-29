@@ -39,7 +39,9 @@ import { PEOPLE_QUERY_KEY } from './usePeople';
 const FORUM_KEY = [...PEOPLE_QUERY_KEY, 'forum'];
 const FEED_KEY = [...FORUM_KEY, 'feed'];
 const threadKey = (id: string) => [...FORUM_KEY, 'thread', id];
-const repliesKey = (id: string) => [...FORUM_KEY, 'replies', id];
+const REPLIES_KEY = [...FORUM_KEY, 'replies'];
+const repliesKey = (id: string) => [...REPLIES_KEY, id];
+const HEART_KEY = [...FORUM_KEY, 'heart'];
 
 const START: Cursor | null = null;
 
@@ -154,10 +156,7 @@ function showHeart(queryClient: QueryClient, id: string, hearted: boolean): void
       pages: data.pages.map(page => page.map(item => withHeart(item, id, hearted)))
     };
   queryClient.setQueriesData<InfiniteData<ForumThread[]>>({ queryKey: FEED_KEY }, inPages);
-  queryClient.setQueriesData<InfiniteData<ForumReply[]>>(
-    { queryKey: [...FORUM_KEY, 'replies'] },
-    inPages
-  );
+  queryClient.setQueriesData<InfiniteData<ForumReply[]>>({ queryKey: REPLIES_KEY }, inPages);
   queryClient.setQueryData<ForumThread>(
     threadKey(id),
     thread => thread && withHeart(thread, id, hearted)
@@ -167,12 +166,24 @@ function showHeart(queryClient: QueryClient, id: string, hearted: boolean): void
 /** Shown at once, and taken back if the database refuses. */
 export function useHeart(kind: ContentKind, id: string) {
   const queryClient = useQueryClient();
+  const shownIn = kind === 'thread' ? [FEED_KEY, threadKey(id)] : [REPLIES_KEY];
   return useMutation({
+    mutationKey: HEART_KEY,
     mutationFn: (hearted: boolean) => setHeart(kind, id, hearted),
-    onMutate: hearted => showHeart(queryClient, id, hearted),
+    onMutate: async hearted => {
+      // An answer that is on its way doesn't know the heart yet and would take it off again.
+      await Promise.all(shownIn.map(queryKey => queryClient.cancelQueries({ queryKey })));
+      showHeart(queryClient, id, hearted);
+    },
     onError: (error, hearted) => {
       showHeart(queryClient, id, !hearted);
       if (isUnexpectedQueryError(error)) reportError('Failed to save a heart', error);
+    },
+    onSettled: () => {
+      // The last of several quick hearts reads them all.
+      if (queryClient.isMutating({ mutationKey: HEART_KEY }) > 1) return;
+      for (const queryKey of [FEED_KEY, [...FORUM_KEY, 'thread'], REPLIES_KEY])
+        void queryClient.invalidateQueries({ queryKey });
     }
   });
 }

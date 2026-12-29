@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/forum';
@@ -24,7 +24,8 @@ vi.mock('../../api/presence', async importOriginal => ({
 }));
 vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof peopleApi>()),
-  loadConnections: vi.fn()
+  loadConnections: vi.fn(),
+  changeConnection: vi.fn()
 }));
 vi.mock('../../api/openMeteo', async importOriginal => ({
   ...(await importOriginal<typeof weatherApi>()),
@@ -215,6 +216,30 @@ describe('forum feed', () => {
   });
 });
 
+it('keeps a heart when an older answer of the server arrives late', async () => {
+  const { queryClient } = open();
+  const button = await screen.findByRole('button', { name: 'Like, 1 like' });
+  let answer: (threads: ForumThread[]) => void = () => {};
+  vi.mocked(api.loadFeed).mockReturnValueOnce(
+    new Promise(resolve => {
+      answer = resolve;
+    })
+  );
+  void queryClient.invalidateQueries({ queryKey: ['people', 'forum', 'feed'] });
+  vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { hearts: 2, hearted: true })]);
+  await userEvent.click(button);
+  await act(async () => answer([thread('one')]));
+  expect(await screen.findByRole('button', { name: 'Like, 2 likes' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Like, 1 like' })).not.toBeInTheDocument();
+});
+
+it('makes no links of the shortened texts in the feed', async () => {
+  vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { body: 'https://a.com/cut-o' })]);
+  open();
+  expect(await screen.findByText('https://a.com/cut-o')).toBeVisible();
+  expect(screen.queryByRole('link', { name: /a\.com/ })).not.toBeInTheDocument();
+});
+
 describe('a conversation', () => {
   it('has no accessibility violations', async () => {
     const { container } = open('/one');
@@ -291,6 +316,45 @@ describe('a conversation', () => {
     await waitFor(() => expect(api.reportContent).toHaveBeenCalledWith('reply', 'r1', 'spam', ''));
   });
 
+  it('says that the report was sent, also when the author is blocked with it', async () => {
+    vi.mocked(peopleApi.changeConnection).mockResolvedValue();
+    open('/one');
+    await title('Title of one');
+    await userEvent.click(screen.getAllByRole('button', { name: 'More, by Ann' })[0] as Element);
+    await userEvent.click(screen.getByRole('button', { name: 'Report' }));
+    vi.mocked(api.loadThread).mockRejectedValue(new peopleApi.PeopleError(404, 'not_found'));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('radio', { name: /spam/i }));
+    await userEvent.click(dialog.getByRole('checkbox'));
+    await userEvent.click(dialog.getByRole('button', { name: /report/i }));
+    await userEvent.click(await dialog.findByRole('button', { name: 'Close' }));
+    expect(peopleApi.changeConnection).toHaveBeenCalledWith('block', 'me', 'ann');
+    expect(await screen.findByText('This conversation is not available')).toBeVisible();
+  });
+
+  it('offers no answer to a hidden reply, nor below it', async () => {
+    vi.mocked(api.loadReplies).mockResolvedValue([
+      reply('r1', { ...content('r1', true), hidden: true }),
+      reply('r2', { parent_id: 'r1' })
+    ]);
+    open('/one');
+    await screen.findByText('Text of r2');
+    expect(screen.queryByRole('button', { name: /^Reply to/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no change of a reply where it is not possible', async () => {
+    vi.mocked(api.loadThread).mockResolvedValue(
+      thread('one', { ...content('one', true), hidden: true })
+    );
+    vi.mocked(api.loadReplies).mockResolvedValue([reply('r1', content('r1', true))]);
+    open('/one');
+    await screen.findByText('Text of r1');
+    const item = within(screen.getByRole('article', { name: 'Reply by Me' }));
+    await userEvent.click(item.getByRole('button', { name: 'More, by Me' }));
+    expect(item.getByRole('button', { name: 'Delete' })).toBeVisible();
+    expect(item.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
   it('cannot be answered while hidden, or without a username', async () => {
     vi.mocked(api.loadThread).mockResolvedValue(
       thread('one', { ...content('one', true), hidden: true })
@@ -342,6 +406,34 @@ describe('the form', () => {
       invited: ['ann'],
       place: null
     });
+  });
+
+  it('lets the friends be loaded again', async () => {
+    vi.mocked(peopleApi.loadConnections).mockRejectedValue(new peopleApi.PeopleError(400, 'x'));
+    open('/new');
+    await userEvent.click(await screen.findByRole('radio', { name: 'By invitation' }));
+    const retry = await screen.findByRole('button', { name: /try again/i });
+    vi.mocked(peopleApi.loadConnections).mockResolvedValue([
+      { id: 'ann', username: 'ann', display_name: 'Ann', relation: 'friend' }
+    ]);
+    await userEvent.click(retry);
+    expect(await screen.findByRole('checkbox', { name: 'Ann' })).toBeVisible();
+  });
+
+  it('names the limit of invited friends', async () => {
+    vi.mocked(peopleApi.loadConnections).mockResolvedValue(
+      Array.from({ length: 51 }, (_, i) => ({
+        id: `f${i}`,
+        username: `f${i}`,
+        display_name: null,
+        relation: 'friend' as const
+      }))
+    );
+    open('/new');
+    await userEvent.click(await screen.findByRole('radio', { name: 'By invitation' }));
+    for (const box of await screen.findAllByRole('checkbox')) fireEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('You can invite up to 50 friends')).toBeVisible();
   });
 
   it('changes an own conversation and keeps its city', async () => {

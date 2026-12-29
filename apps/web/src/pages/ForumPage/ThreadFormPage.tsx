@@ -23,6 +23,7 @@ import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import {
   AUDIENCES,
+  MAX_INVITED,
   MAX_THREAD_LENGTH,
   TITLE_LENGTH,
   TOPICS,
@@ -49,7 +50,7 @@ const formSchema = z
       .check(z.trim(), z.minLength(1, 'bodyEmpty'), z.maxLength(MAX_THREAD_LENGTH, 'tooLong')),
     topic: z.enum(TOPICS, { error: 'topicRequired' }),
     audience: z.enum(AUDIENCES),
-    invited: z.array(z.string()),
+    invited: z.array(z.string()).check(z.maxLength(MAX_INVITED, 'invitedMany')),
     place: z.custom<ForumPlace | null>()
   })
   .check(
@@ -184,6 +185,17 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
               {...register('invited')}
             />
           ))}
+          {connections.isPending && (
+            <p role="status" className="text-sm text-text-muted">
+              {t.friends.loading}
+            </p>
+          )}
+          {connections.isError && !connections.data && (
+            <ErrorState
+              message={peopleErrorText(connections.error, t)}
+              onRetry={() => void connections.refetch()}
+            />
+          )}
           {connections.isSuccess && friends.length === 0 && (
             <p className="text-sm text-text-secondary">{text.noFriends}</p>
           )}

@@ -18,11 +18,13 @@ const SHOWN_BELOW = 2;
 interface ReplyItemProps {
   me: string;
   reply: ForumReply;
-  /** Unset where nobody can answer. */
+  /** The reply above is hidden: nobody else would see an answer. */
+  isBelowHidden?: boolean;
+  /** Unset where nobody can write. */
   onWrite?: (target: ReplyTarget) => void;
 }
 
-function ReplyItem({ me, reply, onWrite }: ReplyItemProps): ReactElement {
+function ReplyItem({ me, reply, isBelowHidden, onWrite }: ReplyItemProps): ReactElement {
   const text = usePageT().forum;
   const name = personName(authorOf(reply));
   return (
@@ -32,14 +34,14 @@ function ReplyItem({ me, reply, onWrite }: ReplyItemProps): ReactElement {
           me={me}
           kind="reply"
           content={reply}
-          onEdit={() => onWrite?.({ to: 'edit', reply })}
+          onEdit={onWrite && (() => onWrite({ to: 'edit', reply }))}
         />
       </AuthorLine>
       <ForumText text={reply.body} className="mt-2" />
       {reply.hidden && <p className="mt-2 text-sm text-danger">{text.hidden}</p>}
       <div className="flex items-center gap-2">
         <HeartButton kind="reply" content={reply} />
-        {onWrite && (
+        {onWrite && !reply.hidden && !isBelowHidden && (
           <Button
             variant="text"
             aria-label={text.replyTo(name)}
@@ -68,7 +70,7 @@ function ReplyBranch({ below, ...item }: ReplyBranchProps): ReactElement {
         <ul className="grid gap-4 border-l border-border pl-4">
           {shown.map(reply => (
             <li key={reply.id}>
-              <ReplyItem {...item} reply={reply} />
+              <ReplyItem {...item} reply={reply} isBelowHidden={item.reply.hidden} />
             </li>
           ))}
           {rest > 0 && (

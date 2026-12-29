@@ -15,7 +15,13 @@ describe('parseDecisionForm', () => {
       parseDecisionForm(
         form({ person: PERSON, decision: 'suspend', days: '7', reason: '  Third report  ' })
       )
-    ).toEqual({ person: PERSON, decision: 'suspend', days: 7, reason: 'Third report' });
+    ).toEqual({
+      person: PERSON,
+      decision: 'suspend',
+      days: 7,
+      reason: 'Third report',
+      reports: []
+    });
   });
 
   it('drops days for other decisions', () => {
@@ -34,6 +40,12 @@ describe('parseDecisionForm', () => {
   ])('refuses %o', (fields, error) => {
     expect(parseDecisionForm(form({ person: PERSON, ...fields }))).toEqual({ error });
   });
+});
+
+it('passes on the reports on the screen', () => {
+  const data = form({ person: PERSON, decision: 'hide_content', reason: 'Ads' });
+  for (const id of ['3', '4', 'x']) data.append('report', id);
+  expect(parseDecisionForm(data)).toMatchObject({ reports: [3, 4] });
 });
 
 describe('parseShowForm', () => {

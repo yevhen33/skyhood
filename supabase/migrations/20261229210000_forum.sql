@@ -423,6 +423,12 @@ begin
     if above.thread_id <> thread then
       raise exception using errcode = 'PT404', message = 'not_found';
     end if;
+    -- Nobody else would see the answer.
+    if above.hidden_at is not null or exists (
+      select 1 from public.forum_posts p where p.id = above.parent_id and p.hidden_at is not null
+    ) then
+      raise exception using errcode = 'PT409', message = 'hidden_by_moderator';
+    end if;
   end if;
 
   insert into public.forum_posts (thread_id, parent_id, author_id, body)
@@ -585,61 +591,44 @@ alter table public.moderation_actions
     'delete_account', 'hide_news', 'pin_news', 'unhide_news', 'unpin_news', 'show_content'
   ));
 
-create or replace function private.close_reports(person uuid, decision text, reason text, days integer default null)
+-- The decision "hide_content". Unlike the others it is about what the person wrote, so it covers only the
+-- reports the moderator had on the screen: one that arrived meanwhile stays open.
+create function private.hide_reported_content(person uuid, shown bigint[], reason text)
 returns integer
 language plpgsql security definer set search_path = ''
 as $$
 declare
   actor public.user_access := private.require_staff();
   why text := private.clean_reason(reason);
-  details jsonb := jsonb_build_object('decision', decision);
+  contents uuid[];
   closed integer;
 begin
-  if decision is null or decision not in ('no_violation', 'hide_content', 'hide_name', 'suspend', 'ban') then
-    raise exception using errcode = 'PT400', message = 'invalid_decision';
-  end if;
-  -- Before anything changes, also for "no violation": closing is a decision about the person.
   perform private.lock_target(actor, person);
-
-  perform 1 from public.reports where reported_id = person and status <> 'closed' for update;
+  perform 1 from public.reports r where r.reported_id = person and r.status <> 'closed' for update;
   if private.is_taken_by_other(actor.user_id, person) then
     raise exception using errcode = 'PT409', message = 'taken_by_someone_else';
   end if;
 
-  if decision = 'hide_content' then
-    if not exists (
-      select 1 from public.reports r
-      where r.reported_id = person and r.status <> 'closed' and r.content_id is not null
-    ) then
-      raise exception using errcode = 'PT400', message = 'no_reported_content';
-    end if;
-    update public.forum_threads t set hidden_at = now()
-    where t.author_id = person and t.hidden_at is null and t.id in (
-      select r.content_id from public.reports r where r.reported_id = person and r.status <> 'closed'
-    );
-    update public.forum_posts p set hidden_at = now()
-    where p.author_id = person and p.hidden_at is null and p.id in (
-      select r.content_id from public.reports r where r.reported_id = person and r.status <> 'closed'
-    );
-  end if;
-
-  update public.reports
-  set status = 'closed', decision = close_reports.decision, decision_reason = why,
-    closed_by = actor.user_id, closed_at = now()
-  where reported_id = person and status <> 'closed';
-  get diagnostics closed = row_count;
+  select count(*), array_agg(r.content_id) filter (where r.content_id is not null) into closed, contents
+  from public.reports r where r.reported_id = person and r.status <> 'closed' and r.id = any (shown);
   if closed = 0 then
     raise exception using errcode = 'PT404', message = 'no_open_reports';
   end if;
+  if contents is null then
+    raise exception using errcode = 'PT400', message = 'no_reported_content';
+  end if;
 
-  case decision
-    when 'suspend' then details := details || private.apply_suspension(person, days);
-    when 'ban' then perform private.apply_ban(person);
-    when 'hide_name' then perform private.apply_hidden_name(person);
-    else null;
-  end case;
+  update public.forum_threads t set hidden_at = now()
+  where t.author_id = person and t.hidden_at is null and t.id = any (contents);
+  update public.forum_posts p set hidden_at = now()
+  where p.author_id = person and p.hidden_at is null and p.id = any (contents);
+  update public.reports r
+  set status = 'closed', decision = 'hide_content', decision_reason = why,
+    closed_by = actor.user_id, closed_at = now()
+  where r.reported_id = person and r.status <> 'closed' and r.id = any (shown);
 
-  perform private.log_action(actor.user_id, person, 'close_reports', why, details || jsonb_build_object('count', closed));
+  perform private.log_action(actor.user_id, person, 'close_reports', why,
+    jsonb_build_object('decision', 'hide_content', 'count', closed));
   return closed;
 end;
 $$;
@@ -765,6 +754,11 @@ returns text
 language sql set search_path = ''
 as $$ select private.report_forum_content(kind, content, reason, details); $$;
 
+create function public.hide_reported_content(person uuid, shown bigint[], reason text)
+returns integer
+language sql set search_path = ''
+as $$ select private.hide_reported_content(person, shown, reason); $$;
+
 create function public.show_forum_content(kind text, content uuid, reason text)
 returns void
 language sql set search_path = ''
@@ -786,5 +780,6 @@ grant execute on function
   private.delete_forum_reply(uuid), public.delete_forum_reply(uuid),
   private.set_forum_heart(text, uuid, boolean), public.set_forum_heart(text, uuid, boolean),
   private.report_forum_content(text, uuid, text, text), public.report_forum_content(text, uuid, text, text),
+  private.hide_reported_content(uuid, bigint[], text), public.hide_reported_content(uuid, bigint[], text),
   private.show_forum_content(text, uuid, text), public.show_forum_content(text, uuid, text)
 to authenticated;

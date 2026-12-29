@@ -99,10 +99,14 @@ export function ThreadCard({ thread, weather, isOpen, menu }: ThreadCardProps): 
           </Link>
         </h2>
       )}
-      <ForumText
-        text={thread.body}
-        className={isOpen ? undefined : 'line-clamp-3 text-text-secondary'}
-      />
+      {isOpen ? (
+        <ForumText text={thread.body} />
+      ) : (
+        // Without links: the feed has only the beginning of the text, which may end inside an address.
+        <p className="line-clamp-3 wrap-anywhere whitespace-pre-line text-text-secondary">
+          {thread.body}
+        </p>
+      )}
       <AudienceBadge audience={thread.audience} className="justify-self-start sm:hidden" />
       {thread.hidden && <p className="text-sm text-danger">{text.hidden}</p>}
       {thread.place_id !== null && thread.place_name !== null && (

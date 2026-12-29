@@ -14,7 +14,8 @@ interface ContentMenuProps {
   me: string;
   kind: ContentKind;
   content: ForumReply | Omit<ForumReply, 'parent_id'>;
-  onEdit: () => void;
+  /** Unset where it can't be changed. */
+  onEdit?: () => void;
   onDeleted?: () => void;
 }
 
@@ -42,7 +43,7 @@ export function ContentMenu({
         <ul className="grid">
           {content.mine ? (
             <>
-              {!content.hidden && (
+              {onEdit && !content.hidden && (
                 <li>
                   <MenuItem label={text.edit} onSelect={onEdit} />
                 </li>

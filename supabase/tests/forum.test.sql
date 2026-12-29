@@ -22,6 +22,8 @@ create function pg_temp.thread(wanted text) returns uuid language sql security d
   $$ select id from public.forum_threads where title = wanted $$;
 create function pg_temp.reply(wanted text) returns uuid language sql security definer as
   $$ select id from public.forum_posts where body = wanted $$;
+create function pg_temp.open_reports() returns bigint[] language sql security definer as
+  $$ select array_agg(id) from public.reports where reported_id = pg_temp.id('a') and status <> 'closed' $$;
 grant execute on all functions in schema pg_temp to authenticated;
 update public.user_access set role = 'moderator' where user_id = pg_temp.id('f');
 insert into public.friendships (user_a, user_b)
@@ -129,15 +131,35 @@ select is(public.report_forum_content('thread', pg_temp.thread('For everyone'), 
 select is(public.report_forum_content('thread', pg_temp.thread('For everyone'), 'other'), 'reported', 'twice');
 select is(public.report_forum_content('thread', gen_random_uuid(), 'spam'), 'not_found', 'not about nothing');
 select is(public.report_forum_content('thread', pg_temp.thread('For everyone'), 'boring'), 'invalid_report', 'a known reason');
+select is(public.report_forum_content('reply', pg_temp.reply('first'), 'spam'), 'not_found', 'nor about what a block hides');
 select pg_temp.sign_in('a');
 select is(public.report_forum_content('thread', pg_temp.thread('For everyone'), 'spam'), 'not_found', 'not about oneself');
-select throws_ok($$ select public.close_reports(pg_temp.id('a'), 'hide_content', 'ads') $$, 'PT403', 'not_staff', 'only staff decide');
+select throws_ok($$ select public.hide_reported_content(pg_temp.id('a'), pg_temp.open_reports(), 'ads') $$, 'PT403', 'not_staff', 'only staff decide');
 select throws_ok($$ select public.show_forum_content('thread', pg_temp.thread('For everyone'), 'x') $$, 'PT403', 'not_staff', 'or undo');
 
 select pg_temp.sign_in('f', 'aal2');
 select results_eq($$ select content_kind, content_text from public.reports where reported_id = pg_temp.id('a') order by id $$,
   $$ values (null::text, null::text), ('thread', E'For everyone\n\ntext') $$, 'one of each, with a copy of the text');
-select is(public.close_reports(pg_temp.id('a'), 'hide_content', 'ads'), 2, 'hides it');
+create temporary table shown as select pg_temp.open_reports() ids;
+select throws_ok($$ select public.close_reports(pg_temp.id('a'), 'hide_content', 'x') $$, 'PT400', 'invalid_decision',
+  'never without the reports it is about');
+select throws_ok($$ select public.hide_reported_content(pg_temp.id('a'), array[-1], 'x') $$, 'PT404', 'no_open_reports', 'known ones');
+-- Somebody reports another conversation while the moderator reads
+set local role postgres;
+insert into public.forum_threads (author_id, topic, title, body, audience)
+values (pg_temp.id('a'), 'garden', 'Not seen yet', 'text', 'everyone');
+set local role authenticated;
+select pg_temp.sign_in('d');
+select is(public.report_forum_content('thread', pg_temp.thread('Not seen yet'), 'other'), 'reported', 'one more');
+select pg_temp.sign_in('f', 'aal2');
+select is(public.hide_reported_content(pg_temp.id('a'), (select ids from shown), 'ads'), 2, 'hides it');
+select is((select hidden from public.forum_thread(pg_temp.thread('Not seen yet'))), false, 'but not what the moderator has not seen');
+select results_eq($$ select content_text from public.reports where reported_id = pg_temp.id('a') and status <> 'closed' $$,
+  array[E'Not seen yet\n\ntext'], 'whose report stays open');
+select is(public.close_reports(pg_temp.id('a'), 'no_violation', 'fine'), 1, 'until it is decided');
+set local role postgres;
+delete from public.forum_threads where title = 'Not seen yet';
+set local role authenticated;
 select throws_ok($$ select * from public.forum_thread(pg_temp.thread('For everyone')) $$, 'PT404', 'not_found', 'nobody reads it');
 select pg_temp.sign_in('a');
 select is((select hidden from public.forum_thread(pg_temp.thread('For everyone'))), true, 'only its author, with a mark');
@@ -148,12 +170,23 @@ select pg_temp.sign_in('f', 'aal2');
 select lives_ok($$ select public.show_forum_content('thread', pg_temp.thread('For everyone'), 'a mistake') $$, 'taken back');
 select lives_ok($$ select * from public.forum_thread(pg_temp.thread('For everyone')) $$, 'and there again');
 select results_eq($$ select action from public.moderation_actions where target_id = pg_temp.id('a') order by id $$,
-  array['close_reports', 'show_content'], 'both in the log');
+  array['close_reports', 'close_reports', 'show_content'], 'all in the log');
 select pg_temp.sign_in('b');
 select is(public.report_person(pg_temp.id('a'), 'spam'), 'reported', 'about the person again');
 select pg_temp.sign_in('f', 'aal2');
-select throws_ok($$ select public.close_reports(pg_temp.id('a'), 'hide_content', 'x') $$,
+select throws_ok($$ select public.hide_reported_content(pg_temp.id('a'), pg_temp.open_reports(), 'x') $$,
   'PT400', 'no_reported_content', 'nothing to hide in a report about the person');
+
+-- A hidden reply can't be answered, not even by its author
+set local role postgres;
+update public.forum_posts set hidden_at = now() where body = 'first';
+set local role authenticated;
+select pg_temp.sign_in('c');
+select throws_ok($$ select public.add_forum_reply(pg_temp.thread('For everyone'), 'x', pg_temp.reply('first')) $$,
+  'PT409', 'hidden_by_moderator', 'nobody else would see it');
+set local role postgres;
+update public.forum_posts set hidden_at = null where body = 'first';
+set local role authenticated;
 
 -- Suspended and banned people
 set local role postgres;

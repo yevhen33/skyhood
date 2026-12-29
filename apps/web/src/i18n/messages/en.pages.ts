@@ -547,7 +547,8 @@ export const enPages = {
       bodyEmpty: 'Write something',
       tooLong: 'This is too long',
       topicRequired: 'Choose a topic',
-      invitedEmpty: 'Choose at least one friend'
+      invitedEmpty: 'Choose at least one friend',
+      invitedMany: 'You can invite up to 50 friends'
     },
     username: {
       title: 'Choose a username first',

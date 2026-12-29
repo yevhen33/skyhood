@@ -34,6 +34,8 @@ interface DecisionFormProps {
   person: string;
   /** New reports can be taken first; taken ones only decided. */
   canTake: boolean;
+  /** The ids of the reports on the screen. */
+  reports: number[];
   /** Something they wrote was reported, so it can be hidden. */
   hasContent: boolean;
   text: DecisionFormText;
@@ -48,6 +50,7 @@ const FIELD_ERRORS = new Set<ActionError>([
 
 export function DecisionForm({
   person,
+  reports,
   canTake,
   hasContent,
   text
@@ -69,6 +72,9 @@ export function DecisionForm({
     // Checked on the server, so that "Take" isn't stopped by an empty reason.
     <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <input type="hidden" name="person" value={person} />
+      {reports.map(id => (
+        <input key={id} type="hidden" name="report" value={id} />
+      ))}
       <RadioPills
         label={text.decisionTitle}
         required

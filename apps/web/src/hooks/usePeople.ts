@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   changeConnection,
@@ -58,6 +59,17 @@ export interface Report {
 
 export function useReportPerson(me: string) {
   const queryClient = useQueryClient();
+  // Blocking the author takes the conversation off the page, and the dialog with it. So the forum is read
+  // again only once the answer in the dialog has been seen.
+  const isOpen = useRef(false);
+  const isOutdated = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+      if (isOutdated.current) void queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY });
+    };
+  }, [queryClient]);
   return useMutation({
     mutationFn: async ({ person, content, reason, details, block }: Report) => {
       if (content) await reportContent(content.kind, content.id, reason, details);
@@ -67,6 +79,12 @@ export function useReportPerson(me: string) {
     onError: error => {
       if (isUnexpectedQueryError(error)) reportError('Failed to send a report', error);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY })
+    onSettled: (_data, _error, { content }) => {
+      if (content && isOpen.current) {
+        isOutdated.current = true;
+        return;
+      }
+      return queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY });
+    }
   });
 }

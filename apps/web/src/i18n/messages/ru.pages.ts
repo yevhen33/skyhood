@@ -560,7 +560,8 @@ export const ruPages: PageMessages = {
       bodyEmpty: 'Напишите текст',
       tooLong: 'Слишком длинно',
       topicRequired: 'Выберите раздел',
-      invitedEmpty: 'Выберите хотя бы одного друга'
+      invitedEmpty: 'Выберите хотя бы одного друга',
+      invitedMany: 'Можно пригласить не больше 50 друзей'
     },
     username: {
       title: 'Сначала выберите имя пользователя',

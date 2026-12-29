@@ -34,12 +34,10 @@ export async function actOnReports(_state: DecisionState, form: FormData): Promi
 
   const parsed = parseDecisionForm(form);
   if ('error' in parsed) return parsed;
-  const { error } = await supabase.rpc('close_reports', {
-    person,
-    decision: parsed.decision,
-    reason: parsed.reason,
-    days: parsed.days
-  });
+  const { decision, reason, days, reports } = parsed;
+  const { error } = await (decision === 'hide_content'
+    ? supabase.rpc('hide_reported_content', { person, shown: reports, reason })
+    : supabase.rpc('close_reports', { person, decision, reason, days }));
   if (error) return { error: toActionError(error.message) };
   revalidatePath('/', 'layout');
   redirect('/reports?tab=closed');

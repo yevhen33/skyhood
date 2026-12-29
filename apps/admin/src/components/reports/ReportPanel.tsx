@@ -82,6 +82,7 @@ export function ReportPanel({
         )}
         <DecisionForm
           person={group.personId}
+          reports={group.reports.map(report => report.id)}
           canTake={tab === 'new'}
           hasContent={contents.length > 0}
           text={{

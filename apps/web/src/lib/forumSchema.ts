@@ -8,6 +8,7 @@ export const SCOPES = ['all', 'friends', 'mine'] as const;
 export const TITLE_LENGTH = { min: 3, max: 120 };
 export const MAX_THREAD_LENGTH = 5000;
 export const MAX_REPLY_LENGTH = 3000;
+export const MAX_INVITED = 50;
 
 const authorShape = {
   author_id: z.string(),
