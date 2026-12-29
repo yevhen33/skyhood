@@ -62,11 +62,12 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   useLayoutEffect(() => {
     const area = areaRef.current;
     return () => {
-      const hasEnded = useChatStore.getState().connectedWith === null;
+      if (useChatStore.getState().connectedWith !== null) return;
       const focused = document.activeElement;
-      const isInChat = area?.contains(focused) || focused?.closest('dialog[open]');
-      // Once they are gone: next to an open modal nothing else can have the focus.
-      if (hasEnded && isInChat) queueMicrotask(focusPage);
+      // At once: a new ask may open its window next, and gives the focus back to where it was.
+      if (area?.contains(focused)) focusPage();
+      // Once the window is gone: next to an open modal nothing else can have the focus.
+      else if (focused?.closest('dialog[open]')) queueMicrotask(focusPage);
     };
   }, []);
 

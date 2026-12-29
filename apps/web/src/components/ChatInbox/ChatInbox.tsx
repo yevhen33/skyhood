@@ -27,6 +27,8 @@ import { ChatWindow } from './ChatWindow';
 const WAIT_MS = 30_000;
 /** How long a resolved ask (declined, no answer, unavailable) stays on screen. */
 const RESOLVED_MS = 6_000;
+/** How long a screen reader can find that a chat has ended: longer, for someone in another tab. */
+const ENDED_MS = 60_000;
 /** A connection that isn't made by then never will be: the friend has left or can't be reached. */
 const CONNECT_MS = 30_000;
 /** A dropped connection has this long to come back before the chat ends. */
@@ -278,6 +280,11 @@ export default function ChatInbox(): ReactElement | null {
   }, [connectedWith, minimized]);
   // Said until something new happens. Then it's over: coming back, it would be read out again.
   if (hasEnded && active !== null) setHasEnded(false);
+  useEffect(() => {
+    if (!hasEnded) return;
+    const timer = setTimeout(() => setHasEnded(false), ENDED_MS);
+    return () => clearTimeout(timer);
+  }, [hasEnded]);
 
   const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
   const isTalking = status === 'connected' || status === 'reconnecting';

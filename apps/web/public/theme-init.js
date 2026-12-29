@@ -56,7 +56,7 @@
         });
         if (isReached) misses += 1;
         if (answers.every(Boolean)) done(true);
-        else if (misses >= maxMisses) done(false);
+        else if (misses >= maxMisses || (misses > 0 && checks >= MAX_CHECKS)) done(false);
         else if (checks < MAX_CHECKS) schedule();
       });
     }
