@@ -45,7 +45,7 @@ select set_eq(
        and p.prorettype <> 'event_trigger'::regtype
        and has_function_privilege('anon', p.oid, 'execute') $$,
   (select array_agg(prefix || name) from unnest(array['', 'private.']) prefix, unnest(array[
-    'public_news_decisions()', 'forum_feed(text,text,timestamp with time zone,uuid)', 'forum_thread(uuid)',
+    'public_news_decisions()', 'public_news()', 'forum_feed(text,text,timestamp with time zone,uuid)', 'forum_thread(uuid)',
     'forum_replies(uuid,timestamp with time zone,uuid)', 'forum_section_list()', 'forum_week()', 'forum_sitemap()'
   ]) name),
   'guests can call only what the news page (#173) and the public forum (#314) need'

@@ -49,6 +49,11 @@ export function parseFeed(body: unknown): FeedEvent[] {
   });
 }
 
+export function parseBrokenFeeds(body: unknown): Set<number> {
+  const ids = isRecord(body) && Array.isArray(body.brokenFeeds) ? body.brokenFeeds : [];
+  return new Set(ids.filter((id): id is number => typeof id === 'number'));
+}
+
 /** One line that names the event: stored with a decision, so staff recognise it later. */
 export function eventTitle(event: FeedEvent, typeName: string, language: string): string {
   const countries = (event.countries ?? []).flatMap(code => {

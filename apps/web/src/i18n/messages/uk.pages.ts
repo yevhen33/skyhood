@@ -201,7 +201,10 @@ export const ukPages: PageMessages = {
       'Воно залишиться у вашому браузері. Можна вибрати й місто: у списку обрані та нещодавні.',
     nearbyTitle: 'Поруч',
     nearbyLink: 'Усі події поруч',
-    filterLabel: 'Тип події',
+    filterLabel: 'Вид новин',
+    latestTitle: 'Останні новини',
+    otherSites: 'З інших сайтів',
+    readMore: 'Докладніше',
     filters: {
       all: 'Усі',
       earthquake: 'Землетруси',

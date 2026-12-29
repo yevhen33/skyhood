@@ -68,6 +68,32 @@ export const droughtSchema = z.object({
   url: z.string().check(z.startsWith('https://'))
 });
 
+const httpsUrl = z.string().check(z.startsWith('https://'));
+/** In every language of the site. */
+const textsSchema = z.object({ en: z.string(), uk: z.string(), ru: z.string() });
+
+/** A section that an admin has opened (#387), beside the types of events. */
+export const newsSectionSchema = z.object({ slug: z.string(), names: textsSchema });
+
+/** Short news written in the admin panel. */
+export const newsPostSchema = z.object({
+  id: z.number(),
+  section: z.string(),
+  time: z.string(),
+  titles: textsSchema,
+  bodies: textsSchema,
+  url: z.nullable(httpsUrl)
+});
+
+/** News of another site: only what leads there. In the language of that site. */
+export const newsHeadlineSchema = z.object({
+  section: z.string(),
+  source: z.string(),
+  title: z.string(),
+  url: httpsUrl,
+  time: z.string()
+});
+
 /** `gdacs`: floods, wildfires and droughts. */
 export const NEWS_SOURCES = ['earthquakes', 'stormsAndVolcanoes', 'enso', 'gdacs'] as const;
 
@@ -78,6 +104,13 @@ export const newsResponseSchema = z.object({
   enso: z.nullable(ensoSchema),
   /** Optional: answers cached before droughts were added have none. */
   droughts: z.optional(z.array(droughtSchema)),
+  // Optional, as the droughts. Sections without news are left out.
+  sections: z.optional(z.array(newsSectionSchema)),
+  /** The newest first, as the headlines. */
+  posts: z.optional(z.array(newsPostSchema)),
+  headlines: z.optional(z.array(newsHeadlineSchema)),
+  /** Ids of the feeds that didn't answer: for the admin panel. */
+  brokenFeeds: z.optional(z.array(z.number())),
   /** Sources that didn't answer: their events are missing from the list. */
   unavailable: z.array(z.enum(NEWS_SOURCES))
 });
@@ -85,6 +118,9 @@ export const newsResponseSchema = z.object({
 export type NewsEvent = z.infer<typeof newsEventSchema>;
 export type Enso = z.infer<typeof ensoSchema>;
 export type Drought = z.infer<typeof droughtSchema>;
+export type NewsSection = z.infer<typeof newsSectionSchema>;
+export type NewsPost = z.infer<typeof newsPostSchema>;
+export type NewsHeadline = z.infer<typeof newsHeadlineSchema>;
 export type NewsSource = (typeof NEWS_SOURCES)[number];
 export type NewsResponse = z.infer<typeof newsResponseSchema>;
 

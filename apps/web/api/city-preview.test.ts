@@ -137,6 +137,41 @@ describe('city preview function', () => {
     expect(html).not.toMatch(/missing|No major events/);
   });
 
+  it('tells the news of the sections in the language of the page', async () => {
+    const names = { en: 'Updates', uk: 'Оновлення', ru: 'Обновления' };
+    const added = {
+      sections: [{ slug: 'app', names }],
+      posts: [
+        {
+          id: 1,
+          section: 'app',
+          time: '2026-12-15T10:00:00Z',
+          titles: { en: 'Forum', uk: 'Форум', ru: 'Форум <открыт>' },
+          bodies: { en: 'Text', uk: 'Текст', ru: 'Текст' },
+          url: 'https://skyhood.app/forum'
+        }
+      ],
+      headlines: [
+        {
+          section: 'app',
+          source: 'Example',
+          title: 'Snow <b>',
+          url: 'https://example.com/a',
+          time: '2026-12-15T10:00:00Z'
+        }
+      ]
+    };
+    mockFetch(noWeather, indexHtml, () => Response.json({ ...news, ...added }));
+    const response = await GET(
+      new Request('https://weather.example/api/city-preview?page=news&lang=ru')
+    );
+    const html = await response.text();
+    expect(html).toContain('<h2>Обновления</h2><ul><li><h3>Форум &lt;открыт&gt;</h3><p>Текст ');
+    expect(html).toContain(
+      '<a href="https://example.com/a">Snow &lt;b&gt;</a>: Example, 15 декабря'
+    );
+  });
+
   it.each([
     [['gdacs'], 'Some events are missing. Some floods, wildfires', 'No major events'],
     [[], 'No major events right now.', 'Some events are missing']

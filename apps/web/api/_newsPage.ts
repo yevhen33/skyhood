@@ -13,7 +13,7 @@ import {
   type NewsEvent,
   type NewsResponse
 } from '../src/lib/newsSchema.js';
-import { eventDate, eventPlace, eventTitle } from '../src/lib/newsText.js';
+import { eventDate, eventPlace, eventTitle, newsDay } from '../src/lib/newsText.js';
 import type { Units } from '../src/lib/unitDefaults.js';
 import { MESSAGES } from './_cityPage.js';
 
@@ -71,6 +71,21 @@ export function newsText(news: NewsResponse | null, language: Language): string 
     const area = formatArea(countries, t.locale, text.regions, text.andMore);
     return `<li>${link(url, area)}</li>`;
   });
+  const sections = (news?.sections ?? []).map(({ slug, names }) => {
+    const posts = (news?.posts ?? [])
+      .filter(post => post.section === slug)
+      .map(({ titles, bodies, url, time }) => {
+        const more = url ? ` ${link(url, text.readMore)}` : '';
+        return `<li><h3>${escapeHtml(titles[language])}</h3><p>${escapeHtml(bodies[language])}${more}</p><p>${escapeHtml(newsDay(time, t))}</p></li>`;
+      });
+    const headlines = (news?.headlines ?? [])
+      .filter(headline => headline.section === slug)
+      .map(
+        ({ title, source, url, time }) =>
+          `<li>${link(url, title)}: ${escapeHtml(`${source}, ${newsDay(time, t)}`)}</li>`
+      );
+    return `<h2>${escapeHtml(names[language])}</h2><ul>${[...posts, ...headlines].join('')}</ul>`;
+  });
   const enso = news?.enso;
   const ensoState =
     enso &&
@@ -88,6 +103,7 @@ export function newsText(news: NewsResponse | null, language: Language): string 
     updated && `<p>${BOT_TEXTS[language].updated}: ${escapeHtml(updated)}</p>`,
     notice && `<p>${escapeHtml(notice)}</p>`,
     events.length > 0 && `<h2>${escapeHtml(text.eventsLabel)}</h2><ul>${events.join('')}</ul>`,
+    ...sections,
     droughts.length > 0 &&
       `<h2>${escapeHtml(text.drought.title)}</h2><p>${escapeHtml(text.drought.text)}</p><ul>${droughts.join('')}</ul>`,
     enso &&

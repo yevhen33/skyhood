@@ -201,7 +201,10 @@ export const ruPages: PageMessages = {
       'Оно останется в вашем браузере. Можно выбрать и город: в списке избранные и недавние.',
     nearbyTitle: 'Рядом',
     nearbyLink: 'Все события рядом',
-    filterLabel: 'Тип события',
+    filterLabel: 'Вид новостей',
+    latestTitle: 'Последние новости',
+    otherSites: 'С других сайтов',
+    readMore: 'Подробнее',
     filters: {
       all: 'Все',
       earthquake: 'Землетрясения',

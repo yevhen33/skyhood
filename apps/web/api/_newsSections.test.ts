@@ -1,0 +1,174 @@
+import { loadSectionNews, parseFeed } from './_newsSections';
+
+const NOW = Date.parse('2026-12-30T12:00:00Z');
+
+const item = (title: string, link: string, date = 'Tue, 29 Dec 2026 10:00:00 GMT') =>
+  `<item><title>${title}</title><link>${link}</link><pubDate>${date}</pubDate></item>`;
+const rss = (...items: string[]) =>
+  `<?xml version="1.0"?><rss version="2.0"><channel><title>Site</title>${items.join('')}</channel></rss>`;
+
+describe('parseFeed', () => {
+  it('reads RSS', () => {
+    expect(
+      parseFeed(
+        rss(
+          item('<![CDATA[Snow & <b>ice</b>]]>', 'https://example.com/a'),
+          item('Wind &amp;amp; rain &#8212; &quot;soon&quot;', 'http://example.com/b?x=1&amp;y=2')
+        ),
+        NOW
+      )
+    ).toEqual([
+      { title: 'Snow & ice', url: 'https://example.com/a', time: '2026-12-29T10:00:00.000Z' },
+      {
+        title: 'Wind & rain — "soon"',
+        url: 'https://example.com/b?x=1&y=2',
+        time: '2026-12-29T10:00:00.000Z'
+      }
+    ]);
+  });
+
+  it('reads Atom', () => {
+    const xml = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Site</title><entry>
+      <title type="html">Storm</title>
+      <link rel="self" href="https://example.com/self"/>
+      <link rel="alternate" href="https://example.com/storm"/>
+      <updated>2026-12-28T10:00:00+02:00</updated></entry></feed>`;
+    expect(parseFeed(xml, NOW)).toEqual([
+      { title: 'Storm', url: 'https://example.com/storm', time: '2026-12-28T08:00:00.000Z' }
+    ]);
+  });
+
+  it('leaves out what is old, undated, untitled or leads nowhere safe', () => {
+    expect(
+      parseFeed(
+        rss(
+          item('Old', 'https://example.com/a', 'Tue, 01 Sep 2026 10:00:00 GMT'),
+          item('Future', 'https://example.com/a', 'Tue, 01 Sep 2027 10:00:00 GMT'),
+          item('Undated', 'https://example.com/a', 'soon'),
+          item(' ', 'https://example.com/a'),
+          item('Script', 'javascript:alert(1)'),
+          item('Relative', '/a')
+        ),
+        NOW
+      )
+    ).toEqual([]);
+  });
+
+  it('keeps the five newest', () => {
+    const items = Array.from({ length: 9 }, (_, index) =>
+      item(`n${index}`, 'https://example.com/a', `Tue, 29 Dec 2026 1${index}:00:00 GMT`)
+    );
+    expect(parseFeed(rss(...items), NOW).map(({ title }) => title)).toEqual([
+      'n8',
+      'n7',
+      'n6',
+      'n5',
+      'n4'
+    ]);
+  });
+
+  it('refuses a page that is not a feed', () => {
+    expect(() => parseFeed('<!doctype html><html></html>', NOW)).toThrow('Not a feed');
+  });
+
+  it('stays quick with a broken feed', () => {
+    const started = performance.now();
+    parseFeed(`<rss>${'<item><title '.repeat(100_000)}`, NOW);
+    parseFeed(`<rss><item>${'<title>'.repeat(100_000)}`, NOW);
+    parseFeed(`<rss><item>${'<link '.repeat(100_000)}`, NOW);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('loadSectionNews', () => {
+  const names = (name: string) => ({ en: name, uk: name, ru: name });
+  const database = {
+    sections: [
+      { slug: 'app', names: names('App') },
+      { slug: 'world', names: names('World') },
+      { slug: 'empty', names: names('Empty') }
+    ],
+    posts: [
+      {
+        id: 1,
+        section: 'app',
+        time: '2026-12-29T10:00:00+00:00',
+        titles: names('Forum'),
+        bodies: names('Opened'),
+        url: null
+      }
+    ],
+    feeds: [
+      { id: 7, section: 'world', name: 'Example', url: 'https://example.com/rss' },
+      { id: 8, section: 'world', name: 'Silent', url: 'https://silent.example/rss' }
+    ]
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('joins the own news with the feeds that answer', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.includes('/rpc/public_news')) return Response.json(database);
+      if (url.includes('silent')) return new Response('', { status: 500 });
+      return new Response(rss(item('Snow', 'https://example.com/a')));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await loadSectionNews(NOW)).toEqual({
+      sections: database.sections.slice(0, 2),
+      posts: database.posts,
+      headlines: [
+        {
+          section: 'world',
+          source: 'Example',
+          title: 'Snow',
+          url: 'https://example.com/a',
+          time: '2026-12-29T10:00:00.000Z'
+        }
+      ],
+      brokenFeeds: [8]
+    });
+    expect(
+      fetchMock.mock.calls.find(([url]) => url === 'https://example.com/rss')?.[1]
+    ).toMatchObject({ redirect: 'error' });
+  });
+
+  it('reads no more than the limit, in the charset of the site', async () => {
+    const answer = (body: BodyInit, type = 'application/xml') =>
+      vi.stubGlobal('fetch', (url: string) =>
+        Promise.resolve(
+          url.includes('/rpc/')
+            ? Response.json({ ...database, feeds: database.feeds.slice(0, 1) })
+            : new Response(body, { headers: { 'Content-Type': type } })
+        )
+      );
+    answer(rss(item('Snow', 'https://example.com/a')) + ' '.repeat(1_500_000));
+    expect((await loadSectionNews(NOW)).brokenFeeds).toEqual([7]);
+
+    // "Снег" in windows-1251.
+    const [before = '', after = ''] = rss(item('|', 'https://example.com/a')).split('|');
+    const bytes = new Uint8Array([
+      ...new TextEncoder().encode(before),
+      0xd1,
+      0xed,
+      0xe5,
+      0xe3,
+      ...new TextEncoder().encode(after)
+    ]);
+    answer(bytes, 'text/xml; charset=windows-1251');
+    expect((await loadSectionNews(NOW)).headlines[0]?.title).toBe('Снег');
+  });
+
+  it('has nothing without a database', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    expect((await loadSectionNews(NOW)).sections).toEqual([]);
+  });
+});

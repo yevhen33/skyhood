@@ -2,6 +2,7 @@
 // requests; the sources are asked at most once per CACHE_SECONDS. Sources and rules: #67, #121.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import * as z from 'zod/mini';
+import { loadSectionNews, NO_SECTION_NEWS } from './_newsSections.js';
 import {
   FRESH_FOR_HEADER,
   type Drought,
@@ -496,16 +497,21 @@ export async function GET(request: Request): Promise<Response> {
       unavailable.push(source);
       return fallback;
     });
-  let decisionsFailed = false;
-  const [earthquakes, stormsAndVolcanoes, enso, gdacs, decisions] = await Promise.all([
+  let staffDataFailed = false;
+  const [earthquakes, stormsAndVolcanoes, enso, gdacs, sectionNews, decisions] = await Promise.all([
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
     orMissing('enso', fetchEnso(), null),
     orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [], isPartial: false }),
+    loadSectionNews(now).catch((error: unknown) => {
+      console.error('News sections failed', error);
+      staffDataFailed = true;
+      return NO_SECTION_NEWS;
+    }),
     fetchDecisions().catch((error: unknown) => {
       // The news goes out without them, and the short cache asks again soon.
       console.error('News decisions failed', error);
-      decisionsFailed = true;
+      staffDataFailed = true;
       return [];
     })
   ]);
@@ -524,9 +530,10 @@ export async function GET(request: Request): Promise<Response> {
       events,
       enso,
       droughts: gdacs.droughts,
+      ...sectionNews,
       unavailable
     },
     200,
-    unavailable.length > 0 || decisionsFailed ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
+    unavailable.length > 0 || staffDataFailed ? PARTIAL_CACHE_SECONDS : CACHE_SECONDS
   );
 }

@@ -22,6 +22,12 @@ const PATHS = {
       <path d="M19 9h1.5v8H19v2.5L16 17h-4" />
     </>
   ),
+  newsSections: (
+    <>
+      <path d="M4 6h9M4 12h9M4 18h5" />
+      <path d="M17 13v8M13 17h8" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8" r="3.4" />

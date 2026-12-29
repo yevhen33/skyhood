@@ -1,6 +1,6 @@
 import 'server-only';
 import { readWebUrl } from './env';
-import { parseFeed, type FeedEvent } from './newsFeed';
+import { parseBrokenFeeds, parseFeed, type FeedEvent } from './newsFeed';
 import { createClient } from './supabase/server';
 
 const FEED_TIMEOUT_MS = 8000;
@@ -16,6 +16,16 @@ export interface NewsDecision {
 
 /** The News page as people see it now: the CDN keeps it for 15 minutes, up to 75 with few visitors. */
 export async function loadFeed(): Promise<FeedEvent[]> {
+  return parseFeed(await fetchNews());
+}
+
+/** Feeds of other sites that didn't answer when the page was made. */
+export async function loadBrokenFeeds(): Promise<Set<number>> {
+  if (!readWebUrl()) return new Set();
+  return parseBrokenFeeds(await fetchNews());
+}
+
+async function fetchNews(): Promise<unknown> {
   const base = readWebUrl();
   if (!base) throw new Error('SKYHOOD_WEB_URL is not set');
   const response = await fetch(`${base}/api/news`, {
@@ -23,7 +33,7 @@ export async function loadFeed(): Promise<FeedEvent[]> {
     signal: AbortSignal.timeout(FEED_TIMEOUT_MS)
   });
   if (!response.ok) throw new Error(`/api/news answered ${response.status}`);
-  return parseFeed(await response.json());
+  return response.json();
 }
 
 interface DecisionRecord {
