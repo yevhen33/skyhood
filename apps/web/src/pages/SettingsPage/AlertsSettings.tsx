@@ -81,7 +81,7 @@ function Row({ icon, title, value, isMissing, onClick }: RowProps): ReactElement
 
 interface AlertRowsProps {
   settings: AlertSettings;
-  /** How many times saving has failed: the time fields then start again from what is stored. */
+  /** How many times saving has failed: the windows then start again from what is stored. */
   failures: number;
   hasFailed: boolean;
   onChange: (change: AlertsChange) => void;
@@ -137,7 +137,9 @@ function AlertRows({ settings, failures, hasFailed, onChange }: AlertRowsProps):
         closeLabel={t.common.done}
         hasSearch={lastPanel === 'places'}>
         {lastPanel === 'kinds' && <AlertKindsPanel settings={settings} onChange={onChange} />}
-        {lastPanel === 'places' && <AlertPlacesPanel settings={settings} onChange={onChange} />}
+        {lastPanel === 'places' && (
+          <AlertPlacesPanel settings={settings} failures={failures} onChange={onChange} />
+        )}
         {lastPanel === 'quiet' && (
           <AlertQuietPanel key={failures} settings={settings} onChange={onChange} />
         )}

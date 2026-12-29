@@ -7,15 +7,18 @@ import { Icon, type IconName } from '../../components/Icon/Icon';
 import { usePlaceSearch } from '../../hooks/queries';
 import type { AlertsChange } from '../../hooks/useAlerts';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { formatPlaceSubtitle, formatTemperature } from '../../lib/format';
+import { hiddenAlertCities, saveHiddenAlertCities } from '../../lib/hiddenAlertCities';
 import { formatWindSpeed, fromCelsius, fromMetresPerSecond } from '../../lib/units';
 import { ALERT_KINDS, HEAT, type AlertKind } from '../../lib/weatherAlerts';
 import { STRONG_GUSTS } from '../../lib/weatherLimits';
 import { useSavedPlaces } from '../../store/placesStore';
 import { useUnitsStore } from '../../store/unitsStore';
-import { SwitchRow } from './SwitchRow';
+import { SwipeRow } from './SwipeRow';
+import { SwitchLine, SwitchRow } from './SwitchRow';
 
 interface PanelProps {
   settings: AlertSettings;
@@ -151,8 +154,17 @@ function CitySearch({ isFull, children, onPick }: CitySearchProps): ReactElement
   );
 }
 
+interface AlertPlacesPanelProps extends PanelProps {
+  /** How many times saving has failed: a city whose deletion wasn't saved is then back. */
+  failures: number;
+}
+
 /** The chosen cities and the saved ones. A city turned off stays in the list until it is closed. */
-export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactElement {
+export function AlertPlacesPanel({
+  settings,
+  failures,
+  onChange
+}: AlertPlacesPanelProps): ReactElement {
   const text = usePageT().account.alerts;
   const favorites = useSavedPlaces('favorites');
   const recents = useSavedPlaces('recents');
@@ -160,8 +172,16 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     const saved = [...favorites, ...recents];
     // The saved copy also has the region and the country.
     const current = settings.places.map(place => saved.find(({ id }) => id === place.id) ?? place);
-    return uniqueCities([...current, ...saved]);
+    const hidden = hiddenAlertCities();
+    return uniqueCities([...current, ...saved.filter(({ id }) => !hidden.includes(id))]);
   });
+  const [openId, setOpenId] = useState<number | null>(null);
+  const hasMouse = useMediaQuery('(hover: hover)');
+  const [seenFailures, setSeenFailures] = useState(failures);
+  if (failures !== seenFailures) {
+    setSeenFailures(failures);
+    setCities(current => uniqueCities([...current, ...settings.places]));
+  }
   const chosen = new Set(settings.places.map(place => place.id));
   const isFull = settings.places.length >= MAX_ALERT_PLACES;
 
@@ -172,30 +192,52 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     });
   };
 
+  const remove = (city: City) => {
+    // Only those that would be offered again: the list of ids doesn't grow for ever.
+    const offered = [...favorites, ...recents].map(({ id }) => id);
+    saveHiddenAlertCities(offered.filter(id => id === city.id || hiddenAlertCities().includes(id)));
+    if (chosen.has(city.id)) choose(city, false);
+  };
+
   const list = cities.length > 0 && (
-    <ul className="divide-y divide-border">
+    // Up to the edges of the window, where the rows slide away.
+    <ul className="-mx-6 divide-y divide-border">
       {cities.map(city => (
-        <SwitchRow
+        <SwipeRow
           key={city.id}
-          icon="location"
-          title={city.name}
-          hint={formatPlaceSubtitle(city)}
-          checked={chosen.has(city.id)}
-          disabled={isFull && !chosen.has(city.id)}
-          onChange={isOn => choose(city, isOn)}
-        />
+          deleteText={text.remove}
+          deleteLabel={text.removeCity(city.name)}
+          isOpen={openId === city.id}
+          onOpenChange={isOpen =>
+            setOpenId(current => (isOpen ? city.id : current === city.id ? null : current))
+          }
+          onDelete={() => remove(city)}
+          onGone={() => setCities(current => current.filter(({ id }) => id !== city.id))}>
+          <SwitchLine
+            icon="location"
+            title={city.name}
+            hint={formatPlaceSubtitle(city)}
+            checked={chosen.has(city.id)}
+            disabled={isFull && !chosen.has(city.id)}
+            onChange={isOn => choose(city, isOn)}
+          />
+        </SwipeRow>
       ))}
     </ul>
   );
 
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-text-secondary">{text.placesHint(MAX_ALERT_PLACES)}</p>
+      <p className="text-sm text-text-secondary">
+        {text.placesHint(MAX_ALERT_PLACES)}
+        {!hasMouse && cities.length > 0 && ` ${text.swipeHint}`}
+      </p>
       {/* The field stays above the list, so neither the results nor the keyboard move it. */}
       <CitySearch
         isFull={isFull}
         onPick={city => {
           setCities(current => uniqueCities([...current, city]));
+          saveHiddenAlertCities(hiddenAlertCities().filter(id => id !== city.id));
           choose(city, true);
         }}>
         {list}

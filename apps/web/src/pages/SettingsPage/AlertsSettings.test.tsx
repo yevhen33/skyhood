@@ -4,6 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/alerts';
 import { LANGUAGES } from '../../i18n/languages';
+import { hiddenAlertCities } from '../../lib/hiddenAlertCities';
 import * as push from '../../lib/push';
 import { useLanguageStore } from '../../store/languageStore';
 import { usePlacesStore } from '../../store/placesStore';
@@ -69,6 +70,7 @@ const lastSaved = () => vi.mocked(api.saveAlerts).mock.lastCall?.[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   // The names of the cities can't be looked up, unless a test says otherwise.
   vi.stubGlobal('fetch', async () => Response.error());
   useUnitsStore.setState({ temperature: 'celsius', windSpeed: 'ms' });
@@ -211,6 +213,48 @@ it('allows five cities and keeps one turned off in the list', async () => {
   await userEvent.click(sixth);
   await waitFor(() => expect(within(dialog).queryByRole('searchbox')).toBeNull());
   expect(sixth).toHaveFocus();
+});
+
+it('deletes a city for good, and brings it back from the search', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ results: [{ id: 1, name: 'City 1', latitude: 50, longitude: 30 }] })
+  );
+  usePlacesStore.setState({ favorites: [city(1), city(2)] });
+  open(settings({ places: [1, 3].map(city) }));
+  let dialog = await openRow(/Cities/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete City 1' }));
+  expect(within(dialog).queryByRole('switch', { name: 'City 1' })).toBeNull();
+  // The next city has the focus, not the page behind the window.
+  expect(within(dialog).getByRole('switch', { name: 'City 2' })).toHaveFocus();
+  await waitFor(() => expect(lastSaved()?.places).toEqual([city(3)]));
+  // One that was off has nothing to save.
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete City 2' }));
+  expect(api.saveAlerts).toHaveBeenCalledOnce();
+  expect(usePlacesStore.getState().favorites).toHaveLength(2);
+
+  vi.mocked(api.loadAlerts).mockResolvedValue({
+    settings: settings({ places: [city(3)] }),
+    endpoints: [device.endpoint]
+  });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  dialog = await openRow(/Cities/);
+  expect(within(dialog).getAllByRole('switch')).toHaveLength(1);
+
+  await userEvent.type(within(dialog).getByRole('searchbox'), 'City 1');
+  await userEvent.click(await within(dialog).findByRole('button', { name: /^City 1/ }));
+  expect(await within(dialog).findByRole('switch', { name: 'City 1' })).toBeInTheDocument();
+  expect(hiddenAlertCities()).toEqual([2]);
+});
+
+it('brings back a city whose deletion was not saved', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(api.saveAlerts).mockRejectedValue(new Error('offline'));
+  open(settings({ places: [1, 3].map(city) }));
+  const dialog = await openRow(/Cities/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete City 1' }));
+  expect(await within(dialog).findByText(/That didn't work/)).toBeVisible();
+  expect(within(dialog).getByRole('switch', { name: 'City 1' })).toBeChecked();
 });
 
 it('keeps the focus in the window after the last city was picked from the search', async () => {
