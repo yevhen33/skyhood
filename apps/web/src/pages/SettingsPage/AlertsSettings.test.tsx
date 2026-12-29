@@ -4,7 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/alerts';
 import { LANGUAGES } from '../../i18n/languages';
-import { hiddenAlertCities } from '../../lib/hiddenAlertCities';
+import { hiddenAlertCities, saveHiddenAlertCities } from '../../lib/hiddenAlertCities';
 import * as push from '../../lib/push';
 import { useLanguageStore } from '../../store/languageStore';
 import { usePlacesStore } from '../../store/placesStore';
@@ -254,7 +254,34 @@ it('brings back a city whose deletion was not saved', async () => {
   const dialog = await openRow(/Cities/);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Delete City 1' }));
   expect(await within(dialog).findByText(/That didn't work/)).toBeVisible();
-  expect(within(dialog).getByRole('switch', { name: 'City 1' })).toBeChecked();
+  const back = within(dialog).getByRole('switch', { name: 'City 1' });
+  expect(back).toBeChecked();
+  // Turned off, it is like any other city that is off: still in the list.
+  vi.mocked(api.saveAlerts).mockResolvedValue();
+  vi.mocked(api.loadAlerts).mockResolvedValue({
+    settings: settings({ places: [city(3)] }),
+    endpoints: [device.endpoint]
+  });
+  await userEvent.click(back);
+  expect(within(dialog).getByRole('switch', { name: 'City 1' })).not.toBeChecked();
+  expect(hiddenAlertCities()).toEqual([]);
+});
+
+it('passes the focus over a city that cannot be turned on', async () => {
+  usePlacesStore.setState({ recents: [city(6)] });
+  open(settings({ places: [1, 2, 3, 4, 5].map(city) }));
+  const dialog = await openRow(/Cities/);
+  within(dialog).getByRole('button', { name: 'Delete City 5' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(within(dialog).getByRole('switch', { name: 'City 4' })).toHaveFocus();
+});
+
+it('turns on again without the favorite cities deleted before', async () => {
+  usePlacesStore.setState({ favorites: [city(1), city(2)] });
+  saveHiddenAlertCities([1]);
+  open(null);
+  await userEvent.click(await mainSwitch());
+  await waitFor(() => expect(lastSaved()?.places).toEqual([city(2)]));
 });
 
 it('keeps the focus in the window after the last city was picked from the search', async () => {

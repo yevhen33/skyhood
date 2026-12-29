@@ -43,14 +43,16 @@ interface SwipeRowProps {
   children: ReactNode;
 }
 
-/** After the focused row the next one gets the focus, or else the nearest place around the list. */
+/** The nearest row that can take the focus gets it, or else the place around the list. */
 function passFocus(row: HTMLLIElement): void {
   if (!row.contains(document.activeElement)) return;
-  const neighbor = row.nextElementSibling ?? row.previousElementSibling;
-  const target =
-    neighbor?.querySelector<HTMLElement>('input') ??
-    row.parentElement?.closest<HTMLElement>('[tabindex="-1"]');
-  target?.focus();
+  const rows = [...(row.parentElement?.children ?? [])];
+  const index = rows.indexOf(row);
+  const target = [...rows.slice(index + 1), ...rows.slice(0, index).toReversed()]
+    .map(other => other.querySelector<HTMLElement>('input:enabled'))
+    // Inert: on its way out as well.
+    .find(input => input && !input.closest('[inert]'));
+  (target ?? row.parentElement?.closest<HTMLElement>('[tabindex="-1"]'))?.focus();
 }
 
 /**
@@ -74,11 +76,10 @@ export function SwipeRow({
   /** The click that ends a drag must do nothing, and one on an open row only closes it. */
   const hasDraggedRef = useRef(false);
   const wasOpenRef = useRef(false);
-  const isLeavingRef = useRef(false);
 
   const settle = (isNowOpen: boolean) => {
     const row = rowRef.current;
-    if (!row || isLeavingRef.current) return;
+    if (!row || itemRef.current?.inert) return;
     row.style.transition = '';
     row.style.translate = isNowOpen ? `${-(actionRef.current?.offsetWidth ?? 0)}px` : '';
   };
@@ -87,29 +88,41 @@ export function SwipeRow({
   const remove = () => {
     const item = itemRef.current;
     const row = rowRef.current;
-    if (!item || !row || isLeavingRef.current) return;
-    isLeavingRef.current = true;
+    if (!item || !row || item.inert) return;
     passFocus(item);
+    item.inert = true;
     onDelete();
     row.style.transition = '';
     const { transitionDuration, transitionTimingFunction } = getComputedStyle(row);
     const duration = parseFloat(transitionDuration) * 1000;
     // Reduced motion leaves next to nothing of it.
-    if (!(duration > 1)) {
+    const finish = () => {
       onGone();
+      // The list keeps the row if the deletion has failed by now.
+      item.inert = false;
+      onOpenChange(false);
+      settle(false);
+    };
+    if (!(duration > 1)) {
+      finish();
       return;
     }
     row.style.translate = '-100%';
-    item.animate([{ height: `${item.offsetHeight}px` }, { height: '0px' }], {
+    const sliding = item.animate([{ height: `${item.offsetHeight}px` }, { height: '0px' }], {
       duration,
       easing: transitionTimingFunction,
       fill: 'forwards'
-    }).onfinish = onGone;
+    });
+    sliding.onfinish = () => {
+      finish();
+      // After React has taken the row out, or else it would show up for a moment.
+      requestAnimationFrame(() => sliding.cancel());
+    };
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLLIElement>) => {
     const { clientX, clientY, pointerId, timeStamp } = event;
-    if (!event.isPrimary || event.button !== 0 || isLeavingRef.current) return;
+    if (!event.isPrimary || event.button !== 0) return;
     hasDraggedRef.current = false;
     wasOpenRef.current = isOpen;
     // Where it is now, maybe on its way: the row can be caught while it moves.

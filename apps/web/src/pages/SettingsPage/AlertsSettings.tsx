@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useAlerts';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { hiddenAlertCities } from '../../lib/hiddenAlertCities';
 import { isPushEnabled, PushRefusedError } from '../../lib/push';
 import { useInstallStore } from '../../pwa/install';
 import { InstallSteps } from '../../pwa/InstallSteps';
@@ -81,7 +82,7 @@ function Row({ icon, title, value, isMissing, onClick }: RowProps): ReactElement
 
 interface AlertRowsProps {
   settings: AlertSettings;
-  /** How many times saving has failed: the windows then start again from what is stored. */
+  /** How many times saving has failed: the time fields then start again from what is stored. */
   failures: number;
   hasFailed: boolean;
   onChange: (change: AlertsChange) => void;
@@ -137,9 +138,7 @@ function AlertRows({ settings, failures, hasFailed, onChange }: AlertRowsProps):
         closeLabel={t.common.done}
         hasSearch={lastPanel === 'places'}>
         {lastPanel === 'kinds' && <AlertKindsPanel settings={settings} onChange={onChange} />}
-        {lastPanel === 'places' && (
-          <AlertPlacesPanel settings={settings} failures={failures} onChange={onChange} />
-        )}
+        {lastPanel === 'places' && <AlertPlacesPanel settings={settings} onChange={onChange} />}
         {lastPanel === 'quiet' && (
           <AlertQuietPanel key={failures} settings={settings} onChange={onChange} />
         )}
@@ -225,10 +224,14 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
               if (isBusy) return;
               if (settings) turnOff.mutate(undefined);
               else {
+                const hidden = hiddenAlertCities();
                 turnOn.mutate({
                   ...DEFAULTS,
                   ...reader,
-                  places: favorites.slice(0, MAX_ALERT_PLACES).map(toCity)
+                  places: favorites
+                    .filter(({ id }) => !hidden.includes(id))
+                    .slice(0, MAX_ALERT_PLACES)
+                    .map(toCity)
                 });
               }
             }}
