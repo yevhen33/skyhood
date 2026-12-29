@@ -41,6 +41,7 @@ export const lazyModules = {
   otherCities: () => withPageMessages(import('../components/OtherCities/OtherCities')),
   allCities: () => withPageMessages(import('../components/OtherCities/AllCities')),
   rainMap: () => withPageMessages(import('../components/RainMap/RainMap')),
+  chat: () => withPageMessages(import('../components/ChatInbox/ChatInbox')),
   usualDetails: () => withPageMessages(import('../components/UsualDialog/UsualDetails'))
 } as const;
 

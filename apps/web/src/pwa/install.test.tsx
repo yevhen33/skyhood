@@ -2,13 +2,8 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingsMenu } from '../components/SettingsMenu/SettingsMenu';
 import { renderWithProviders } from '../test/utils';
-import {
-  initInstall,
-  INSTALL_STORAGE_KEY,
-  shouldOfferInstall,
-  useInstallStore,
-  type InstallPromptEvent
-} from './install';
+import { initInstall, useInstallStore, type InstallPromptEvent } from './install';
+import { INSTALL_STORAGE_KEY, shouldOfferInstall } from './installWay';
 import InstallOffer from './InstallOffer';
 
 const IPHONE =

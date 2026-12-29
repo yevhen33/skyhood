@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElemen
 import { useLocation } from 'react-router';
 import { FOCUS_RING } from '@skyhood/ui';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { useChatStore } from '../../store/chatStore';
 import { Icon } from '../Icon/Icon';
 import { focusPage } from './focusPage';
@@ -15,7 +15,7 @@ const PREVIEW_MS = 5000;
  * beside it for a moment; tapping the bubble or the popup opens the chat again.
  */
 export function ChatBubble({ friendName }: { friendName: string }): ReactElement {
-  const t = useT().chat;
+  const t = usePageT().chat;
   const messages = useChatStore(state => state.messages);
   const restore = useChatStore(state => state.restore);
   // The account pages have their tabs at the bottom there (AccountFrame).

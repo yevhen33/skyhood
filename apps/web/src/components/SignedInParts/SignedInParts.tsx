@@ -1,12 +1,13 @@
 import { lazy, Suspense, type ComponentType, type ReactElement } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { lazyModules } from '../../app/routeModules';
 import { reportError } from '../../lib/monitoring';
 
 /** `failure`: what to report. Offline, an online status that didn't load is nothing to report. */
 const PARTS: readonly { Part: ComponentType; failure?: string }[] = [
   { Part: lazy(() => import('../PresenceTracker/PresenceTracker')) },
   { Part: lazy(() => import('../SyncTracker/SyncTracker')), failure: 'The sync failed' },
-  { Part: lazy(() => import('../ChatInbox/ChatInbox')), failure: 'The chat failed' }
+  { Part: lazy(lazyModules.chat), failure: 'The chat failed' }
 ];
 
 /**

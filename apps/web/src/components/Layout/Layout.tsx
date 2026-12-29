@@ -10,7 +10,7 @@ import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
 import { needsReload, resetFailedModules } from '../../lib/lazyModule';
-import { dropLeftoverPush } from '../../lib/push';
+import { dropLeftoverPush } from '../../lib/leftoverPush';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
 import { Footer } from './Footer';

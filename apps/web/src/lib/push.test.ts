@@ -1,11 +1,10 @@
 import { SESSION_STORAGE_KEY } from './accounts';
+import { dropLeftoverPush, PUSH_STORAGE_KEY } from './leftoverPush';
 import {
   currentPushEndpoint,
-  dropLeftoverPush,
   getPushSupport,
   hasPushMoved,
   isPushOfAnother,
-  PUSH_STORAGE_KEY,
   PushRefusedError,
   rememberPush,
   subscribeToPush,

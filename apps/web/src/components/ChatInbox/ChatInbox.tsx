@@ -8,7 +8,7 @@ import { watchSignedInUser } from '../../api/presence';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
 import { usePageActive } from '../../hooks/usePresence';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { personName } from '../../lib/peopleSchema';
 import { openChatChannel } from '../../lib/chatChannel';
 import { peerConnectionSupported, startPeerSession, type PeerSession } from '../../lib/peerSession';
@@ -39,7 +39,7 @@ const RECONNECT_MS = 20_000;
  * ask to a friend (#316, part of #76). Loaded by the layout only when signed in. Nothing here is stored: everything lives in memory and is gone when the tab is.
  */
 export default function ChatInbox(): ReactElement | null {
-  const t = useT().chat;
+  const t = usePageT().chat;
   /** Undefined until the session has been read. */
   const [me, setMe] = useState<string | null>();
   useEffect(() => watchSignedInUser(setMe), []);
@@ -377,7 +377,7 @@ export default function ChatInbox(): ReactElement | null {
   );
 }
 
-type ChatText = ReturnType<typeof useT>['chat'];
+type ChatText = ReturnType<typeof usePageT>['chat'];
 
 function outgoingText(outgoing: Outgoing, nameOf: (id: string) => string, t: ChatText): string {
   const name = nameOf(outgoing.to);

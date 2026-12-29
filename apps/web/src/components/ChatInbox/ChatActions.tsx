@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Button, Popover } from '@skyhood/ui';
 import { hasRelay } from '../../api/iceServers';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { SAFETY_EMOJI, type SafetyCode } from '../../lib/safetyCode';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { Icon } from '../Icon/Icon';
@@ -20,7 +20,7 @@ interface ChatActionsProps {
 
 /** The safety code and the end of the chat. */
 export function ChatActions({ safetyCode, friendName, onEnd }: ChatActionsProps): ReactElement {
-  const t = useT().chat;
+  const t = usePageT().chat;
   // Once: turning it off must not take the switch away.
   const [canHideAddress] = useState(() => hasRelay() || useChatPrefsStore.getState().relayOnly);
   return (

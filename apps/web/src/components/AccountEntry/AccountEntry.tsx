@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactElement } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Link } from 'react-router';
-import { Avatar, classNames, FOCUS_RING, ICON_BUTTON } from '@skyhood/ui';
+import { classNames, FOCUS_RING, ICON_BUTTON } from '@skyhood/ui';
 import { prefetchRoute } from '../../app/routeModules';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
@@ -12,8 +12,9 @@ import { Icon } from '../Icon/Icon';
 const SignedInProfile = lazy(() => import('./SignedInProfile'));
 
 export interface EntryProfile {
-  avatar: string | null;
   name: string;
+  /** The avatar, ready to show: its drawings come with the profile, so guests don't load them. */
+  picture: Record<'sm' | 'md', ReactElement>;
 }
 
 interface Entry {
@@ -61,7 +62,7 @@ export function AccountButton(): ReactElement {
         onPointerEnter={() => prefetchRoute('/account')}
         onFocus={() => prefetchRoute('/account')}>
         {profile ? (
-          <Avatar value={profile.avatar} name={profile.name} size={isDesktop ? 'md' : 'sm'} />
+          profile.picture[isDesktop ? 'md' : 'sm']
         ) : (
           <Icon name="user" size={isDesktop ? 18 : undefined} />
         )}

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { OWNER } from '../../config/owner';
-import { INSTALL_STORAGE_KEY } from '../../pwa/install';
+import { INSTALL_STORAGE_KEY } from '../../pwa/installWay';
 import { COORDINATE_PRECISION, LOCATION_ALLOWED_STORAGE_KEY } from '../../lib/geolocation';
 import { THEME_STORAGE_KEY } from '../../store/themeStore';
 import { UNITS_STORAGE_KEY } from '../../store/unitsStore';
@@ -11,7 +11,8 @@ import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { isMonitoringEnabled } from '../../lib/monitoring';
 import { HIDDEN_ALERT_CITIES_STORAGE_KEY } from '../../lib/hiddenAlertCities';
-import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
+import { PUSH_STORAGE_KEY } from '../../lib/leftoverPush';
+import { isPushEnabled } from '../../lib/push';
 import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';

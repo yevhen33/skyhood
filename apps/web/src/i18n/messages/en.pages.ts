@@ -1,8 +1,75 @@
 import { STATIC_PAGES } from '../../config/pageHead';
 import { page } from './page';
 
-/** Texts that only the News, About, Privacy, Terms and 404 pages use; they load with those pages. */
+/** Texts of the chat and the secondary pages (News, About, Privacy, 404…). They load with those. */
 export const enPages = {
+  chat: {
+    someone: 'A friend',
+    request: {
+      title: (name: string) => `${name} wants to chat`,
+      text: 'Only the two of you see this chat, and nothing is saved.',
+      address: 'You connect directly, so your friend can learn your IP address.',
+      accept: 'Accept',
+      decline: 'Decline'
+    },
+    outgoing: {
+      waiting: (name: string) => `Waiting for ${name} to answer…`,
+      cancel: 'Cancel',
+      declined: (name: string) => `${name} declined.`,
+      timeout: (name: string) => `${name} did not answer.`,
+      unavailable: (name: string) => `${name} is not available right now.`,
+      tooMany: 'Too many requests. Try again in a minute.'
+    },
+    connected: {
+      title: (name: string) => `Chat with ${name}`,
+      connecting: 'Connecting…',
+      connected: 'You are connected. Sending messages is coming soon.',
+      reconnecting: 'Connection lost. Trying to reconnect…',
+      failed: 'Could not connect. Try again later.',
+      unverified:
+        'The chat was stopped: we could not check that no one is in the middle. Update Skyhood on both devices and try again.',
+      closed: 'The connection ended.',
+      close: 'Close'
+    },
+    safety: {
+      label: 'Safety code',
+      hint: 'Name the pictures to each other by phone or in person, not in this chat. If they are the same, in the same order, no one is in the middle.',
+      // In the order of SAFETY_EMOJI (lib/safetyCode.ts).
+      pictures:
+        'dog cat mouse rabbit fox bear panda lion pig frog monkey chicken penguin owl horse bee butterfly snail turtle snake octopus crab fish elephant camel cactus tree sunflower mushroom moon star fire snowman rainbow apple banana lemon grapes watermelon cherries strawberry carrot corn pizza cheese cake car bicycle train rocket sailboat anchor castle key bell lamp camera clock book gift balloon ball guitar crown'.split(
+          ' '
+        )
+    },
+    relay: {
+      label: 'Hide my IP address',
+      missing:
+        'Hiding your IP address needs a relay, and there is none right now. Turn this off to connect directly.',
+      hint: 'Connect only through a relay, so the other person never sees your address. Applies to your next chat.'
+    },
+    window: {
+      log: (name: string) => `Chat with ${name}`,
+      empty: 'Say hello. Messages are not saved anywhere.',
+      typing: (name: string) => `${name} is typing…`,
+      placeholder: 'Write a message',
+      send: 'Send',
+      end: 'End',
+      photo: 'Photo',
+      you: 'You',
+      seen: 'Seen',
+      minimize: 'Minimize'
+    },
+    bubble: {
+      open: (name: string) => `Open the chat with ${name}`
+    },
+    photo: {
+      attach: 'Send a photo',
+      errors: {
+        type: 'That file is not an image.',
+        too_big: 'That photo is too large to send.',
+        failed: 'Could not prepare that photo.'
+      }
+    }
+  },
   about: {
     meta: page(STATIC_PAGES['/about']),
     title: 'About the app',
