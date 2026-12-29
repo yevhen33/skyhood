@@ -517,7 +517,8 @@ export async function GET(request: Request): Promise<Response> {
   ]);
   // Its other events are shown, but people should know that some are missing.
   if (gdacs.isPartial) unavailable.push('gdacs');
-  if (unavailable.length === 4 && !gdacs.isPartial)
+  const hasSections = sectionNews.sections.length > 0;
+  if (unavailable.length === 4 && !gdacs.isPartial && !hasSections)
     return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
   const sorted = [...earthquakes, ...stormsAndVolcanoes, ...gdacs.events].sort(

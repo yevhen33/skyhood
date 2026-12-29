@@ -455,6 +455,20 @@ describe('GET /api/news', () => {
       const body = newsResponseSchema.parse(await (await get()).json());
       expect(body).toMatchObject({ sections: news.sections, posts: news.posts, headlines: [] });
 
+      // They stay when every source of events fails.
+      mockSources({
+        sections: () => Response.json(news),
+        usgs: down,
+        eonet: down,
+        noaa: down,
+        gdacs: down
+      });
+      const alone = await get();
+      expect(alone.status).toBe(200);
+      const left = newsResponseSchema.parse(await alone.json());
+      expect(left).toMatchObject({ posts: news.posts, events: [] });
+      expect(left.unavailable).toHaveLength(4);
+
       mockSources({ sections: down });
       const response = await get();
       expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');

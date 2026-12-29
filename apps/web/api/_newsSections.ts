@@ -9,7 +9,8 @@ import {
 } from '../src/lib/newsSchema.js';
 
 const DATABASE_TIMEOUT_MS = 2000;
-const FEED_TIMEOUT_MS = 4000;
+/** From the start, the database included: _newsPage.ts waits 2.5 seconds for the whole answer. */
+const FEEDS_DEADLINE_MS = 2000;
 /** Characters. Large feeds have a few hundred thousand. */
 const MAX_FEED_LENGTH = 1_500_000;
 const MAX_ENTRY_LENGTH = 50_000;
@@ -70,20 +71,18 @@ function decodeEntities(text: string): string {
 }
 
 /**
- * The text of the first `<name>` in the entry. By indexes: a pattern would look for the end again from
- * every start, which is slow on a broken feed.
+ * The text of the first `<name>` in the entry. In steps: one pattern for both ends would look
+ * for the second again from every start, which is slow on a broken feed.
  */
 function tagText(entry: string, name: string): string | undefined {
-  const lower = entry.toLowerCase();
-  let start = lower.indexOf(`<${name}`);
-  // Not <titles> for <title>.
-  while (start >= 0 && !/[\s>]/.test(entry.charAt(start + name.length + 1))) {
-    start = lower.indexOf(`<${name}`, start + 1);
-  }
+  // Not <titles> for <title>. Not toLowerCase(): it makes "İ" longer and shifts what follows.
+  const start = new RegExp(`<${name}(?=[\\s>])`, 'i').exec(entry)?.index ?? -1;
   const open = start < 0 ? -1 : entry.indexOf('>', start);
-  const end = open < 0 ? -1 : lower.indexOf(`</${name}`, open);
+  if (open < 0) return undefined;
+  const rest = entry.slice(open + 1);
+  const end = rest.search(new RegExp(`</${name}(?=[\\s>])`, 'i'));
   if (end < 0) return undefined;
-  const inside = entry.slice(open + 1, end).trim();
+  const inside = rest.slice(0, end).trim();
   return inside.startsWith('<![CDATA[') && inside.endsWith(']]>')
     ? inside.slice(9, -3)
     : decodeEntities(inside);
@@ -91,7 +90,9 @@ function tagText(entry: string, name: string): string | undefined {
 
 /** A title may hold HTML, once more encoded. The app shows it as text in any case. */
 function plainTitle(title: string): string {
-  const text = decodeEntities(title.slice(0, MAX_RAW_TITLE_LENGTH).replace(/<[^<>]*>/g, ' '))
+  const text = decodeEntities(
+    title.slice(0, MAX_RAW_TITLE_LENGTH).replace(/<\/?[a-z][^<>]*>/gi, ' ')
+  )
     .replace(/\s+/g, ' ')
     .trim();
   return text.length > MAX_TITLE_LENGTH ? `${text.slice(0, MAX_TITLE_LENGTH - 1).trim()}…` : text;
@@ -120,7 +121,25 @@ function entryLink(entry: string): string | undefined {
   }
 }
 
-/** The headlines of an RSS or Atom feed, the newest first. Throws when it isn't a feed. */
+/** RSS dates may name a zone that Date.parse doesn't know. */
+const ZONES: Record<string, string> = {
+  WET: '+0000',
+  BST: '+0100',
+  WEST: '+0100',
+  CET: '+0100',
+  CEST: '+0200',
+  EET: '+0200',
+  EEST: '+0300',
+  JST: '+0900',
+  AEST: '+1000',
+  AEDT: '+1100'
+};
+
+const parseDate = (text: string): number =>
+  Date.parse(text.trim().replace(/[A-Z]{3,4}$/, zone => ZONES[zone] ?? zone));
+
+/** The headlines of an RSS or Atom feed, the newest first. Throws when it isn't a feed, or not a
+ * readable one: the admin sees that. */
 export function parseFeed(
   xml: string,
   now: number
@@ -130,15 +149,19 @@ export function parseFeed(
     .split(/<(?:item|entry)(?=[\s>])/i, MAX_ENTRIES + 1)
     .slice(1)
     .map(rest => rest.slice(0, MAX_ENTRY_LENGTH).split(/<\/(?:item|entry)\s*>/i, 1)[0] ?? '');
-  return entries
-    .flatMap(entry => {
+  const dated = entries.flatMap(entry => {
+    const date = ['pubdate', 'published', 'updated', 'dc:date']
+      .map(name => parseDate(tagText(entry, name) ?? ''))
+      .find(time => !Number.isNaN(time));
+    return date === undefined ? [] : [{ entry, date }];
+  });
+  if (entries.length > 0 && dated.length === 0) throw new Error('No readable dates');
+  return dated
+    .flatMap(({ entry, date }) => {
+      if (now - date > HEADLINE_DAYS * DAY_MS || date - now > DAY_MS) return [];
       const title = plainTitle(tagText(entry, 'title') ?? '');
       const url = entryLink(entry);
-      const date = ['pubdate', 'published', 'updated', 'dc:date']
-        .map(name => Date.parse(tagText(entry, name)?.trim() ?? ''))
-        .find(time => !Number.isNaN(time));
-      if (!title || !url || date === undefined) return [];
-      if (now - date > HEADLINE_DAYS * DAY_MS || date - now > DAY_MS) return [];
+      if (!title || !url) return [];
       return [{ title, url, time: new Date(Math.min(date, now)).toISOString() }];
     })
     .sort((a, b) => b.time.localeCompare(a.time))
@@ -173,12 +196,16 @@ async function readText(response: Response): Promise<string> {
   return new TextDecoder(charset ?? declared ?? 'utf-8').decode(bytes);
 }
 
-async function fetchFeed({ url, section, name }: Feed, now: number): Promise<NewsHeadline[]> {
+async function fetchFeed(
+  { url, section, name }: Feed,
+  now: number,
+  signal: AbortSignal
+): Promise<NewsHeadline[]> {
   // Only from the address that an admin has added: a redirect could lead anywhere.
   const response = await fetch(url, {
     headers: FEED_HEADERS,
     redirect: 'error',
-    signal: AbortSignal.timeout(FEED_TIMEOUT_MS)
+    signal
   });
   if (!response.ok) throw new Error(`Status ${response.status}`);
   const headlines = parseFeed(await readText(response), now);
@@ -189,6 +216,7 @@ async function fetchFeed({ url, section, name }: Feed, now: number): Promise<New
 export async function loadSectionNews(now: number): Promise<SectionNews> {
   const { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
   if (!base || !key) return NO_SECTION_NEWS;
+  const deadline = AbortSignal.timeout(FEEDS_DEADLINE_MS);
   const response = await fetch(`${base}/rest/v1/rpc/public_news`, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
@@ -201,7 +229,7 @@ export async function loadSectionNews(now: number): Promise<SectionNews> {
   const brokenFeeds: number[] = [];
   const headlines = await Promise.all(
     feeds.map(feed =>
-      fetchFeed(feed, now).catch((error: unknown) => {
+      fetchFeed(feed, now, deadline).catch((error: unknown) => {
         console.error(`News feed failed: ${feed.url}`, error);
         brokenFeeds.push(feed.id);
         return [];

@@ -285,11 +285,14 @@ as $$
         'bodies', jsonb_build_object('en', p.body_en, 'uk', p.body_uk, 'ru', p.body_ru)
       ) order by p.created_at desc, p.id desc)
       from (
-        -- The three newest of each section first, so that a busy section can't empty a quiet one.
-        select n.*, row_number() over (partition by n.section order by n.created_at desc, n.id desc) > 3 as is_extra
-        from public.news_posts n
-        join public.news_sections s on s.slug = n.section and s.closed_at is null
-        order by is_extra, n.created_at desc, n.id desc limit 20
+        -- The newest of every section always, then three of each: a busy section can't empty a quiet one.
+        select * from (
+          select n.*, row_number() over (partition by n.section order by n.created_at desc, n.id desc) as place
+          from public.news_posts n
+          join public.news_sections s on s.slug = n.section and s.closed_at is null
+        ) r
+        order by r.place > 1, r.place > 3, r.created_at desc, r.id desc
+        limit greatest(20, (select count(*) from public.news_sections))
       ) p
     ), '[]'),
     'feeds', coalesce((

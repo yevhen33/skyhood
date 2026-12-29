@@ -67,15 +67,40 @@ describe('parseFeed', () => {
     ]);
   });
 
+  it('keeps signs that are not tags, and what follows a Turkish letter', () => {
+    const items = [
+      item('Below &amp;lt; 0 and above &amp;gt; 100', 'https://example.com/a'),
+      item('Below &lt; 0 and above &gt; 100', 'https://example.com/a'),
+      item('İİİstanbul', 'https://example.com/a')
+    ];
+    expect(parseFeed(rss(...items), NOW).map(({ title }) => title)).toEqual([
+      'Below < 0 and above > 100',
+      'Below < 0 and above > 100',
+      'İİİstanbul'
+    ]);
+  });
+
+  it('knows the zones of RSS, and says when it can read no date', () => {
+    const at = (date: string) => parseFeed(rss(item('a', 'https://example.com/a', date)), NOW);
+    expect(at('Tue, 29 Dec 2026 10:00:00 CET')[0]?.time).toBe('2026-12-29T09:00:00.000Z');
+    expect(() => at('29 декабря')).toThrow('No readable dates');
+  });
+
   it('refuses a page that is not a feed', () => {
     expect(() => parseFeed('<!doctype html><html></html>', NOW)).toThrow('Not a feed');
   });
 
   it('stays quick with a broken feed', () => {
     const started = performance.now();
-    parseFeed(`<rss>${'<item><title '.repeat(100_000)}`, NOW);
-    parseFeed(`<rss><item>${'<title>'.repeat(100_000)}`, NOW);
-    parseFeed(`<rss><item>${'<link '.repeat(100_000)}`, NOW);
+    expect(() => parseFeed(`<rss>${'<item><title '.repeat(100_000)}`, NOW)).toThrow(
+      'No readable dates'
+    );
+    expect(() => parseFeed(`<rss><item>${'<title>'.repeat(100_000)}`, NOW)).toThrow(
+      'No readable dates'
+    );
+    expect(() => parseFeed(`<rss><item>${'<link '.repeat(100_000)}`, NOW)).toThrow(
+      'No readable dates'
+    );
     expect(performance.now() - started).toBeLessThan(2000);
   });
 });
@@ -165,6 +190,20 @@ describe('loadSectionNews', () => {
     ]);
     answer(bytes, 'text/xml; charset=windows-1251');
     expect((await loadSectionNews(NOW)).headlines[0]?.title).toBe('Снег');
+  });
+
+  it('does not wait long for a silent site', async () => {
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.includes('/rpc/')
+        ? Promise.resolve(Response.json(database))
+        : new Promise((_, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new Error('Too late')))
+          )
+    );
+    const started = performance.now();
+    const news = await loadSectionNews(NOW);
+    expect(performance.now() - started).toBeLessThan(2400);
+    expect(news).toMatchObject({ posts: database.posts, brokenFeeds: [7, 8] });
   });
 
   it('has nothing without a database', async () => {

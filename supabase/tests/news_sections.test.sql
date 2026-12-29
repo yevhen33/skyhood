@@ -131,6 +131,14 @@ select 'about-the-app', 'n' || n, 'b', 'c', 'a', 'b', 'c' from generate_series(1
 select is(jsonb_array_length(public.public_news() -> 'posts'), 20, 'no more than twenty');
 select ok(public.public_news() -> 'posts' @> '[{"section": "events"}]', 'the quiet section is among them');
 
+-- Even beside many busy ones.
+insert into public.news_sections (slug, name_en, name_uk, name_ru)
+select 's' || n, 'S' || n, 'S' || n, 'S' || n from generate_series(1, 25) n;
+insert into public.news_posts (section, title_en, title_uk, title_ru, body_en, body_uk, body_ru)
+select 's' || n, 'a', 'b', 'c', 'a', 'b', 'c' from generate_series(1, 25) n, generate_series(1, 3);
+select is((select count(distinct post ->> 'section')::integer from jsonb_array_elements(public.public_news() -> 'posts') post),
+  27, 'every section with news is among them');
+
 select results_eq($$ select distinct action from public.moderation_actions where actor_id = pg_temp.id('a') order by 1 $$,
   array['add_feed', 'close_news_section', 'edit_post', 'open_news_section', 'publish_post', 'remove_feed', 'remove_post',
     'rename_news_section', 'reopen_news_section'], 'every change is in the log');
