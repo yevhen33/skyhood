@@ -15,6 +15,4 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
   /** 'true': accounts work, but only the address /account leads to them. */
   readonly VITE_ACCOUNTS_HIDDEN?: string;
-  /** 'true' or '1' shows features still in progress (the chat, #76). Set locally and on dev only. */
-  readonly VITE_EXPERIMENTS?: string;
 }

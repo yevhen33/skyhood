@@ -313,6 +313,31 @@ describe('chatStore', () => {
     expect(channel.sendSeen).toHaveBeenCalledTimes(1);
   });
 
+  it('does not mark incoming messages seen in a tab nobody looks at', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const channel = fakeChannel();
+    get().attachChannel(channel);
+    get().receiveMessage('hi');
+    expect(channel.sendSeen).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    get().reportSeen();
+    expect(channel.sendSeen).toHaveBeenCalledTimes(1);
+    // Nothing new: the friend's next message may still be on its way.
+    get().reportSeen();
+    expect(channel.sendSeen).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+  });
+
+  it('keeps an unsent line while minimized, and forgets it with the chat', () => {
+    useChatStore.setState({ connectedWith: 'friend-1' });
+    get().setDraft('half a li');
+    get().minimize();
+    get().restore();
+    expect(get().draft).toBe('half a li');
+    get().closeConnected();
+    expect(get().draft).toBe('');
+  });
+
   describe('when both ask each other', () => {
     const cross = async () => {
       await get().ask('friend');

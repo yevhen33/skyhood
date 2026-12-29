@@ -67,11 +67,19 @@ const signalSchema = z.object({
 });
 
 export interface ChatInboxHandlers {
+  /** Whether asks and answers get here now: false until the channel is joined, and while it's lost. */
+  onListening: (isListening: boolean) => void;
   onRequest: (from: string) => void;
   onResponse: (from: string, accepted: boolean) => void;
   onCancel: (from: string) => void;
   onSignal: (from: string, signal: PeerSignal) => void;
 }
+
+/**
+ * The channel still leaving. supabase-js hands back a channel with the same topic while it leaves, and
+ * new listeners would be lost with it, so a new start waits for it.
+ */
+let leaving: Promise<unknown> = Promise.resolve();
 
 /**
  * Listens on the user's own channel for asks, answers and cancellations, until the returned cleanup
@@ -82,7 +90,8 @@ export function watchChatInbox(me: string, handlers: ChatInboxHandlers): () => v
   let isStopped = false;
   let channel: RealtimeChannel | undefined;
   getSupabase()
-    .then(supabase => {
+    .then(async supabase => {
+      await leaving;
       if (isStopped) return;
       channel = supabase.channel(chatTopic(me), {
         config: { private: true, broadcast: { self: false } }
@@ -107,7 +116,9 @@ export function watchChatInbox(me: string, handlers: ChatInboxHandlers): () => v
             handlers.onSignal(from, { kind, sdp });
           }
         })
-        .subscribe();
+        .subscribe(status => {
+          if (!isStopped) handlers.onListening(status === 'SUBSCRIBED');
+        });
     })
     .catch(() => {
       // Not loaded: then no asks arrive, and the account pages report the failure.
@@ -115,6 +126,10 @@ export function watchChatInbox(me: string, handlers: ChatInboxHandlers): () => v
   return () => {
     isStopped = true;
     const started = channel;
-    if (started) void getSupabase().then(supabase => supabase.removeChannel(started));
+    if (!started) return;
+    leaving = Promise.allSettled([
+      leaving,
+      getSupabase().then(supabase => supabase.removeChannel(started))
+    ]);
   };
 }
