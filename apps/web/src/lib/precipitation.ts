@@ -1,8 +1,8 @@
-import type { DailyForecast, HourlyForecast } from '../api/types';
-import { en, type Messages } from '../i18n/messages/en';
-import { addDays, formatTime } from './format';
-import { describeWeatherCode } from './weatherCode';
-import { WET_PROBABILITY } from './weatherLimits';
+import type { DailyForecast, HourlyForecast } from '../api/types.js';
+import { en, type Messages } from '../i18n/messages/en.js';
+import { addDays, formatTime } from './format.js';
+import { describeWeatherCode } from './weatherCode.js';
+import { WET_PROBABILITY } from './weatherLimits.js';
 
 /** Lower chances aren't shown: every day and hour would have a number. */
 export const SHOWN_PROBABILITY = 20;

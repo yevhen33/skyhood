@@ -2,10 +2,12 @@ import indexHtml from '../../index.html?raw';
 import vercelConfig from '../../vercel.json';
 import { POPULAR_ELSEWHERE, POPULAR_IN_UKRAINE } from '../components/SearchBox/popularCities';
 import { LISTED_CITIES } from './cities';
+import type { Language } from '../i18n/languages';
 import { localizedPath } from './languagePaths';
 import { STATIC_PAGES } from './pageHead';
 import {
   absoluteHeadTags,
+  botPages,
   PRERENDERED_PAGES,
   resolveSiteUrl,
   robotsTxt,
@@ -230,6 +232,50 @@ describe('prerendered static pages', () => {
   });
 });
 
+describe('pages for bots', () => {
+  const pages = (hasAccounts: boolean) =>
+    botPages(indexHtml, 'https://weather.example', { hasAccounts });
+  const text = (fileName: string, hasAccounts = true) =>
+    pages(hasAccounts).find(item => item.fileName === fileName)?.source ?? '';
+
+  it('have their text where the app would be', () => {
+    for (const { fileName, source } of pages(true)) {
+      expect(source, fileName).toMatch(/<div id="root"><main><h1>.+<\/main><\/div>/);
+      expect(source, fileName).not.toContain('<noscript>');
+      expect(source, fileName).toContain('rel="canonical"');
+    }
+    expect(text('bots/about.ru.html')).toContain('<h3>Насколько точен прогноз?</h3>');
+    expect(text('bots/search.html')).toContain('<a href="/search/703448">Weather in Kyiv</a>');
+    expect(text('bots/home.uk.html')).toContain('<a href="/uk/news">');
+  });
+
+  it('speak of the account only where there is one', () => {
+    expect(text('bots/about.html')).toContain('Chat with friends');
+    expect(text('bots/about.html', false)).not.toMatch(/chat|Your account/i);
+  });
+
+  it('are reached by bots before the pages of people', () => {
+    const { rewrites } = vercelConfig;
+    for (const { fileName } of pages(true)) {
+      const [, name = '', language] = /^bots\/(\w+)(?:\.(\w+))?\.html$/.exec(fileName) ?? [];
+      const path = localizedPath(
+        name === 'home' ? '/' : `/${name}`,
+        (language ?? 'en') as Language
+      );
+      const first = rewrites.find(({ source }) =>
+        new RegExp(`^${source.replace(/:\w+\(([^)]+)\)/g, '(?:$1)')}$`).test(path)
+      );
+      const destination = first?.destination
+        .replace(':page', name)
+        .replace(':lang', language ?? '');
+      expect(destination, path).toBe(`/${fileName}`);
+      expect(first?.has, path).toEqual(
+        rewrites.find(item => item.destination === '/api/city-preview?id=:id')?.has
+      );
+    }
+  });
+});
+
 describe('city preview rewrite (vercel.json)', () => {
   const rewrite = vercelConfig.rewrites.find(
     rewrite => rewrite.destination === '/api/city-preview?id=:id'
@@ -244,6 +290,11 @@ describe('city preview rewrite (vercel.json)', () => {
       'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
       'Twitterbot/1.0',
       'WhatsApp/2.23.20.0',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0)',
       'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
       'LinkedInBot/1.0 (compatible; Mozilla/5.0)',
       'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'

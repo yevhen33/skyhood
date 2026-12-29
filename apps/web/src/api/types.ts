@@ -5,7 +5,7 @@ import type {
   geocodingResultSchema,
   geocodingSearchResponseSchema,
   reverseGeocodeResponseSchema
-} from './schemas';
+} from './schemas.js';
 
 /* Raw Open-Meteo / BigDataCloud response shapes, inferred from the runtime schemas. */
 

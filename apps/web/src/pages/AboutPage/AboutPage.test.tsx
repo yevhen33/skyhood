@@ -22,6 +22,18 @@ describe('AboutPage', () => {
     );
   });
 
+  it('answers questions, about the account only where there is one', () => {
+    stubAccounts('https://project.supabase.co');
+    const { unmount } = renderWithProviders(<AboutPage />);
+    expect(screen.getByText('How accurate is the forecast?')).toBeInTheDocument();
+    expect(screen.getByText(/friends and chat, weather alerts/)).toBeInTheDocument();
+    unmount();
+
+    stubAccounts('');
+    renderWithProviders(<AboutPage />);
+    expect(screen.queryByText(/friends and chat, weather alerts/)).not.toBeInTheDocument();
+  });
+
   it('says nothing about them in a build without accounts', () => {
     stubAccounts('');
     renderWithProviders(<AboutPage />);

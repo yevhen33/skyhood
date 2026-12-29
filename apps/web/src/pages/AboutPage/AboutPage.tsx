@@ -6,6 +6,7 @@ import { FeedbackForm } from '../../components/FeedbackForm/FeedbackForm';
 import { IdeaForm } from '../../components/IdeaForm/IdeaForm';
 import { ProjectLinks } from '../../components/ProjectLinks/ProjectLinks';
 import { TextPage } from '../../components/TextPage/TextPage';
+import { faqItems } from '../../config/faq';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import type { PageMessages } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
@@ -63,6 +64,21 @@ export default function AboutPage(): ReactElement {
           </li>
         </ul>
       )}
+
+      <section
+        aria-labelledby="faq-title"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-12">
+        <h2 id="faq-title" className="text-xl">
+          {text.faq.title}
+        </h2>
+        <div className="grid content-start gap-4 lg:col-span-2">
+          {faqItems(text.faq, hasAccountEntry()).map(({ id, question, answer }) => (
+            <Disclosure key={id} id={id} title={question} titleId={`${id}-title`}>
+              <p className="text-text-secondary">{answer}</p>
+            </Disclosure>
+          ))}
+        </div>
+      </section>
 
       <section
         aria-labelledby="contact-title"

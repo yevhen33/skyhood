@@ -15,10 +15,13 @@ import {
   resolveSiteUrl,
   robotsTxt,
   sitemapXml,
+  botPages,
+  homeText,
   PRERENDERED_PAGES,
   staticPageFile,
   staticPages
 } from './src/config/seo.ts';
+import { applyNoScript } from './src/config/pageHead.ts';
 
 // `vite preview` serves the production headers from vercel.json so the CSP can be checked locally.
 const productionHeaders = Object.fromEntries(
@@ -78,6 +81,18 @@ function seoPlugin(): Plugin {
       for (const page of staticPages(index.source, siteUrl)) {
         this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
       }
+      const features = {
+        hasAccounts: Boolean(
+          process.env.VITE_SUPABASE_URL &&
+          process.env.VITE_SUPABASE_PUBLISHABLE_KEY &&
+          process.env.VITE_ACCOUNTS_HIDDEN !== 'true'
+        )
+      };
+      for (const page of botPages(index.source, siteUrl, features)) {
+        this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
+      }
+      // After the copies above, which have texts of their own.
+      index.source = applyNoScript(index.source, homeText('en'));
       if (siteUrl) {
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(siteUrl) });
       }
@@ -199,6 +214,7 @@ export default defineConfig(({ mode }) => ({
         // our own part of the map changes often and has to be precached for that.
         globIgnores: [
           ...PRERENDERED_PAGES.map(staticPageFile),
+          'bots/**',
           'push.js',
           'email/**',
           'assets/maplibre*'

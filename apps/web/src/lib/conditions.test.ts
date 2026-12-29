@@ -1,4 +1,4 @@
-import { toForecast } from '../api/openMeteo';
+import { toForecast } from './forecast';
 import { makeForecastResponse } from '../test/fixtures';
 import { conditionsAt } from './conditions';
 

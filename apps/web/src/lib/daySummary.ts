@@ -1,16 +1,16 @@
-import type { DailyForecast, HourlyForecast } from '../api/types';
-import { en, type Messages } from '../i18n/messages/en';
-import { addDays, formatDayMonth, formatTemperature } from './format';
-import { hoursForDate } from './hourly';
+import type { DailyForecast, HourlyForecast } from '../api/types.js';
+import { en, type Messages } from '../i18n/messages/en.js';
+import { addDays, formatDayMonth, formatTemperature } from './format.js';
+import { hoursForDate } from './hourly.js';
 import {
   isWetHour,
   kindOf,
   precipitationKind,
   SHOWN_PROBABILITY,
   type PrecipitationKind
-} from './precipitation';
-import { describeWeatherCode } from './weatherCode';
-import { WET_PROBABILITY } from './weatherLimits';
+} from './precipitation.js';
+import { describeWeatherCode } from './weatherCode.js';
+import { WET_PROBABILITY } from './weatherLimits.js';
 
 export const DAY_PARTS = ['night', 'morning', 'afternoon', 'evening'] as const;
 export type DayPart = (typeof DAY_PARTS)[number];

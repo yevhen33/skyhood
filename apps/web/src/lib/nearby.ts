@@ -1,5 +1,5 @@
-import type { Coordinates } from './geolocation';
-import type { NewsEvent } from './newsSchema';
+import type { Coordinates } from './geolocation.js';
+import type { NewsEvent } from './newsSchema.js';
 
 const EARTH_RADIUS_KM = 6371;
 

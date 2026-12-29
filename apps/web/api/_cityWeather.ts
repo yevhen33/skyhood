@@ -32,6 +32,10 @@ const UNITS = {
 /** Others are refused, so that nobody can use up our share of Open-Meteo with made-up ids. */
 const CITY_IDS = new Set([...LISTED_CITIES.map(([id]) => id), ...timeZoneCityIds()]);
 
+export function isWellKnownCity(id: number): boolean {
+  return CITY_IDS.has(id);
+}
+
 type CityWeatherRequest =
   { data: 'air-quality'; id: number } | { data: 'forecast'; id: number; units: ForecastUnits };
 

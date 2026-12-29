@@ -1,4 +1,4 @@
-import { toForecast } from '../api/openMeteo';
+import { toForecast } from './forecast';
 import type { HourlyForecast } from '../api/types';
 import { en } from '../i18n/messages/en';
 import { makeForecastResponse } from '../test/fixtures';

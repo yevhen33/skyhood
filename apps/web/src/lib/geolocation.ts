@@ -1,4 +1,4 @@
-import { en } from '../i18n/messages/en';
+import { en } from '../i18n/messages/en.js';
 
 export interface Coordinates {
   latitude: number;

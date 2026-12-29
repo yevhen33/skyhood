@@ -1,4 +1,4 @@
-import { pressureTrend } from '../api/openMeteo';
+import { pressureTrend } from './forecast';
 import type { CurrentWeather, Forecast } from '../api/types';
 
 /** Measured weather older than this is not the weather now. */
