@@ -8,6 +8,8 @@ const KB = 1024;
 const BUDGETS = {
   // Everything the browser downloads before the Home page can render.
   initialJs: 125 * KB,
+  // src/firstLoad.ts: the script that starts the first requests. It must arrive long before the app.
+  firstLoad: 2 * KB,
   // Tailwind utilities for every page and the shared components; 8 kB until the phone sheet (#155).
   initialCss: 9 * KB,
   // react-hook-form + resolvers, loaded only by the form pages.
@@ -19,7 +21,7 @@ const gzipSize = file => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).le
 
 /** The entry chunk and every chunk it imports statically (not lazy routes). */
 function initialChunks() {
-  const entryKey = Object.keys(manifest).find(key => manifest[key].isEntry);
+  const entryKey = Object.keys(manifest).find(key => key === 'index.html');
   if (!entryKey) throw new Error('No entry chunk in dist/.vite/manifest.json');
   const seen = new Set();
   const visit = key => {
@@ -34,6 +36,7 @@ function initialChunks() {
 const initial = initialChunks();
 const initialJsFiles = initial.map(chunk => chunk.file);
 const initialCssFiles = [...new Set(initial.flatMap(chunk => chunk.css ?? []))];
+const firstLoadFile = manifest['src/firstLoad.ts'].file;
 const formsChunk = Object.values(manifest).find(chunk => chunk.name === 'forms');
 
 const sum = files => files.reduce((total, file) => total + gzipSize(file), 0);
@@ -43,6 +46,12 @@ const rows = [
     size: sum(initialJsFiles),
     budget: BUDGETS.initialJs,
     detail: initialJsFiles.length + ' files'
+  },
+  {
+    name: 'First requests',
+    size: gzipSize(firstLoadFile),
+    budget: BUDGETS.firstLoad,
+    detail: firstLoadFile
   },
   {
     name: 'Initial CSS',

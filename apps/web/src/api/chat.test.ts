@@ -22,7 +22,7 @@ function fakeChannel(topic: string, options: unknown) {
       handlers.set(filter.event, callback);
       return channel;
     }),
-    subscribe: vi.fn(() => channel),
+    subscribe: vi.fn((_onStatus: (status: string) => void) => channel),
     emit: (event: string, payload: unknown) => handlers.get(event)?.({ payload })
   };
   return channel;
@@ -102,7 +102,13 @@ describe('chat', () => {
     const onResponse = vi.fn();
     const onCancel = vi.fn();
     const onSignal = vi.fn();
-    const stop = watchChatInbox('me-1', { onRequest, onResponse, onCancel, onSignal });
+    const stop = watchChatInbox('me-1', {
+      onListening: vi.fn(),
+      onRequest,
+      onResponse,
+      onCancel,
+      onSignal
+    });
     await flush();
 
     const channel = client.channels.at(0);
@@ -124,10 +130,50 @@ describe('chat', () => {
     expect(client.removeChannel).toHaveBeenCalledWith(channel);
   });
 
+  const quiet = (onListening = vi.fn()) => ({
+    onListening,
+    onRequest: vi.fn(),
+    onResponse: vi.fn(),
+    onCancel: vi.fn(),
+    onSignal: vi.fn()
+  });
+
+  it('says whether it listens, but not after it was stopped', async () => {
+    const client = fakeClient();
+    const onListening = vi.fn();
+    const stop = watchChatInbox('me-1', quiet(onListening));
+    await flush();
+    expect(onListening).not.toHaveBeenCalled();
+    const report = client.channels.at(0)?.subscribe.mock.calls[0]?.[0];
+    report?.('SUBSCRIBED');
+    expect(onListening).toHaveBeenLastCalledWith(true);
+    report?.('CHANNEL_ERROR');
+    expect(onListening).toHaveBeenLastCalledWith(false);
+    stop();
+    report?.('SUBSCRIBED');
+    expect(onListening).toHaveBeenCalledTimes(2);
+  });
+
+  it('joins again only after the earlier channel has left', async () => {
+    const client = fakeClient();
+    let leave = (_result: string) => {};
+    client.removeChannel.mockReturnValue(new Promise(resolve => (leave = resolve)));
+    const stop = watchChatInbox('me-1', quiet());
+    await flush();
+    stop();
+    watchChatInbox('me-1', quiet());
+    await flush();
+    expect(client.channel).toHaveBeenCalledTimes(1);
+    leave('ok');
+    await flush();
+    expect(client.channel).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores a malformed payload', async () => {
     const client = fakeClient();
     const onRequest = vi.fn();
     watchChatInbox('me-1', {
+      onListening: vi.fn(),
       onRequest,
       onResponse: vi.fn(),
       onCancel: vi.fn(),

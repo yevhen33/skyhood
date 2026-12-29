@@ -59,6 +59,7 @@ export const en = {
     request: {
       title: (name: string) => `${name} wants to chat`,
       text: 'Only the two of you see this chat, and nothing is saved.',
+      address: 'You connect directly, so your friend can learn your IP address.',
       accept: 'Accept',
       decline: 'Decline'
     },

@@ -7,6 +7,7 @@ import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
+import { usePageActive } from '../../hooks/usePresence';
 import { useT } from '../../i18n';
 import { personName } from '../../lib/peopleSchema';
 import { openChatChannel } from '../../lib/chatChannel';
@@ -18,6 +19,7 @@ import { ToastArea } from '../ToastArea/ToastArea';
 import { ChatActions } from './ChatActions';
 import { ChatBubble } from './ChatBubble';
 import { ChatConnection } from './ChatConnection';
+import { ChatRequest } from './ChatRequest';
 import { ChatWindow } from './ChatWindow';
 
 /** A friend has this long to answer an ask, and an ask this long to be answered, before it's gone. */
@@ -31,12 +33,12 @@ const RECONNECT_MS = 20_000;
 
 /**
  * Listens for chat asks on the user's own private channel and shows them, and tracks the user's own
- * ask to a friend (#316, part of #76). Loaded by the layout only when signed in and the chat
- * experiment is on. Nothing here is stored: everything lives in memory and is gone when the tab is.
+ * ask to a friend (#316, part of #76). Loaded by the layout only when signed in. Nothing here is stored: everything lives in memory and is gone when the tab is.
  */
 export default function ChatInbox(): ReactElement | null {
   const t = useT().chat;
-  const [me, setMe] = useState<string | null>(null);
+  /** Undefined until the session has been read. */
+  const [me, setMe] = useState<string | null>();
   useEffect(() => watchSignedInUser(setMe), []);
 
   const incoming = useChatStore(state => state.incoming);
@@ -68,6 +70,13 @@ export default function ChatInbox(): ReactElement | null {
   const endChatWith = useChatStore(state => state.endChatWith);
   const rememberPartner = useChatStore(state => state.rememberPartner);
   const reset = useChatStore(state => state.reset);
+  const reportSeen = useChatStore(state => state.reportSeen);
+
+  // A forgotten tab in the background holds no connection: friends don't see it online either. But
+  // nobody is left in the middle of a chat.
+  const isPageActive = usePageActive();
+  const isListening =
+    isPageActive || incoming !== null || outgoing?.status === 'pending' || connectedWith !== null;
 
   const sessionRef = useRef<PeerSession | null>(null);
   // Signals that arrive before the session is created wait here, then are delivered in order.
@@ -78,16 +87,19 @@ export default function ChatInbox(): ReactElement | null {
     void loadIceServers();
   }, []);
 
-  // Listen on the inbox while signed in; forget everything when the user leaves.
+  // Forget everything when the user leaves.
   useEffect(() => {
-    if (me === null) {
-      reset();
-      return;
-    }
+    if (me === null) reset();
+  }, [me, reset]);
+
+  // Listen on the inbox while signed in.
+  useEffect(() => {
+    if (!me || !isListening) return;
     // Somebody else signed in, perhaps in another tab: nothing of the first person's chats is theirs.
     if (useChatStore.getState().me !== me) reset();
     useChatStore.setState({ me });
-    return watchChatInbox(me, {
+    const stop = watchChatInbox(me, {
+      onListening: isReady => useChatStore.setState({ isReady }),
       onRequest: receiveRequest,
       onResponse: receiveResponse,
       onCancel: receiveCancel,
@@ -99,7 +111,39 @@ export default function ChatInbox(): ReactElement | null {
         else pendingSignalsRef.current.push(signal);
       }
     });
-  }, [me, receiveRequest, receiveResponse, receiveCancel, reset]);
+    return () => {
+      useChatStore.setState({ isReady: false });
+      stop();
+    };
+  }, [me, isListening, receiveRequest, receiveResponse, receiveCancel, reset]);
+
+  // Every open tab shows the ask; an answer in one of them takes it away in the others.
+  const tabsRef = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (!me || typeof BroadcastChannel === 'undefined') return;
+    const tabs = new BroadcastChannel(`skyhood:chat:${me}`);
+    tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data === useChatStore.getState().incoming) clearIncoming();
+    };
+    tabsRef.current = tabs;
+    return () => {
+      tabsRef.current = null;
+      tabs.close();
+    };
+  }, [me, clearIncoming]);
+  const respond = (accept: boolean): void => {
+    tabsRef.current?.postMessage(incoming);
+    void answer(accept);
+  };
+
+  // Messages that came while the user was in another tab are seen once they are back, and the friend
+  // is told once the connection is back too.
+  useEffect(() => {
+    if (status !== 'connected') return;
+    reportSeen();
+    document.addEventListener('visibilitychange', reportSeen);
+    return () => document.removeEventListener('visibilitychange', reportSeen);
+  }, [status, reportSeen]);
 
   // Open the direct WebRTC connection once an ask is accepted (#317).
   useEffect(() => {
@@ -193,7 +237,7 @@ export default function ChatInbox(): ReactElement | null {
   const connections = useQuery({
     queryKey: [...PEOPLE_QUERY_KEY, me],
     queryFn: loadConnections,
-    enabled: me !== null && active !== null
+    enabled: typeof me === 'string' && active !== null
   });
   // For the friends page, in case this person removes the user from their friends.
   const partner = connections.data?.find(({ id }) => id === connectedWith);
@@ -254,22 +298,10 @@ export default function ChatInbox(): ReactElement | null {
       {/* An ask needs an explicit choice: the overlay can't decline it (#76). */}
       <Dialog
         open={incoming !== null}
-        onClose={() => void answer(false)}
+        onClose={() => respond(false)}
         dismissible={false}
         title={incoming ? t.request.title(nameOf(incoming)) : ''}>
-        {incoming && (
-          <>
-            <p className="text-text-secondary">{t.request.text}</p>
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => void answer(false)}>
-                {t.request.decline}
-              </Button>
-              <Button className="flex-1" onClick={() => void answer(true)}>
-                {t.request.accept}
-              </Button>
-            </div>
-          </>
-        )}
+        {incoming && <ChatRequest key={incoming} onAnswer={respond} />}
       </Dialog>
 
       {connectedWith && (

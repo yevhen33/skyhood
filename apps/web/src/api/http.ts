@@ -1,8 +1,9 @@
 import type * as z from 'zod/mini';
 import type * as Schemas from './schemas';
+import { firstRequests, request, type Answer } from '../lib/firstRequests';
+import { REQUEST_TIMEOUT_MS } from '../lib/weatherUrls';
 
-/** Longer than the service worker waits before it answers from its cache (runtimeCaching.ts). */
-export const REQUEST_TIMEOUT_MS = 12_000;
+export { buildUrl, REQUEST_TIMEOUT_MS } from '../lib/weatherUrls';
 
 export function isTimeout(error: unknown): boolean {
   // By name: a DOMException isn't an Error everywhere.
@@ -69,6 +70,14 @@ async function withTimeout<T>(
   }
 }
 
+/** The answer that is already on its way since before the app started, or else a new one. */
+function load(url: string, signal: AbortSignal): Promise<Answer> {
+  const first = firstRequests.get(url);
+  // Whoever asks again wants a new answer.
+  firstRequests.delete(url);
+  return first ?? request(url, signal);
+}
+
 /**
  * Requests `url` and validates the answer. The schemas and zod are a chunk of their own, loaded
  * alongside the request: the first screen doesn't need them, and the data doesn't wait for them.
@@ -79,14 +88,7 @@ export async function fetchJson<T>(
   signal?: AbortSignal
 ): Promise<T> {
   const [{ response, text }, schemas] = await Promise.all([
-    // The body can hang as well as the answer itself.
-    withTimeout(async limited => {
-      const answer = await fetch(url, {
-        signal: limited,
-        headers: { Accept: 'application/json' }
-      });
-      return { response: answer, text: answer.ok ? await answer.text() : '' };
-    }, signal),
+    withTimeout(limited => load(url, limited), signal),
     import('./schemas')
   ]);
 
@@ -111,12 +113,4 @@ export async function fetchJson<T>(
     throw new InvalidResponseError(url, parsed.error.message, { cause: parsed.error });
   }
   return parsed.data;
-}
-
-export function buildUrl(base: string, params: Record<string, string | number | boolean>): string {
-  const url = new URL(base);
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, String(value));
-  }
-  return url.toString();
 }
