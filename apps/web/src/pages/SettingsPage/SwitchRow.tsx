@@ -20,8 +20,8 @@ interface SwitchRowProps {
   onChange: (isOn: boolean) => void;
 }
 
-/** A line of a list with a switch, for a list with `divide-y`: the whole line turns it on and off. */
-export function SwitchRow({
+/** The whole line turns the switch on and off. */
+export function SwitchLine({
   icon,
   title,
   hint,
@@ -30,19 +30,26 @@ export function SwitchRow({
   onChange
 }: SwitchRowProps): ReactElement {
   return (
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
+      {icon && <RowIcon name={icon} />}
+      <span className="grid min-w-0 flex-1">
+        <span className="font-medium wrap-anywhere">{title}</span>
+        {hint && <span className="text-sm text-text-secondary">{hint}</span>}
+      </span>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onChange={event => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+/** A line of a list with a switch, for a list with `divide-y`. */
+export function SwitchRow(props: SwitchRowProps): ReactElement {
+  return (
     <li>
-      <label className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
-        {icon && <RowIcon name={icon} />}
-        <span className="grid min-w-0 flex-1">
-          <span className="font-medium wrap-anywhere">{title}</span>
-          {hint && <span className="text-sm text-text-secondary">{hint}</span>}
-        </span>
-        <Switch
-          checked={checked}
-          disabled={disabled}
-          onChange={event => onChange(event.target.checked)}
-        />
-      </label>
+      <SwitchLine {...props} />
     </li>
   );
 }
