@@ -31,7 +31,7 @@ export function Disclosure({ id, title, titleId, children }: DisclosureProps): R
     <details ref={ref} id={id} className={classNames(CARD, 'group scroll-mt-24')}>
       <summary
         className={classNames(
-          'flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-[inherit] px-5 md:px-8 [&::-webkit-details-marker]:hidden',
+          'flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-[inherit] px-5 py-3 md:px-8 [&::-webkit-details-marker]:hidden',
           FOCUS_RING
         )}>
         <span id={titleId} className="text-lg font-medium">
