@@ -1,6 +1,6 @@
-import { en } from '../i18n/messages/en';
-import { ru } from '../i18n/messages/ru';
-import { uk } from '../i18n/messages/uk';
+import { enPages } from '../i18n/messages/en.pages';
+import { ruPages } from '../i18n/messages/ru.pages';
+import { ukPages } from '../i18n/messages/uk.pages';
 import {
   createCodeExchange,
   extractFingerprint,
@@ -64,7 +64,8 @@ describe('extractFingerprint', () => {
 describe('the pictures', () => {
   it('are 64 different ones, each with a name of its own in every language', () => {
     expect(new Set(SAFETY_EMOJI).size).toBe(64);
-    for (const { chat } of [en, uk, ru]) expect(new Set(chat.safety.pictures).size).toBe(64);
+    for (const { chat } of [enPages, ukPages, ruPages])
+      expect(new Set(chat.safety.pictures).size).toBe(64);
   });
 });
 

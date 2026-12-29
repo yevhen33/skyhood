@@ -6,6 +6,7 @@ import type { Person } from '@/lib/reports';
 import {
   canActOn,
   canTakeOver,
+  reportedContent,
   SUSPENSION_DAYS,
   type ReportGroup,
   type ReportTab,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/reportQueue';
 import { formatDate } from '@/lib/time';
 import { DecisionForm } from './DecisionForm';
+import { ShowContentForm } from './ShowContentForm';
 import { TakeOverForm } from './TakeOverForm';
 
 interface ReportPanelProps {
@@ -41,6 +43,11 @@ export function ReportPanel({
   const name = person?.name || text.deletedAccount;
   const nameOf = (id: string | null) => (id && people[id]?.name) || text.deletedAccount;
   const notes = group.reports.filter(report => report.details);
+
+  const contents = reportedContent(group.reports);
+  // Whether it's still hidden isn't known here: the database says so if it isn't.
+  const canShowAgain =
+    tab === 'closed' && group.decision === 'hide_content' && person && canActOn(staff, person);
 
   let action: ReactElement;
   if (tab === 'closed') {
@@ -75,7 +82,9 @@ export function ReportPanel({
         )}
         <DecisionForm
           person={group.personId}
+          reports={group.reports.map(report => report.id)}
           canTake={tab === 'new'}
+          hasContent={contents.length > 0}
           text={{
             decisionTitle: text.decisionTitle,
             decisions: text.decisions,
@@ -140,7 +149,32 @@ export function ReportPanel({
           <p className="text-sm">{text.noNote}</p>
         )}
       </div>
-      <p className="text-xs text-text-secondary">{text.noEvidence}</p>
+      {contents.length > 0 ? (
+        <div className="grid gap-2">
+          <h3 className="text-xs text-text-secondary">{text.contentTitle}</h3>
+          <ul className="grid gap-3">
+            {contents.map(content => (
+              <li key={content.id} className="grid gap-3 rounded-md border border-border p-4">
+                <p className="text-sm wrap-anywhere whitespace-pre-line">{content.text}</p>
+                {canShowAgain && (
+                  <ShowContentForm
+                    kind={content.kind}
+                    id={content.id}
+                    text={{
+                      show: text.showAgain,
+                      shown: text.shownAgain,
+                      reasonLabel: text.reasonLabel,
+                      errors
+                    }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-xs text-text-secondary">{text.noEvidence}</p>
+      )}
       {action}
     </section>
   );

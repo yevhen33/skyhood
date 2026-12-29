@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
 import { Switch } from '@skyhood/ui';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 
 /** "Hide my IP address": the next chats connect only through a relay (#320). */
 export function RelaySwitch(): ReactElement {
-  const t = useT().chat.relay;
+  const t = usePageT().chat.relay;
   const relayOnly = useChatPrefsStore(state => state.relayOnly);
   const setRelayOnly = useChatPrefsStore(state => state.setRelayOnly);
   return (

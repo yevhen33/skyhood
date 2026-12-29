@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import * as api from '../../api/account';
 import * as alertsApi from '../../api/alerts';
 import * as peopleApi from '../../api/people';
+import * as leftoverPush from '../../lib/leftoverPush';
 import * as push from '../../lib/push';
 import type { Connection } from '../../lib/peopleSchema';
 import { AppRoutes } from '../../app/AppRoutes';
@@ -21,6 +22,7 @@ vi.mock('../../api/account', async importOriginal => ({
 }));
 
 vi.mock('../../api/alerts', { spy: true });
+vi.mock('../../lib/leftoverPush', { spy: true });
 vi.mock('../../lib/push', { spy: true });
 vi.mock('../../api/people', async importOriginal => ({
   ...(await importOriginal<typeof peopleApi>()),
@@ -261,7 +263,7 @@ describe('account page', () => {
   });
 
   it('follows a sign-out in another tab', async () => {
-    const unsubscribe = vi.spyOn(push, 'dropLeftoverPush').mockResolvedValue();
+    const unsubscribe = vi.spyOn(leftoverPush, 'dropLeftoverPush').mockResolvedValue();
     open();
     await screen.findByDisplayValue('Ann');
     const announce = vi.mocked(api.onUserChange).mock.lastCall?.[0];

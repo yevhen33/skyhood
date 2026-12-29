@@ -38,6 +38,7 @@ function actionLabel(entry: Entry, text: Messages): string {
     case 'ban':
     case 'lift':
     case 'hide_name':
+    case 'show_content':
     case 'delete_account':
       return log[entry.action];
     default:

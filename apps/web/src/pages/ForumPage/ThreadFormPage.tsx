@@ -1,0 +1,278 @@
+import { useState, type ReactElement } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate, useParams } from 'react-router';
+import * as z from 'zod/mini';
+import {
+  Avatar,
+  Button,
+  CARD,
+  Checkbox,
+  classNames,
+  RadioPills,
+  TextArea,
+  TextField
+} from '@skyhood/ui';
+import { FORUM_PATH, threadPath, type ForumPlace } from '../../api/forum';
+import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
+import { ErrorState } from '../../components/ErrorState/ErrorState';
+import { useAddThread, useEditThread, useThread } from '../../hooks/useForum';
+import { usePageMeta } from '../../hooks/usePageMeta';
+import { useConnections } from '../../hooks/usePeople';
+import { useLanguage } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
+import {
+  AUDIENCES,
+  MAX_INVITED,
+  MAX_THREAD_LENGTH,
+  TITLE_LENGTH,
+  TOPICS,
+  type ForumThread
+} from '../../lib/forumSchema';
+import { sortPeople } from '../../lib/peopleList';
+import { personName } from '../../lib/peopleSchema';
+import { isGone, isNotActive, peopleErrorText } from '../FriendsPage/peopleErrorText';
+import { BackLink } from './BackLink';
+import { CityField } from './CityField';
+import { UsernameNotice } from './UsernameNotice';
+
+const formSchema = z
+  .object({
+    title: z
+      .string()
+      .check(
+        z.trim(),
+        z.minLength(TITLE_LENGTH.min, 'titleShort'),
+        z.maxLength(TITLE_LENGTH.max, 'tooLong')
+      ),
+    body: z
+      .string()
+      .check(z.trim(), z.minLength(1, 'bodyEmpty'), z.maxLength(MAX_THREAD_LENGTH, 'tooLong')),
+    topic: z.enum(TOPICS, { error: 'topicRequired' }),
+    audience: z.enum(AUDIENCES),
+    invited: z.array(z.string()),
+    place: z.custom<ForumPlace | null>()
+  })
+  .check(
+    z.refine(({ audience, invited }) => audience !== 'invited' || invited.length > 0, {
+      path: ['invited'],
+      error: 'invitedEmpty'
+    }),
+    z.refine(({ audience, invited }) => audience !== 'invited' || invited.length <= MAX_INVITED, {
+      path: ['invited'],
+      error: 'invitedMany'
+    })
+  );
+
+type FormInput = z.input<typeof formSchema>;
+type FormValues = z.output<typeof formSchema>;
+
+function placeOf(thread: ForumThread): ForumPlace | null {
+  if (
+    thread.place_id === null ||
+    thread.place_name === null ||
+    thread.place_latitude === null ||
+    thread.place_longitude === null
+  )
+    return null;
+  return {
+    id: thread.place_id,
+    name: thread.place_name,
+    region: thread.place_region ?? undefined,
+    country: thread.place_country ?? undefined,
+    timezone: thread.place_timezone ?? undefined,
+    latitude: thread.place_latitude,
+    longitude: thread.place_longitude
+  };
+}
+
+const NOBODY_ONLINE: ReadonlySet<string> = new Set();
+
+interface ThreadFormProps {
+  me: string;
+  /** The conversation to change; unset for a new one. */
+  thread?: ForumThread;
+}
+
+function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
+  const t = usePageT();
+  const text = t.forum;
+  const errorTexts = text.errors;
+  const language = useLanguage();
+  const navigate = useNavigate();
+  const add = useAddThread();
+  const edit = useEditThread(thread?.id ?? '');
+  const save = thread ? edit : add;
+  const connections = useConnections(me);
+  const friends = sortPeople(
+    (connections.data ?? []).filter(person => person.relation === 'friend'),
+    NOBODY_ONLINE,
+    language
+  );
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    formState: { errors }
+  } = useForm<FormInput, unknown, FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      title: thread?.title ?? '',
+      body: thread?.body ?? '',
+      topic: thread?.topic,
+      audience: 'everyone',
+      invited: [],
+      place: thread ? placeOf(thread) : null
+    }
+  });
+  const [place, audience] = useWatch({ control, name: ['place', 'audience'] });
+  const errorText = (key: string | undefined) =>
+    key && Object.hasOwn(errorTexts, key) ? errorTexts[key as keyof typeof errorTexts] : undefined;
+
+  return (
+    <form
+      noValidate
+      className={classNames(CARD, 'grid max-w-170 gap-6 p-4 md:p-6')}
+      onSubmit={handleSubmit(({ audience, invited, ...values }) => {
+        if (thread) {
+          edit.mutate(values, {
+            onSuccess: () => void navigate(threadPath(thread.id), { replace: true })
+          });
+          return;
+        }
+        add.mutate(
+          { ...values, audience, invited: audience === 'invited' ? invited : [] },
+          { onSuccess: id => void navigate(threadPath(id), { replace: true }) }
+        );
+      })}>
+      <TextField
+        label={text.fields.title}
+        maxLength={TITLE_LENGTH.max}
+        autoComplete="off"
+        error={errorText(errors.title?.message)}
+        {...register('title')}
+      />
+      <TextArea
+        label={text.fields.body}
+        rows={6}
+        maxLength={MAX_THREAD_LENGTH}
+        error={errorText(errors.body?.message)}
+        {...register('body')}
+      />
+      <RadioPills
+        label={text.fields.topic}
+        options={TOPICS.map(value => ({ value, label: text.topics[value] }))}
+        error={errorText(errors.topic?.message)}
+        inputProps={register('topic')}
+      />
+      <CityField value={place} onChange={next => setValue('place', next)} />
+      {!thread && (
+        <RadioPills
+          label={text.fields.audience}
+          options={AUDIENCES.map(value => ({ value, label: text.audiences[value] }))}
+          inputProps={register('audience')}
+        />
+      )}
+      {!thread && audience === 'invited' && (
+        <div role="group" aria-label={text.audiences.invited} className="grid gap-6 pt-1">
+          {friends.map(person => (
+            <Checkbox
+              key={person.id}
+              value={person.id}
+              label={
+                <span className="-my-1 flex items-center gap-3 wrap-anywhere">
+                  <Avatar value={person.avatar} name={personName(person)} size="sm" />
+                  {personName(person)}
+                </span>
+              }
+              {...register('invited')}
+            />
+          ))}
+          {connections.isPending && (
+            <p role="status" className="text-sm text-text-muted">
+              {t.friends.loading}
+            </p>
+          )}
+          {connections.isError && !connections.data && (
+            <ErrorState
+              message={peopleErrorText(connections.error, t)}
+              onRetry={() => void connections.refetch()}
+            />
+          )}
+          {connections.isSuccess && friends.length === 0 && (
+            <p className="text-sm text-text-secondary">{text.noFriends}</p>
+          )}
+          {errors.invited && (
+            <p role="alert" className="text-xs text-danger">
+              {errorText(errors.invited.message)}
+            </p>
+          )}
+        </div>
+      )}
+      <Button type="submit" className="justify-self-start" disabled={save.isPending}>
+        {thread ? text.save : text.publish}
+      </Button>
+      <p role="status" className="text-sm text-danger empty:sr-only">
+        {save.isError && peopleErrorText(save.error, t)}
+      </p>
+    </form>
+  );
+}
+
+function EditThread({ me, id }: { me: string; id: string }): ReactElement | null {
+  const t = usePageT();
+  const { data: thread, error, dataUpdatedAt, refetch } = useThread(id);
+  const [openedAt] = useState(Date.now);
+  // A copy from before may be older than what was written on another device, and would replace it.
+  const isFresh = dataUpdatedAt >= openedAt;
+  if (!isFresh && !error) {
+    return (
+      <p role="status" className="text-text-muted">
+        {t.forum.loading}
+      </p>
+    );
+  }
+  if (isFresh && thread?.mine && !thread.hidden) return <ThreadForm me={me} thread={thread} />;
+  if (isNotActive(error)) return null;
+  return (isFresh && thread) || isGone(error) ? (
+    <ErrorState title={t.forum.goneTitle} message={t.forum.goneText} />
+  ) : (
+    <ErrorState
+      message={error ? peopleErrorText(error, t) : t.account.failed}
+      onRetry={() => void refetch()}
+    />
+  );
+}
+
+export default function ThreadFormPage(): ReactElement {
+  const text = usePageT().forum;
+  const { id } = useParams();
+  const title = id ? text.editThread : text.newThread;
+  usePageMeta(title, text.meta.description, { noIndex: true });
+  return (
+    <AccountFrame
+      title={title}
+      lead={text.lead}
+      wide
+      header={
+        <div className="grid gap-2">
+          <BackLink
+            to={id ? threadPath(id) : FORUM_PATH}
+            label={id ? text.backToThread : text.title}
+          />
+          <h1 className="text-2xl">{title}</h1>
+        </div>
+      }>
+      {account =>
+        account.profile.username === null ? (
+          <UsernameNotice />
+        ) : id ? (
+          <EditThread key={id} me={account.id} id={id} />
+        ) : (
+          <ThreadForm key={account.id} me={account.id} />
+        )
+      }
+    </AccountFrame>
+  );
+}

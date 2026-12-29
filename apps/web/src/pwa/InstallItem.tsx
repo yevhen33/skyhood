@@ -3,7 +3,7 @@ import { Button } from '@skyhood/ui';
 import { Icon } from '../components/Icon/Icon';
 import { useT } from '../i18n';
 import { reportError } from '../lib/monitoring';
-import { promptInstall, useInstallWay } from './install';
+import { promptInstall, useInstallWay } from './installWay';
 import { InstallSteps } from './InstallSteps';
 
 /** "Install the app" in the settings, while the app can be installed. */

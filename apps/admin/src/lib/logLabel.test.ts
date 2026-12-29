@@ -27,6 +27,11 @@ describe('logLabel', () => {
       { action: 'set_role', details: { from: 'user', to: 'moderator' } },
       'Changed the role to Moderator'
     ],
+    [
+      { action: 'close_reports', details: { decision: 'hide_content' } },
+      'Closed reports: Hide what was written'
+    ],
+    [{ action: 'show_content', details: {} }, 'Showed hidden forum content again'],
     [{ action: 'ban', details: {} }, 'Banned'],
     [{ action: 'something_new', details: {} }, 'something_new']
   ])('%o → %s', (entry, expected) => {

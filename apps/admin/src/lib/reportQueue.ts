@@ -10,7 +10,7 @@ export const REPORT_REASONS = [
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export const DECISIONS = ['no_violation', 'hide_name', 'suspend', 'ban'] as const;
+export const DECISIONS = ['no_violation', 'hide_content', 'hide_name', 'suspend', 'ban'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
 export const SUSPENSION_DAYS = [1, 7, 30] as const;
@@ -34,6 +34,19 @@ export interface ReportRow {
   decision_reason: string | null;
   closed_by: string | null;
   closed_at: string | null;
+  /** Something the person wrote on the forum, as it was then; null for a report about the person. */
+  content_kind: string | null;
+  content_id: string | null;
+  content_text: string | null;
+}
+
+export const CONTENT_KINDS = ['thread', 'reply'] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+
+export interface ReportedContent {
+  kind: ContentKind;
+  id: string;
+  text: string;
 }
 
 /** The reports about one person in one tab: a row of the queue. */
@@ -50,6 +63,18 @@ export interface ReportGroup {
   decision: Decision | null;
   decisionReason: string | null;
   closedBy: string | null;
+}
+
+/** What was reported, each thing once, with its newest copy. */
+export function reportedContent(reports: readonly ReportRow[]): ReportedContent[] {
+  const found = new Map<string, ReportedContent>();
+  for (const report of reports) {
+    const kind = CONTENT_KINDS.find(value => value === report.content_kind);
+    if (!kind || !report.content_id || report.content_text === null) continue;
+    if (found.has(report.content_id)) continue;
+    found.set(report.content_id, { kind, id: report.content_id, text: report.content_text });
+  }
+  return [...found.values()];
 }
 
 export function parseTab(value: unknown): ReportTab {
@@ -160,6 +185,8 @@ export const ACTION_ERRORS = [
   'already_banned',
   'no_open_reports',
   'invalid_decision',
+  'no_reported_content',
+  'not_found',
   'invalid_days',
   'reason_required',
   'reason_too_long',

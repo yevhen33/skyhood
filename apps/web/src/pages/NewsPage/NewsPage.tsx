@@ -57,7 +57,9 @@ function withParam(params: URLSearchParams, name: string, value: string | undefi
   else next.set(name, value);
   // Only "near" gives the radius a meaning.
   if (!next.has('near')) next.delete('radius');
-  return next.size > 0 ? `/news?${next}` : '/news';
+  // Not `size`, which Safari 16 doesn't have.
+  const query = next.toString();
+  return query ? `/news?${query}` : '/news';
 }
 
 /** Links rather than buttons: the filter is part of the address, so it can be shared. */

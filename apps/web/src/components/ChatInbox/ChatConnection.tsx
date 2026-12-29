@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
 import { canRelay } from '../../api/iceServers';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import type { PeerStatus } from '../../lib/peerSession';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { RelaySwitch } from './RelaySwitch';
@@ -13,7 +13,7 @@ interface ChatConnectionProps {
 
 /** A chat that isn't connected: on its way, failed or over. There is always a way out of it. */
 export function ChatConnection({ status, onClose }: ChatConnectionProps): ReactElement {
-  const t = useT().chat;
+  const t = usePageT().chat;
   // Here too: with the setting on and no relay, no chat ever opens the window that has the switch.
   // As this chat began: turning it off must not take the switch away.
   const [isRelayOnly] = useState(() => useChatPrefsStore.getState().relayOnly);

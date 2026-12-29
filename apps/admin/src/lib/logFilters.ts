@@ -8,6 +8,7 @@ export const LOG_ACTIONS = [
   'ban',
   'lift',
   'hide_name',
+  'show_content',
   'set_role',
   'delete_account',
   'hide_news',

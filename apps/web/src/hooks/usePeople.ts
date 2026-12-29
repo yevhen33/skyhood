@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   changeConnection,
@@ -7,6 +8,7 @@ import {
   type PeopleAction,
   type ReportReason
 } from '../api/people';
+import { reportContent, type ContentKind } from '../api/forum';
 import { reportError } from '../lib/monitoring';
 import { isUnexpectedQueryError } from '../app/queryClient';
 
@@ -48,6 +50,8 @@ export function useChangeConnection(me: string) {
 
 export interface Report {
   person: string;
+  /** What they wrote on the forum; without it the report is about the person. */
+  content?: { kind: ContentKind; id: string };
   reason: ReportReason;
   details: string;
   block: boolean;
@@ -55,14 +59,32 @@ export interface Report {
 
 export function useReportPerson(me: string) {
   const queryClient = useQueryClient();
+  // Blocking the author takes the conversation off the page, and the dialog with it. So the forum is read
+  // again only once the answer in the dialog has been seen.
+  const isOpen = useRef(false);
+  const isOutdated = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+      if (isOutdated.current) void queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY });
+    };
+  }, [queryClient]);
   return useMutation({
-    mutationFn: async ({ person, reason, details, block }: Report) => {
-      await reportPerson(person, reason, details);
+    mutationFn: async ({ person, content, reason, details, block }: Report) => {
+      if (content) await reportContent(content.kind, content.id, reason, details);
+      else await reportPerson(person, reason, details);
       if (block) await changeConnection('block', me, person);
     },
     onError: error => {
       if (isUnexpectedQueryError(error)) reportError('Failed to send a report', error);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY })
+    onSettled: (_data, _error, { content }) => {
+      if (content && isOpen.current) {
+        isOutdated.current = true;
+        return;
+      }
+      return queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY });
+    }
   });
 }

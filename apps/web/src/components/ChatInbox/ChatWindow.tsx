@@ -8,7 +8,8 @@ import {
   type ReactNode
 } from 'react';
 import { classNames, FOCUS_RING, IconButton } from '@skyhood/ui';
-import { useLanguage, useT } from '../../i18n';
+import { useLanguage } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { MAX_MESSAGE_LENGTH } from '../../lib/chatChannel';
 import { ALLOWED_PHOTO_TYPES } from '../../lib/image';
 import { useChatStore } from '../../store/chatStore';
@@ -29,7 +30,7 @@ interface ChatWindowProps {
 
 /** The open conversation over the direct channel (#318–#321). Nothing here is stored. */
 export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProps): ReactElement {
-  const t = useT().chat;
+  const t = usePageT().chat;
   const language = useLanguage();
   const messages = useChatStore(state => state.messages);
   const peerTyping = useChatStore(state => state.peerTyping);

@@ -27,6 +27,9 @@ export const routeModules = {
   account: () => withPageMessages(import('../pages/AccountPage/AccountPage')),
   accountSettings: () => withPageMessages(import('../pages/SettingsPage/SettingsPage')),
   friends: () => withPageMessages(import('../pages/FriendsPage/FriendsPage')),
+  forum: () => withPageMessages(import('../pages/ForumPage/ForumPage')),
+  forumThread: () => withPageMessages(import('../pages/ForumPage/ThreadPage')),
+  forumForm: () => withPageMessages(import('../pages/ForumPage/ThreadFormPage')),
   unsubscribe: () => withPageMessages(import('../pages/UnsubscribePage/UnsubscribePage')),
   notFound: () => withPageMessages(import('../pages/NotFoundPage/NotFoundPage'))
 } as const;
@@ -41,6 +44,7 @@ export const lazyModules = {
   otherCities: () => withPageMessages(import('../components/OtherCities/OtherCities')),
   allCities: () => withPageMessages(import('../components/OtherCities/AllCities')),
   rainMap: () => withPageMessages(import('../components/RainMap/RainMap')),
+  chat: () => withPageMessages(import('../components/ChatInbox/ChatInbox')),
   usualDetails: () => withPageMessages(import('../components/UsualDialog/UsualDetails'))
 } as const;
 

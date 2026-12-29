@@ -1,14 +1,7 @@
 import { useId, type ReactElement, type ReactNode } from 'react';
-import {
-  Avatar,
-  Button,
-  CARD,
-  classNames,
-  FOCUS_RING,
-  Popover,
-  usePopoverClose
-} from '@skyhood/ui';
+import { Avatar, Button, CARD, classNames, Popover } from '@skyhood/ui';
 import { Icon } from '../../components/Icon/Icon';
+import { MenuItem } from '../../components/MenuItem/MenuItem';
 import { ShortList } from '../../components/ShortList/ShortList';
 import type { PeopleAction } from '../../api/people';
 import { usePageT } from '../../i18n/pages';
@@ -25,34 +18,6 @@ const PRIMARY = new Set<RowAction>(['accept', 'ask', 'write']);
 const NO_ACTIONS: readonly RowAction[] = [];
 
 const DANGEROUS = new Set<RowAction>(['unfriend', 'block', 'report']);
-
-interface MenuItemProps {
-  label: string;
-  isDanger: boolean;
-  disabled: boolean;
-  onSelect: () => void;
-}
-
-function MenuItem({ label, isDanger, disabled, onSelect }: MenuItemProps): ReactElement {
-  const close = usePopoverClose();
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => {
-        // First: a dialog that the action opens takes the focus from the menu's button.
-        close();
-        onSelect();
-      }}
-      className={classNames(
-        'flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 text-left text-sm hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50',
-        FOCUS_RING,
-        isDanger && 'text-danger'
-      )}>
-      {label}
-    </button>
-  );
-}
 
 interface PersonRowProps {
   person: Person;

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Avatar } from '@skyhood/ui';
 import { useAccount } from '../../hooks/useAccount';
 import { useKeepPushAddress } from '../../hooks/useAlerts';
 import type { EntryProfile } from './AccountEntry';
@@ -19,7 +20,14 @@ export default function SignedInProfile({ onChange }: SignedInProfileProps): nul
       return;
     }
     const { avatar, display_name, username } = data.profile;
-    onChange({ avatar, name: display_name ?? username ?? data.email });
+    const name = display_name ?? username ?? data.email;
+    onChange({
+      name,
+      picture: {
+        sm: <Avatar value={avatar} name={name} size="sm" />,
+        md: <Avatar value={avatar} name={name} size="md" />
+      }
+    });
   }, [data, onChange]);
   return null;
 }

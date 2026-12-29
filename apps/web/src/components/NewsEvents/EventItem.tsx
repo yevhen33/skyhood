@@ -117,7 +117,7 @@ export function EventItem({ event, distance }: EventItemProps): ReactElement {
               {eventTitle(event, units, t, text)}
             </span>
             {event.isMajor && (
-              <span className="rounded-full border border-border-strong px-2 text-xs leading-5 font-medium">
+              <span className="rounded-full border border-border-strong px-2 text-xs font-medium">
                 {text.major}
               </span>
             )}

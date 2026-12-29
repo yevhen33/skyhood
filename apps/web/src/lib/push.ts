@@ -1,6 +1,6 @@
 // Push messages of this browser. The database keeps the address that the browser gets here.
-import { hasStoredSession } from './accounts';
 import { detectBrowserKind } from './browserKind';
+import { PUSH_STORAGE_KEY, storedPush } from './leftoverPush';
 
 /**
  * `install`: on iPhone and iPad only apps on the Home Screen get them. `blocked`: the person has
@@ -22,9 +22,6 @@ export class PushRefusedError extends Error {
   }
 }
 
-/** The address that this browser last told the database, and for whom: "<person> <address>". */
-export const PUSH_STORAGE_KEY = 'skyhood:push';
-
 export function rememberPush(person: string, endpoint: string): void {
   try {
     localStorage.setItem(PUSH_STORAGE_KEY, `${person} ${endpoint}`);
@@ -35,12 +32,7 @@ export function rememberPush(person: string, endpoint: string): void {
 
 /** Null: nothing is remembered. No person: remembered before the person was. */
 function rememberedPush(): { person?: string; endpoint: string } | null {
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(PUSH_STORAGE_KEY);
-  } catch {
-    // Storage is blocked: nothing was remembered either.
-  }
+  const stored = storedPush();
   if (!stored) return null;
   const [person, endpoint] = stored.split(' ');
   return endpoint ? { person, endpoint } : { endpoint: stored };
@@ -123,13 +115,4 @@ export async function unsubscribeFromPush(): Promise<void> {
   } catch {
     // Storage is blocked: nothing was remembered either.
   }
-}
-
-/**
- * A session can end by itself, without "Sign out". The next person in this browser must not get the
- * warnings of the last one. The session is looked up now: it may have started in another tab.
- */
-export async function dropLeftoverPush(): Promise<void> {
-  if (hasStoredSession() || !rememberedPush()) return;
-  await unsubscribeFromPush();
 }

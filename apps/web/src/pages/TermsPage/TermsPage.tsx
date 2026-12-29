@@ -4,7 +4,7 @@ import { TEXT_LINK } from '@skyhood/ui';
 import { TextPage, TextSection } from '../../components/TextPage/TextPage';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
-import { isAccountsEnabled } from '../../lib/accounts';
+import { isAccountsEnabled, isForumEnabled } from '../../lib/accounts';
 
 function Paragraphs({ texts }: { texts: readonly string[] }): ReactElement {
   return (
@@ -45,6 +45,7 @@ export default function TermsPage(): ReactElement {
               </ul>
             </TextSection>
             <TextSection title={text.moderationTitle}>
+              {isForumEnabled() && <p>{text.forum}</p>}
               <Paragraphs texts={text.moderation} />
             </TextSection>
             <TextSection title={text.leavingTitle}>

@@ -1,8 +1,75 @@
 import { STATIC_PAGES } from '../../config/pageHead';
 import { page } from './page';
 
-/** Texts that only the News, About, Privacy, Terms and 404 pages use; they load with those pages. */
+/** Texts of the chat and the secondary pages (News, About, Privacy, 404…). They load with those. */
 export const enPages = {
+  chat: {
+    someone: 'A friend',
+    request: {
+      title: (name: string) => `${name} wants to chat`,
+      text: 'Only the two of you see this chat, and nothing is saved.',
+      address: 'You connect directly, so your friend can learn your IP address.',
+      accept: 'Accept',
+      decline: 'Decline'
+    },
+    outgoing: {
+      waiting: (name: string) => `Waiting for ${name} to answer…`,
+      cancel: 'Cancel',
+      declined: (name: string) => `${name} declined.`,
+      timeout: (name: string) => `${name} did not answer.`,
+      unavailable: (name: string) => `${name} is not available right now.`,
+      tooMany: 'Too many requests. Try again in a minute.'
+    },
+    connected: {
+      title: (name: string) => `Chat with ${name}`,
+      connecting: 'Connecting…',
+      connected: 'You are connected. Sending messages is coming soon.',
+      reconnecting: 'Connection lost. Trying to reconnect…',
+      failed: 'Could not connect. Try again later.',
+      unverified:
+        'The chat was stopped: we could not check that no one is in the middle. Update Skyhood on both devices and try again.',
+      closed: 'The connection ended.',
+      close: 'Close'
+    },
+    safety: {
+      label: 'Safety code',
+      hint: 'Name the pictures to each other by phone or in person, not in this chat. If they are the same, in the same order, no one is in the middle.',
+      // In the order of SAFETY_EMOJI (lib/safetyCode.ts).
+      pictures:
+        'dog cat mouse rabbit fox bear panda lion pig frog monkey chicken penguin owl horse bee butterfly snail turtle snake octopus crab fish elephant camel cactus tree sunflower mushroom moon star fire snowman rainbow apple banana lemon grapes watermelon cherries strawberry carrot corn pizza cheese cake car bicycle train rocket sailboat anchor castle key bell lamp camera clock book gift balloon ball guitar crown'.split(
+          ' '
+        )
+    },
+    relay: {
+      label: 'Hide my IP address',
+      missing:
+        'Hiding your IP address needs a relay, and there is none right now. Turn this off to connect directly.',
+      hint: 'Connect only through a relay, so the other person never sees your address. Applies to your next chat.'
+    },
+    window: {
+      log: (name: string) => `Chat with ${name}`,
+      empty: 'Say hello. Messages are not saved anywhere.',
+      typing: (name: string) => `${name} is typing…`,
+      placeholder: 'Write a message',
+      send: 'Send',
+      end: 'End',
+      photo: 'Photo',
+      you: 'You',
+      seen: 'Seen',
+      minimize: 'Minimize'
+    },
+    bubble: {
+      open: (name: string) => `Open the chat with ${name}`
+    },
+    photo: {
+      attach: 'Send a photo',
+      errors: {
+        type: 'That file is not an image.',
+        too_big: 'That photo is too large to send.',
+        failed: 'Could not prepare that photo.'
+      }
+    }
+  },
   about: {
     meta: page(STATIC_PAGES['/about']),
     title: 'About the app',
@@ -24,6 +91,15 @@ export const enPages = {
         title: 'Made for every screen',
         text: 'Phone, tablet and computer, light and dark themes, full keyboard and screen reader support.'
       }
+    },
+    account: {
+      title: 'Your account',
+      text: 'Free and optional. Add friends, get weather warnings and see the same cities on all your devices.',
+      link: 'Open the account'
+    },
+    chat: {
+      title: 'Chat with friends',
+      text: 'Write to a friend who is online right now. Messages go directly between your devices, and nothing is stored.'
     },
     contactTitle: 'Contact us',
     contactLead:
@@ -295,6 +371,7 @@ export const enPages = {
       orange: 'Orange'
     },
     friendsTitle: 'Friends',
+    forumTitle: 'Forum',
     displayName: 'Name',
     username: 'Username',
     usernameHint: 'Friends find you by it. 3 to 20 characters: Latin letters, digits and _',
@@ -404,6 +481,82 @@ export const enPages = {
     cancel: 'Cancel'
   },
 
+  forum: {
+    meta: { title: 'Forum', description: 'Conversations of people who use Skyhood.' },
+    title: 'Forum',
+    lead: 'Ask for advice or tell others about the weather where you are.',
+    loading: 'Loading the forum…',
+    scopesTitle: 'Whose conversations',
+    scopes: { all: 'All', friends: 'From friends', mine: 'Mine' },
+    topicsTitle: 'Topics',
+    allTopics: 'All topics',
+    topics: { weather: 'Weather', travel: 'Travel', garden: 'Garden', skyhood: 'About Skyhood' },
+    weekTitle: 'Discussed this week',
+    ask: 'What would you like to talk about?',
+    write: 'Write',
+    empty: {
+      title: 'It is quiet here',
+      all: 'Start the first conversation',
+      friends: 'Your friends have not started a conversation yet',
+      mine: 'You have not started a conversation yet'
+    },
+    showMore: 'Show more',
+    edited: 'edited',
+    hidden: 'Hidden by a moderator. Only you can see this.',
+    badges: { friends: 'For friends', invited: 'By invitation' },
+    like: 'Like',
+    hearts: (count: number) => `Like, ${count} ${count === 1 ? 'like' : 'likes'}`,
+    repliesCount: (count: number) => `${count} ${count === 1 ? 'reply' : 'replies'}`,
+    lostTitle: 'Your replies in threads closed to you',
+    noReplies: 'No replies yet.',
+    moreReplies: (count: number) => `${count} more ${count === 1 ? 'reply' : 'replies'}`,
+    yourReply: 'Your reply',
+    replyLabel: 'Text',
+    reply: 'Reply',
+    replyTo: (name: string) => `Reply to ${name}`,
+    replyBy: (name: string) => `Reply by ${name}`,
+    replySent: 'Your reply is published.',
+    editReply: 'Edit the reply',
+    send: 'Send',
+    save: 'Save',
+    publish: 'Publish',
+    more: (name: string) => `More, by ${name}`,
+    edit: 'Edit',
+    delete: 'Delete',
+    deleteTitle: { thread: 'Delete the conversation?', reply: 'Delete the reply?' },
+    deleteText: {
+      thread: 'All replies in it are deleted too. This cannot be undone.',
+      reply: 'This cannot be undone.'
+    },
+    goneTitle: 'This conversation is not available',
+    goneText: 'It was deleted, or it is only for some people.',
+    newThread: 'New conversation',
+    editThread: 'Edit the conversation',
+    backToThread: 'Back to the conversation',
+    fields: { title: 'Title', body: 'Text', topic: 'Topic', audience: 'Who can see it' },
+    audiences: { everyone: 'Everyone', friends: 'Friends', invited: 'By invitation' },
+    noFriends: 'You have no friends to invite yet.',
+    city: {
+      title: 'City with its weather',
+      add: 'Add a city',
+      label: 'City name',
+      none: 'Nothing found',
+      remove: 'Remove the city'
+    },
+    errors: {
+      titleShort: 'Write a title, at least 3 characters',
+      bodyEmpty: 'Write something',
+      tooLong: 'This is too long',
+      topicRequired: 'Choose a topic',
+      invitedEmpty: 'Choose at least one friend',
+      invitedMany: 'You can invite up to 50 friends'
+    },
+    username: {
+      title: 'Choose a username first',
+      text: 'It shows others who wrote.',
+      link: 'Open the profile'
+    }
+  },
   friends: {
     requestsCount: (count: number) =>
       count === 1 ? '1 friend request' : `${count} friend requests`,
@@ -466,6 +619,7 @@ export const enPages = {
         inappropriate: 'Offensive name',
         other: 'Something else'
       },
+      inappropriateContent: 'Offensive content',
       reasonRequired: 'Choose what happened',
       details: 'Details',
       detailsHint: 'Optional, up to 500 characters. Do not include personal data.',
@@ -487,6 +641,9 @@ export const enPages = {
       }
     },
     errors: {
+      gone: 'This is not available any more. It may have been deleted.',
+      notFriends: 'Only friends can be invited. Check the list and try again.',
+      hidden: 'A moderator has hidden this conversation, so it cannot go on.',
       notFound: 'This person is not available. The profile may be hidden or deleted.',
       usernameRequired: 'Choose a username in your profile first, so that people see who asks.',
       notActive: 'Your account is suspended or blocked, so this is not available.',
@@ -532,6 +689,8 @@ export const enPages = {
       'You can block anyone and report them. Moderators read reports and may hide a name, suspend an account for a while or close it for good. In serious cases we act without a warning.',
       'If you think a decision was wrong, write to us through the feedback form on the About page.'
     ],
+    forum:
+      'On the forum you answer for what you write. Do not publish private data, other people’s work without permission, or anything illegal. Moderators can hide a conversation or a reply; they see only what was reported, not the rest of a private conversation.',
     leavingTitle: 'Leaving',
     leaving: [
       'You can delete your account in your account settings, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
@@ -609,6 +768,8 @@ export const enPages = {
       sync: 'If you turn on the sync of cities, we store your favorite cities (up to 12) with their order, and your units, to show them on your other devices. Recently viewed cities and your location are not stored. Turning the sync off deletes the copy.',
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
+      forum:
+        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Everyone allowed to see a conversation sees your name, username and avatar next to your words, whatever your profile settings say, except people you have blocked or hidden your profile from. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:

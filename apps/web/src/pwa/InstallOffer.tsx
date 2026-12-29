@@ -9,7 +9,7 @@ import {
   rememberInstallOffered,
   shouldOfferInstall,
   useInstallWay
-} from './install';
+} from './installWay';
 import { InstallSteps } from './InstallSteps';
 
 /** The weather comes first. */

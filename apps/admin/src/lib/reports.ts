@@ -13,6 +13,9 @@ import { createClient } from './supabase/server';
 
 const REPORT_COLUMNS =
   'id, reported_id, reason, details, status, created_at, assigned_to, decision, decision_reason, closed_by, closed_at';
+const CONTENT_COLUMNS = `${REPORT_COLUMNS}, content_kind, content_id, content_text`;
+const UNDEFINED_COLUMN = '42703';
+const NO_CONTENT = { content_kind: null, content_id: null, content_text: null };
 /** Open work is shown whole; of the closed reports, the newest. */
 const MAX_ROWS = 1000;
 const MAX_CLOSED_ROWS = 200;
@@ -72,16 +75,29 @@ async function loadSomePeople(ids: readonly string[]): Promise<Record<string, Pe
 /** The queue of one tab. Row-level security lets only active staff with 2FA read reports. */
 export async function loadReportQueue(tab: ReportTab): Promise<ReportQueue> {
   const supabase = await createClient();
-  const query = supabase.from('reports').select(REPORT_COLUMNS).eq('status', STATUS_OF_TAB[tab]);
+  const load = (columns: string) => {
+    const query = supabase.from('reports').select(columns).eq('status', STATUS_OF_TAB[tab]);
+    return (
+      tab === 'closed'
+        ? query.order('closed_at', { ascending: false }).limit(MAX_CLOSED_ROWS)
+        : query.order('created_at', { ascending: false }).limit(MAX_ROWS)
+    ).overrideTypes<Partial<ReportRow>[], { merge: false }>();
+  };
+  // After a release the panel is there before the migration of the forum (#314) is run by hand.
+  const loadRows = async () => {
+    const result = await load(CONTENT_COLUMNS);
+    return result.error?.code === UNDEFINED_COLUMN ? load(REPORT_COLUMNS) : result;
+  };
   const [rows, open] = await Promise.all([
-    tab === 'closed'
-      ? query.order('closed_at', { ascending: false }).limit(MAX_CLOSED_ROWS)
-      : query.order('created_at', { ascending: false }).limit(MAX_ROWS),
+    loadRows(),
     supabase.from('reports').select('reported_id, status').neq('status', 'closed').limit(MAX_ROWS)
   ]);
   if (rows.error || open.error) throw new Error('Loading reports failed');
 
-  const groups = groupReports(rows.data as ReportRow[], tab);
+  const groups = groupReports(
+    rows.data.map(row => ({ ...NO_CONTENT, ...row }) as ReportRow),
+    tab
+  );
   const ids = new Set<string>();
   for (const group of groups) {
     ids.add(group.personId);

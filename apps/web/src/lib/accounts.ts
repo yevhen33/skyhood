@@ -5,6 +5,11 @@ export function isAccountsEnabled(): boolean {
   );
 }
 
+/** The forum is a part of the accounts, tried out on the test site first (#314). */
+export function isForumEnabled(): boolean {
+  return isAccountsEnabled() && import.meta.env.VITE_FORUM_HIDDEN !== 'true';
+}
+
 /** Where supabase-js keeps the session in localStorage. */
 export const SESSION_STORAGE_KEY = 'skyhood:session';
 

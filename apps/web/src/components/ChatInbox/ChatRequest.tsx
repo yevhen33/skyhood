@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { Button } from '@skyhood/ui';
 import { hasRelay, loadIceServers } from '../../api/iceServers';
-import { useT } from '../../i18n';
+import { usePageT } from '../../i18n/pages';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { RelaySwitch } from './RelaySwitch';
 
@@ -11,7 +11,7 @@ interface ChatRequestProps {
 
 /** A friend's ask. The last moment to hide the address: accepting connects the two directly. */
 export function ChatRequest({ onAnswer }: ChatRequestProps): ReactElement {
-  const t = useT().chat.request;
+  const t = usePageT().chat.request;
   const isRelayOnly = useChatPrefsStore(state => state.relayOnly);
   // As the ask came: turning it off must not take the switch away.
   const [wasRelayOnly] = useState(isRelayOnly);
