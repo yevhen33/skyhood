@@ -5,6 +5,7 @@ import {
   AlertsError,
   loadAlerts,
   saveAlerts,
+  sendTestAlert,
   turnOffAlerts,
   type AlertReaderSettings,
   type AlertSettings,
@@ -14,6 +15,7 @@ import { getPlaceById } from '../api/openMeteo';
 import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import {
+  currentPushDevice,
   currentPushEndpoint,
   getPushSupport,
   hasPushMoved,
@@ -229,6 +231,19 @@ export function useTurnOnAlerts(me: string) {
 /** Adds this browser to the ones that get the warnings. */
 export function useConnectAlerts(me: string) {
   return useAlertsMutation<undefined>(me, { run: () => connectThisBrowser(me) });
+}
+
+/** To see that the warnings reach this browser, without waiting for a storm. */
+export function useTestAlert() {
+  const language = useLanguage();
+  return useMutation({
+    mutationFn: async () => {
+      const device = await currentPushDevice();
+      if (!device) throw new AlertsError(404, 'This browser gets no warnings');
+      await sendTestAlert(device, language);
+    },
+    onError: error => reportError('Failed to send a test notification', error)
+  });
 }
 
 export function useTurnOffAlerts(me: string) {

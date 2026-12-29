@@ -9,6 +9,7 @@ import {
   usePushSupport,
   useSaveAlerts,
   useSyncAlerts,
+  useTestAlert,
   useTurnOffAlerts,
   useTurnOnAlerts,
   type AlertsChange
@@ -161,6 +162,7 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   const turnOn = useTurnOnAlerts(me);
   const connect = useConnectAlerts(me);
   const turnOff = useTurnOffAlerts(me);
+  const test = useTestAlert();
   const support = usePushSupport(isInstalled);
   const settings = alerts?.settings ?? null;
 
@@ -224,6 +226,18 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
             onClick={() => connect.mutate(undefined)}>
             {text.connect}
           </Button>
+        </div>
+      )}
+      {settings && canEdit && alerts.isHere && support === 'ready' && (
+        <div className="grid justify-items-start gap-2">
+          <Button variant="secondary" disabled={test.isPending} onClick={() => test.mutate()}>
+            {text.test}
+          </Button>
+          <p role="status" className="text-sm empty:sr-only">
+            {test.isPending && text.testSending}
+            {test.isSuccess && text.testSent}
+            {test.isError && <span className="text-danger">{text.failed}</span>}
+          </p>
         </div>
       )}
       {support === 'install' && (

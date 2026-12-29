@@ -157,3 +157,25 @@ export async function removePushDevice(endpoint: string): Promise<void> {
   const supabase = await getSupabase();
   unwrap(await supabase.rpc('remove_push_device', { endpoint }));
 }
+
+const TEST_API_URL = '/api/push-check';
+const TEST_TIMEOUT_MS = 25_000;
+
+/** The server sends a notification to this browser, the same way as a warning. */
+export async function sendTestAlert(device: PushDevice, language: Language): Promise<void> {
+  const supabase = await getSupabase();
+  const { data } = await supabase.auth.getSession();
+  const response = await fetch(TEST_API_URL, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${data.session?.access_token ?? ''}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ ...device, language }),
+    signal: AbortSignal.timeout(TEST_TIMEOUT_MS)
+  });
+  // 204 and nothing else: a captive portal can answer 200 with its own page.
+  if (response.status !== 204) {
+    throw new AlertsError(response.status, 'The test notification was not sent');
+  }
+}

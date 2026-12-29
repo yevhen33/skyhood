@@ -12,6 +12,7 @@ interface AlertMessages {
   heat: (temperature: string) => string;
   frost: (temperature: string) => string;
   firstFrost: (temperature: string) => string;
+  test: { title: string; body: string };
   windUnits: Record<'ms' | 'kmh' | 'mph', string>;
 }
 
@@ -25,6 +26,7 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `heat up to ${temperature}`,
     frost: temperature => `hard frost, down to ${temperature}`,
     firstFrost: temperature => `first frost, down to ${temperature}`,
+    test: { title: 'Test notification', body: 'Weather warnings reach this device.' },
     windUnits: { ms: 'm/s', kmh: 'km/h', mph: 'mph' }
   },
   uk: {
@@ -36,6 +38,10 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `спека до ${temperature}`,
     frost: temperature => `сильний мороз, до ${temperature}`,
     firstFrost: temperature => `перший мороз, до ${temperature}`,
+    test: {
+      title: 'Пробне сповіщення',
+      body: 'Попередження про погоду доходять до цього пристрою.'
+    },
     windUnits: { ms: 'м/с', kmh: 'км/год', mph: 'миль/год' }
   },
   ru: {
@@ -47,6 +53,10 @@ export const ALERT_MESSAGES: Record<Language, AlertMessages> = {
     heat: temperature => `жара до ${temperature}`,
     frost: temperature => `сильный мороз, до ${temperature}`,
     firstFrost: temperature => `первый мороз, до ${temperature}`,
+    test: {
+      title: 'Пробное уведомление',
+      body: 'Предупреждения о погоде доходят до этого устройства.'
+    },
     windUnits: { ms: 'м/с', kmh: 'км/ч', mph: 'миль/ч' }
   }
 };

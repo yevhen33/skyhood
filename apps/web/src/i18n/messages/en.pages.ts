@@ -336,6 +336,10 @@ export const enPages = {
       unsupported: 'This browser does not support push notifications.',
       failed: "That didn't work. Please try again in a few minutes.",
       note: 'They are calculated from the forecast and can be late or missing. Not an official warning service.',
+      test: 'Send a test notification',
+      testSending: 'Sending…',
+      testSent:
+        'Sent. If nothing appears within a minute, check whether notifications from Skyhood are allowed in the settings of your device.',
       benefit: 'With an account, Skyhood can warn you about storms, strong wind, heat and frost.'
     },
     presence: {

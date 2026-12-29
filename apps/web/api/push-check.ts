@@ -1,11 +1,16 @@
 // Vercel Function: sends push warnings about dangerous weather (#74). The database calls it every hour
 // (private.request_alert_check). Its log has only counts and statuses, nothing about people.
+// PUT sends a test notification to the caller's own device. It isn't a function of its own because the
+// free plan of Vercel allows 12.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { createHash } from 'node:crypto';
 import { sendNotification, WebPushError } from 'web-push';
 import * as z from 'zod/mini';
-import { LANGUAGES } from '../src/i18n/languages.js';
+import { DEFAULT_LANGUAGE, LANGUAGES } from '../src/i18n/languages.js';
+import { ALERT_MESSAGES } from '../src/i18n/messages/alerts.js';
 import { composeNotification, type AlertNotification } from '../src/lib/alertMessage.js';
+import { isSameOrigin } from '../src/lib/sameOrigin.js';
+import { bearerToken, findCaller } from './_caller.js';
 import { hasJobSecret } from './_jobSecret.js';
 import {
   ALERT_KINDS,
@@ -284,8 +289,8 @@ const isNotConnected = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && NOT_CONNECTED.includes(String(error.code));
 
 async function deliver(
-  { endpoint, p256dh, auth }: Device,
-  { notification, timeToLive }: Message,
+  { endpoint, p256dh, auth }: Omit<Device, 'id'>,
+  { notification, timeToLive }: Pick<Message, 'notification' | 'timeToLive'>,
   keys: VapidKeys
 ): Promise<Delivery> {
   try {
@@ -420,5 +425,95 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     console.error('Checking the weather for warnings failed', error);
     return Response.json({ error: 'check_failed' }, { status: 502, headers: NO_STORE });
+  }
+}
+
+const TEST_EVERY_MS = 20_000;
+/** Seconds. Later it would only puzzle. */
+const TEST_TIME_TO_LIVE = 5 * 60;
+/** When each person last asked. In memory only: it slows down one who keeps pressing the button. */
+const lastTests = new Map<string, number>();
+
+function isTooSoon(person: string, now: number): boolean {
+  for (const [id, at] of lastTests) if (at <= now - TEST_EVERY_MS) lastTests.delete(id);
+  if (lastTests.has(person)) return true;
+  lastTests.set(person, now);
+  return false;
+}
+
+// The browser knows its own keys. The server can't read them for one person, only for the hourly check.
+const testSchema = z.object({
+  endpoint: z.url(),
+  p256dh: z.string().check(z.regex(/^[\w-]{87}$/)),
+  auth: z.string().check(z.regex(/^[\w-]{22}$/)),
+  language: z.catch(z.enum(LANGUAGES), DEFAULT_LANGUAGE)
+});
+
+/**
+ * Asks as the person, whose rights end at their own devices. The address isn't part of the question:
+ * it would end up in the database's log of requests.
+ */
+async function hasDevice(
+  url: string,
+  key: string,
+  token: string,
+  person: string,
+  endpoint: string
+): Promise<boolean> {
+  const query = new URLSearchParams({ user_id: `eq.${person}`, select: 'endpoint' });
+  const response = await fetch(`${url}/rest/v1/push_devices?${query}`, {
+    headers: { apikey: key, Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(DATABASE_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Loading the devices failed with status ${response.status}`);
+  const devices = z.array(z.object({ endpoint: z.string() })).parse(await response.json());
+  return devices.some(device => device.endpoint === endpoint);
+}
+
+/** A test notification for one device of the caller, sent the same way as a warning. */
+export async function PUT(request: Request): Promise<Response> {
+  const failure = (error: string, status: number) =>
+    Response.json({ error }, { status, headers: NO_STORE });
+  if (!isSameOrigin(request)) return failure('forbidden', 403);
+  const token = bearerToken(request);
+  if (!token) return failure('unauthorized', 401);
+
+  const {
+    VITE_SUPABASE_URL: url,
+    VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    VITE_VAPID_PUBLIC_KEY: publicKey,
+    VAPID_PRIVATE_KEY: privateKey
+  } = process.env;
+  if (!url || !publishableKey || !publicKey || !privateKey) {
+    return failure('not_configured', 503);
+  }
+
+  try {
+    const body = testSchema.safeParse(await request.json().catch(() => null));
+    if (!body.success) return failure('invalid', 400);
+    const caller = await findCaller(url, publishableKey, token);
+    if (!caller) return failure('unauthorized', 401);
+    if (isTooSoon(caller.id, Date.now())) return failure('too_many', 429);
+
+    const { language, ...device } = body.data;
+    // Otherwise anybody could make the server call any address.
+    if (!(await hasDevice(url, publishableKey, token, caller.id, device.endpoint))) {
+      return failure('unknown_device', 404);
+    }
+    const { title, body: text } = ALERT_MESSAGES[language].test;
+    const result = await deliver(
+      device,
+      {
+        notification: { title, body: text, url: '/account/settings', tag: 'test' },
+        timeToLive: TEST_TIME_TO_LIVE
+      },
+      { publicKey, privateKey }
+    );
+    return result === 'sent'
+      ? new Response(null, { status: 204, headers: NO_STORE })
+      : failure('not_sent', 502);
+  } catch (error) {
+    console.error('Sending a test notification failed', error);
+    return failure('not_sent', 502);
   }
 }
