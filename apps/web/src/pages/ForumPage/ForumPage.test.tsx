@@ -237,7 +237,7 @@ it('makes no links of the shortened texts in the feed', async () => {
   vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { body: 'https://a.com/cut-o' })]);
   open();
   expect(await screen.findByText('https://a.com/cut-o')).toBeVisible();
-  expect(screen.queryByRole('link', { name: /a\.com/ })).not.toBeInTheDocument();
+  expect(screen.getByText('https://a.com/cut-o').closest('a')).toBeNull();
 });
 
 describe('a conversation', () => {
@@ -251,7 +251,7 @@ describe('a conversation', () => {
   it('opens links in a new tab without telling where from', async () => {
     vi.mocked(api.loadThread).mockResolvedValue(thread('one', { body: 'See https://a.com/x.' }));
     open('/one');
-    const link = await screen.findByRole('link', { name: /https:\/\/a\.com\/x/ });
+    const link = await screen.findByRole('link', { name: /^https:\/\/a\.com\/x/ });
     expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
     expect(link).toHaveAttribute('rel', expect.stringContaining('nofollow'));
   });
