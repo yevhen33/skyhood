@@ -40,6 +40,7 @@ export const ru: Messages = {
   },
 
   layout: {
+    back: 'Назад',
     skipToContent: 'Перейти к содержимому',
     mainNav: 'Основная навигация',
     footerNav: 'Навигация внизу страницы',

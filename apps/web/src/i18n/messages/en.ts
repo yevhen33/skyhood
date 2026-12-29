@@ -31,6 +31,7 @@ export const en = {
   },
 
   layout: {
+    back: 'Back',
     skipToContent: 'Skip to content',
     mainNav: 'Main',
     footerNav: 'Footer',

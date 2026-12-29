@@ -110,3 +110,20 @@ test('an unknown city id shows a not-found state', async ({ page }) => {
   await page.goto('/search/999');
   await expect(page.getByText(/couldn.t find|not found/i).first()).toBeVisible();
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('a city has a way back to where it was opened from', async ({ page }) => {
+    await page.goto('/about');
+    await page.goto('/search/703448');
+    const back = page.getByRole('banner').getByRole('link', { name: 'Back' });
+    // Opened from outside: to the search.
+    await back.click();
+    await expect(page).toHaveURL(/\/search$/);
+    await page.getByRole('link', { name: /Kyiv/ }).first().click();
+    await expect(page).toHaveURL(/\/search\/703448$/);
+    await back.click();
+    await expect(page).toHaveURL(/\/search$/);
+  });
+});
