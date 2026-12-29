@@ -11,6 +11,7 @@ import { SESSION_STORAGE_KEY } from '../../api/supabase';
 import { isAccountsEnabled } from '../../lib/accounts';
 import { experimentsEnabled } from '../../lib/experiments';
 import { isMonitoringEnabled } from '../../lib/monitoring';
+import { HIDDEN_ALERT_CITIES_STORAGE_KEY } from '../../lib/hiddenAlertCities';
 import { isPushEnabled, PUSH_STORAGE_KEY } from '../../lib/push';
 import { isVisitCounterEnabled } from '../../lib/visits';
 import { TextPage, TextSection as Section } from '../../components/TextPage/TextPage';
@@ -48,7 +49,12 @@ const STORED_KEYS: { key: string; purpose: keyof PageMessages['privacy']['stored
   { key: INSTALL_STORAGE_KEY, purpose: 'install' },
   { key: PLACES_STORAGE_KEY, purpose: 'places' },
   { key: QUERY_CACHE_STORAGE_KEY, purpose: 'queryCache' },
-  ...(isPushEnabled() ? [{ key: PUSH_STORAGE_KEY, purpose: 'push' } as const] : [])
+  ...(isPushEnabled()
+    ? [
+        { key: PUSH_STORAGE_KEY, purpose: 'push' } as const,
+        { key: HIDDEN_ALERT_CITIES_STORAGE_KEY, purpose: 'alertCities' } as const
+      ]
+    : [])
 ];
 
 interface ExternalLinkProps {

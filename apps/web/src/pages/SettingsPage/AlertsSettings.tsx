@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useAlerts';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { hiddenAlertCities, saveHiddenAlertCities } from '../../lib/hiddenAlertCities';
 import { isPushEnabled, PushRefusedError } from '../../lib/push';
 import { useInstallStore } from '../../pwa/install';
 import { InstallSteps } from '../../pwa/InstallSteps';
@@ -221,12 +222,22 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
             aria-disabled={isBusy || undefined}
             onChange={() => {
               if (isBusy) return;
-              if (settings) turnOff.mutate(undefined);
-              else {
+              if (settings) {
+                // Those that get warnings now come back with them, also after a deletion that failed.
+                const { places } = settings;
+                saveHiddenAlertCities(
+                  hiddenAlertCities().filter(id => !places.some(place => place.id === id))
+                );
+                turnOff.mutate(undefined);
+              } else {
+                const hidden = hiddenAlertCities();
                 turnOn.mutate({
                   ...DEFAULTS,
                   ...reader,
-                  places: favorites.slice(0, MAX_ALERT_PLACES).map(toCity)
+                  places: favorites
+                    .filter(({ id }) => !hidden.includes(id))
+                    .slice(0, MAX_ALERT_PLACES)
+                    .map(toCity)
                 });
               }
             }}

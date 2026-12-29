@@ -316,6 +316,9 @@ export const enPages = {
       noKinds: 'Nothing chosen: no warnings will come',
       placesTitle: 'Cities',
       placesHint: (count: number) => `Up to ${count} cities.`,
+      swipeHint: 'Swipe a city to the left to delete it.',
+      remove: 'Delete',
+      removeCity: (city: string) => `Delete ${city}`,
       noPlaces: 'Choose at least one city',
       search: 'Find another city',
       searching: 'Searching…',
@@ -654,6 +657,7 @@ export const enPages = {
       locationAllowed: 'whether you have allowed access to your location before',
       places: 'your favorite and recently viewed cities',
       push: 'the address for weather warnings and the account they belong to, while they are on in this browser',
+      alertCities: 'the cities you deleted from the list for weather warnings',
       queryCache:
         'the last forecasts, air-quality data and news you viewed and, if you allowed it, your approximate location with the name of the place (up to 24 hours), so they open instantly and offline'
     },

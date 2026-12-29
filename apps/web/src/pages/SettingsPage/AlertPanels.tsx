@@ -7,15 +7,18 @@ import { Icon, type IconName } from '../../components/Icon/Icon';
 import { usePlaceSearch } from '../../hooks/queries';
 import type { AlertsChange } from '../../hooks/useAlerts';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { formatPlaceSubtitle, formatTemperature } from '../../lib/format';
+import { hiddenAlertCities, saveHiddenAlertCities } from '../../lib/hiddenAlertCities';
 import { formatWindSpeed, fromCelsius, fromMetresPerSecond } from '../../lib/units';
 import { ALERT_KINDS, HEAT, type AlertKind } from '../../lib/weatherAlerts';
 import { STRONG_GUSTS } from '../../lib/weatherLimits';
 import { useSavedPlaces } from '../../store/placesStore';
 import { useUnitsStore } from '../../store/unitsStore';
-import { SwitchRow } from './SwitchRow';
+import { SwipeRow } from './SwipeRow';
+import { SwitchLine, SwitchRow } from './SwitchRow';
 
 interface PanelProps {
   settings: AlertSettings;
@@ -160,8 +163,12 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     const saved = [...favorites, ...recents];
     // The saved copy also has the region and the country.
     const current = settings.places.map(place => saved.find(({ id }) => id === place.id) ?? place);
-    return uniqueCities([...current, ...saved]);
+    const hidden = hiddenAlertCities();
+    return uniqueCities([...current, ...saved.filter(({ id }) => !hidden.includes(id))]);
   });
+  const [openId, setOpenId] = useState<number | null>(null);
+  const hasMouse = useMediaQuery('(hover: hover)');
+  const [removed, setRemoved] = useState<readonly number[]>([]);
   const chosen = new Set(settings.places.map(place => place.id));
   const isFull = settings.places.length >= MAX_ALERT_PLACES;
 
@@ -172,33 +179,76 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     });
   };
 
-  const list = cities.length > 0 && (
-    <ul className="divide-y divide-border">
-      {cities.map(city => (
-        <SwitchRow
+  // Also one that comes back because its deletion wasn't saved: it still gets warnings.
+  const shown: City[] = [
+    ...cities.filter(({ id }) => chosen.has(id) || !removed.includes(id)),
+    ...settings.places.filter(place => !cities.some(({ id }) => id === place.id))
+  ];
+
+  /** Also one that another device has added since this window was opened. */
+  const list = (city: City) =>
+    setCities(current => (current.some(({ id }) => id === city.id) ? current : [...current, city]));
+
+  const remove = (city: City) => {
+    list(city);
+    const hidden = [...hiddenAlertCities(), city.id];
+    // Only those that would be offered again, so that the list of ids doesn't grow for ever.
+    saveHiddenAlertCities(
+      [...new Set([...favorites, ...recents].map(({ id }) => id))].filter(id => hidden.includes(id))
+    );
+    if (chosen.has(city.id)) choose(city, false);
+  };
+  /** Whoever picks a city or turns its switch wants it in the list. */
+  const keep = (city: City) => {
+    list(city);
+    setRemoved(current => current.filter(id => id !== city.id));
+    saveHiddenAlertCities(hiddenAlertCities().filter(id => id !== city.id));
+  };
+
+  const rows = shown.length > 0 && (
+    // Up to the edges of the window, where the rows slide away.
+    <ul className="-mx-6 divide-y divide-border">
+      {shown.map(city => (
+        <SwipeRow
           key={city.id}
-          icon="location"
-          title={city.name}
-          hint={formatPlaceSubtitle(city)}
-          checked={chosen.has(city.id)}
-          disabled={isFull && !chosen.has(city.id)}
-          onChange={isOn => choose(city, isOn)}
-        />
+          deleteText={text.remove}
+          deleteLabel={text.removeCity(city.name)}
+          isOpen={openId === city.id}
+          onOpenChange={isOpen =>
+            setOpenId(current => (isOpen ? city.id : current === city.id ? null : current))
+          }
+          onDelete={() => remove(city)}
+          onGone={() => setRemoved(current => [...current, city.id])}>
+          <SwitchLine
+            icon="location"
+            title={city.name}
+            hint={formatPlaceSubtitle(city)}
+            checked={chosen.has(city.id)}
+            disabled={isFull && !chosen.has(city.id)}
+            onChange={isOn => {
+              keep(city);
+              choose(city, isOn);
+            }}
+          />
+        </SwipeRow>
       ))}
     </ul>
   );
 
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-text-secondary">{text.placesHint(MAX_ALERT_PLACES)}</p>
+      <p className="text-sm text-text-secondary">
+        {text.placesHint(MAX_ALERT_PLACES)}
+        {!hasMouse && shown.length > 0 && ` ${text.swipeHint}`}
+      </p>
       {/* The field stays above the list, so neither the results nor the keyboard move it. */}
       <CitySearch
         isFull={isFull}
         onPick={city => {
-          setCities(current => uniqueCities([...current, city]));
+          keep(city);
           choose(city, true);
         }}>
-        {list}
+        {rows}
       </CitySearch>
     </div>
   );
