@@ -259,6 +259,14 @@ export const enPages = {
     signIn: 'Continue with Google',
     signInFailed: 'You are not signed in. Please try again.',
     profileTitle: 'Profile',
+    settings: {
+      meta: {
+        title: 'Account settings',
+        description: 'Your avatar, notifications and privacy in Skyhood.'
+      },
+      title: 'Settings',
+      lead: 'Avatar, notifications, privacy and the account itself.'
+    },
     sections: 'Account sections',
     avatarTitle: 'Avatar',
     avatarPreview: 'Preview',
@@ -328,6 +336,11 @@ export const enPages = {
       unsupported: 'This browser does not support push notifications.',
       failed: "That didn't work. Please try again in a few minutes.",
       note: 'They are calculated from the forecast and can be late or missing. Not an official warning service.',
+      test: 'Send a test notification',
+      testSending: 'Sending…',
+      testTooSoon: 'One was sent just now. You can send another in 20 seconds.',
+      testSent:
+        'Sent. If nothing appears within a minute, check whether notifications from Skyhood are allowed in the settings of your device.',
       benefit: 'With an account, Skyhood can warn you about storms, strong wind, heat and frost.'
     },
     presence: {
@@ -364,7 +377,10 @@ export const enPages = {
     signInTitle: 'Sign-in',
     emailNote: 'Only you see this address.',
     signOut: 'Sign out',
-    accountMenu: 'Account menu',
+    signingOut: 'Signing out…',
+    signOutTitle: 'Sign out?',
+    signOutText:
+      'Your profile, friends and settings stay. Weather warnings stop coming to this device until you turn them on here again.',
     delete: 'Delete account',
     deleteZone: 'Deleting the account',
     deleteWhat: 'Your profile, friends and account settings are deleted at once.',
@@ -417,6 +433,10 @@ export const enPages = {
       report: 'Report',
       write: 'Message'
     },
+    inviteBefore: 'Or invite a friend with the link from ',
+    inviteLink: 'your profile',
+    find: 'Find a friend',
+    findCount: (count: number) => (count === 0 ? 'No friend with this name' : `Found: ${count}`),
     inviteTitle: 'Your invite link',
     inviteLabel: 'Send it to a friend: it opens your profile in their search',
     inviteNeedsUsername: 'Choose a username to get a link.',
@@ -502,7 +522,7 @@ export const enPages = {
     ],
     leavingTitle: 'Leaving',
     leaving: [
-      'You can delete your account on your profile page, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
+      'You can delete your account in your account settings, except while it is suspended or blocked, or while our moderators are looking at a report about it, so that their decision cannot be avoided by signing up again. Its data is deleted at once, as the privacy page describes.',
       'We may change or stop the app. If we have to close accounts, we will say so in the app in advance where we can.'
     ],
     changesTitle: 'Changes to these terms',
@@ -523,7 +543,7 @@ export const enPages = {
     title: 'Unsubscribe from news',
     lead: 'You will get no more news from Skyhood by email. Emails about your account itself, such as its deletion, still come.',
     noToken:
-      'This link has no unsubscribe key: open it from the email again, or turn the news off on the account page.',
+      'This link has no unsubscribe key: open it from the email again, or turn the news off in the account settings.',
     confirm: 'Unsubscribe',
     done: 'Done: no more news will come.',
     failed: "That didn't work. Check your connection and try again in a few minutes.",
@@ -583,15 +603,22 @@ export const enPages = {
       emailsAfter:
         ', which processes your address on our behalf and keeps a record of sent emails for a limited time, also after the account is deleted. We remember the language you first signed in with, to write in it.',
       newsletter:
-        'We send news about Skyhood only if you turn it on on the account page. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. Only the random key of your unsubscribe link stays until the account is deleted, so that the links in old emails keep working. If our staff delete your account, we keep your address for up to a day, to tell you.',
+        'We send news about Skyhood only if you turn it on in the account settings. Then we store that you agreed, when, in which language, and which news we sent you. Turning it off there, or with the link in any of these emails, deletes all of this, and no more news is sent. Only the random key of your unsubscribe link stays until the account is deleted, so that the links in old emails keep working. If our staff delete your account, we keep your address for up to a day, to tell you.',
       storageBefore: 'The data is kept in a database at ',
       storageAfter: ', which processes it on our behalf.',
       session: (key: string) =>
         `To keep you signed in, your browser stores a sign-in key (${key}). It is sent only to Supabase and to this site, and is removed when you sign out.`,
-      deletionBefore: 'You can delete the account on the ',
-      deletionLink: 'account page',
+      deletionBefore: 'You can delete the account in the ',
+      deletionLink: 'account settings',
       deletionAfter:
         '. Everything listed here is deleted at once; technical logs expire a little later. A suspended or blocked account can be deleted only after the restriction ends, and an account with an open report only after our moderators have decided on it.'
+    },
+    chat: {
+      title: 'Chat with friends',
+      messages:
+        'Messages and photos go encrypted straight from your browser to your friend’s. They don’t pass through our server and we never store them: they are gone when either of you ends the chat or closes the tab. The location and other hidden details are removed from a photo before it is sent. Your friend can still copy or photograph what they see.',
+      connection:
+        'To connect the two of you directly, your friend’s browser learns your IP address, and yours learns theirs. The request to chat and the connection details, with the IP addresses, go through our database provider (Supabase) and are deleted within about ten minutes. To find out your address from outside, your browser asks a public server of Google, which sees your IP address but not who you chat with.'
     },
     ownerTitle: 'Who is responsible',
     ownerBefore: 'Skyhood is run by ',

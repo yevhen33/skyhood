@@ -1,5 +1,12 @@
 import * as z from 'zod/mini';
-import { MAX_PHOTO_BYTES } from './image';
+import { isAllowedPhoto, MAX_PHOTO_BYTES } from './image';
+import {
+  codeStepSchema,
+  createCodeExchange,
+  type CodeExchange,
+  type Fingerprints,
+  type SafetyCode
+} from './safetyCode';
 
 /**
  * The protocol over the direct WebRTC data channel (#318, #321, part of #76). Everything here goes
@@ -20,6 +27,7 @@ const wireSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('typing') }),
   z.object({ t: z.literal('seen') }),
   z.object({ t: z.literal('bye') }),
+  codeStepSchema,
   z.object({ t: z.literal('photo'), mime: z.string(), size: z.number(), chunks: z.number() })
 ]);
 type Wire = z.output<typeof wireSchema>;
@@ -31,7 +39,16 @@ export interface ChatChannelHandlers {
   onSeen: () => void;
   onEnd: () => void;
   onPhoto: (photo: Blob) => void;
+  onCode: (code: SafetyCode) => void;
+  /** The other side can't prove that nobody is in the middle: the chat must not go on. */
+  onCodeBroken: () => void;
   onClose: () => void;
+}
+
+/** What the safety code needs to know about the connection. */
+export interface ChatPeer {
+  role: 'caller' | 'callee';
+  readFingerprints: () => Fingerprints | null;
 }
 
 export interface ChatChannel {
@@ -59,13 +76,38 @@ interface IncomingPhoto {
 
 export function openChatChannel(
   channel: RTCDataChannel,
-  handlers: ChatChannelHandlers
+  handlers: ChatChannelHandlers,
+  peer: ChatPeer
 ): ChatChannel {
   channel.binaryType = 'arraybuffer';
   let incoming: IncomingPhoto | null = null;
+  let exchange: CodeExchange | undefined;
 
   const sendJson = (data: Wire): void => {
     if (channel.readyState === 'open') channel.send(JSON.stringify(data));
+  };
+
+  const breakOff = (): void => {
+    channel.onmessage = null;
+    channel.onclose = null;
+    handlers.onCodeBroken();
+  };
+
+  const handleOpen = (): void => {
+    const fingerprints = peer.readFingerprints();
+    if (!fingerprints) {
+      breakOff();
+      return;
+    }
+    exchange ??= createCodeExchange({
+      role: peer.role,
+      fingerprints,
+      send: sendJson,
+      onCode: handlers.onCode,
+      onBroken: breakOff
+    });
+    handlers.onOpen();
+    exchange.start();
   };
 
   const handleText = (raw: string): void => {
@@ -90,9 +132,14 @@ export function openChatChannel(
       case 'bye':
         handlers.onEnd();
         break;
+      case 'code':
+        exchange?.receive(message.data);
+        break;
       case 'photo':
-        // Guard against an oversized or absurd header before buffering anything.
+        // Guard against an oversized or absurd header before buffering anything, and against a page or an
+        // SVG that would run as ours when the "photo" is opened in a new tab.
         if (
+          isAllowedPhoto(message.data.mime) &&
           message.data.size > 0 &&
           message.data.size <= MAX_PHOTO_BYTES &&
           message.data.chunks > 0 &&
@@ -122,14 +169,17 @@ export function openChatChannel(
     handlers.onPhoto(photo);
   };
 
-  channel.onopen = () => handlers.onOpen();
-  channel.onclose = () => handlers.onClose();
+  channel.onopen = handleOpen;
+  channel.onclose = () => {
+    exchange?.stop();
+    handlers.onClose();
+  };
   channel.onmessage = event => {
     if (typeof event.data === 'string') handleText(event.data);
     else if (event.data instanceof ArrayBuffer) handleChunk(event.data);
   };
   // The side that receives the channel may get it already open, with no "open" event to come.
-  if (channel.readyState === 'open') handlers.onOpen();
+  if (channel.readyState === 'open') handleOpen();
 
   // Wait until the send buffer drains below the threshold, so a photo can't overflow it. Resolves
   // on close too, so a peer leaving mid-transfer can't leave this (and the sending loop) hanging.
@@ -174,6 +224,7 @@ export function openChatChannel(
     },
     end: () => sendJson({ t: 'bye' }),
     close: () => {
+      exchange?.stop();
       channel.onmessage = null;
       channel.onopen = null;
       channel.onclose = null;

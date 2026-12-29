@@ -4,7 +4,9 @@ import {
   addPushDevice,
   AlertsError,
   loadAlerts,
+  removePushDevice,
   saveAlerts,
+  sendTestAlert,
   turnOffAlerts,
   type AlertReaderSettings,
   type AlertSettings,
@@ -14,6 +16,7 @@ import { getPlaceById } from '../api/openMeteo';
 import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import {
+  currentPushDevice,
   currentPushEndpoint,
   getPushSupport,
   hasPushMoved,
@@ -53,7 +56,7 @@ export function useAlerts(me: string) {
  * The names of these cities in the current language, by id; those that can't be looked up are left
  * out. Not among the queries for the weather: those stay in the browser after signing out.
  */
-export function useCityNames(ids: number[]): Record<number, string> | undefined {
+function useCityNames(ids: number[]): Record<number, string> | undefined {
   const language = useLanguage();
   const { data } = useQuery({
     queryKey: [...PEOPLE_QUERY_KEY, 'city-names', language, ids],
@@ -162,6 +165,52 @@ export function useSaveAlerts(me: string) {
   });
 }
 
+const READER_KEYS = ['language', 'temperatureUnit', 'windUnit', 'timeZone'] as const;
+const isSameReader = (one: AlertReaderSettings, two: AlertReaderSettings) =>
+  READER_KEYS.every(key => one[key] === two[key]);
+
+/**
+ * Keeps what the server writes with up to date: the language, the units, the time zone and the names
+ * of the cities may have changed since the last visit. `save` is shared with whoever shows its
+ * failure: after one, nothing is tried again.
+ */
+export function useSyncAlerts(
+  me: string,
+  canEdit: boolean,
+  { mutate: sync, failure }: ReturnType<typeof useSaveAlerts>
+): void {
+  const { data: alerts } = useAlerts(me);
+  const reader = useAlertReader();
+  const settings = alerts?.settings ?? null;
+  const hasSaveFailed = failure.error !== null;
+
+  const isOutdated = canEdit && settings !== null && !isSameReader(settings, reader);
+  const { language, temperatureUnit, windUnit, timeZone } = reader;
+  useEffect(() => {
+    if (isOutdated && !hasSaveFailed) {
+      sync(() => ({ language, temperatureUnit, windUnit, timeZone }));
+    }
+  }, [isOutdated, hasSaveFailed, sync, language, temperatureUnit, windUnit, timeZone]);
+
+  // The names of the cities go into the warnings, so they follow the language as well.
+  const cities = (canEdit && settings?.places) || [];
+  const names = useCityNames(cities.map(city => city.id));
+  // A string, so that the effect runs only when a name differs.
+  const renamed = JSON.stringify(
+    cities.flatMap(({ id, name }) => {
+      const current = names?.[id];
+      return current && current !== name ? [[id, current]] : [];
+    })
+  );
+  useEffect(() => {
+    const newNames = new Map(JSON.parse(renamed) as [number, string][]);
+    if (newNames.size === 0 || hasSaveFailed) return;
+    sync(({ places }) => ({
+      places: places.map(place => ({ ...place, name: newNames.get(place.id) ?? place.name }))
+    }));
+  }, [renamed, hasSaveFailed, sync]);
+}
+
 async function connectThisBrowser(me: string): Promise<void> {
   const device = await subscribeToPush();
   await addPushDevice(device);
@@ -183,6 +232,37 @@ export function useTurnOnAlerts(me: string) {
 /** Adds this browser to the ones that get the warnings. */
 export function useConnectAlerts(me: string) {
   return useAlertsMutation<undefined>(me, { run: () => connectThisBrowser(me) });
+}
+
+/** To see that the warnings reach this browser, without waiting for a storm. */
+export function useTestAlert(me: string) {
+  const language = useLanguage();
+  const queryClient = useQueryClient();
+  return useMutation({
+    // Offline it fails at once. By default it would wait, and the notification would come much later.
+    networkMode: 'always',
+    mutationFn: async () => {
+      const device = await currentPushDevice();
+      if (!device) throw new AlertsError(404, 'This browser gets no warnings');
+      try {
+        await sendTestAlert(device, language);
+      } catch (error) {
+        // The push service doesn't know this address any more: only a new one helps.
+        if (error instanceof AlertsError && error.status === 410) {
+          await removePushDevice(device.endpoint);
+          await unsubscribeFromPush();
+        }
+        throw error;
+      }
+    },
+    onError: async error => {
+      reportError('Failed to send a test notification', error);
+      // The card then offers to turn the warnings on here again.
+      if (error instanceof AlertsError && [404, 410].includes(error.status)) {
+        await queryClient.invalidateQueries({ queryKey: alertsKey(me) });
+      }
+    }
+  });
 }
 
 export function useTurnOffAlerts(me: string) {

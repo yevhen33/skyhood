@@ -1,19 +1,20 @@
-import { useEffect, useId, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { Button, CARD, classNames, Dialog, FOCUS_RING, Switch } from '@skyhood/ui';
 import {
+  AlertsError,
   MAX_ALERT_PLACES,
   type AlertCity,
-  type AlertReaderSettings,
   type AlertSettings
 } from '../../api/alerts';
 import { Icon, type IconName } from '../../components/Icon/Icon';
 import {
   useAlertReader,
   useAlerts,
-  useCityNames,
   useConnectAlerts,
   usePushSupport,
   useSaveAlerts,
+  useSyncAlerts,
+  useTestAlert,
   useTurnOffAlerts,
   useTurnOnAlerts,
   type AlertsChange
@@ -39,10 +40,6 @@ const toCity = ({ id, name, latitude, longitude }: SavedPlace): AlertCity => ({
   latitude,
   longitude
 });
-
-const READER_KEYS = ['language', 'temperatureUnit', 'windUnit', 'timeZone'] as const;
-const isSameReader = (one: AlertReaderSettings, two: AlertReaderSettings) =>
-  READER_KEYS.every(key => one[key] === two[key]);
 
 type Panel = 'kinds' | 'places' | 'quiet';
 
@@ -159,6 +156,27 @@ interface AlertsSettingsProps {
   canEdit: boolean;
 }
 
+/** Apart from the card, so that its message goes away together with the warnings. */
+function TestAlert({ me }: Pick<AlertsSettingsProps, 'me'>): ReactElement {
+  const text = usePageT().account.alerts;
+  const { mutate, isPending, isSuccess, error } = useTestAlert(me);
+  const isTooSoon = error instanceof AlertsError && error.status === 429;
+
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Button variant="secondary" disabled={isPending} onClick={() => mutate()}>
+        {text.test}
+      </Button>
+      <p role="status" className="text-sm empty:sr-only">
+        {isPending && text.testSending}
+        {isSuccess && text.testSent}
+        {isTooSoon && text.testTooSoon}
+        {error && !isTooSoon && <span className="text-danger">{text.failed}</span>}
+      </p>
+    </div>
+  );
+}
+
 function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   const text = usePageT().account.alerts;
   const titleId = useId();
@@ -173,34 +191,8 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
   const support = usePushSupport(isInstalled);
   const settings = alerts?.settings ?? null;
 
-  // The language, the units or the time zone have changed since the last visit.
-  const { mutate: sync } = save;
+  useSyncAlerts(me, canEdit, save);
   const hasSaveFailed = save.failure.error !== null;
-  const isOutdated = canEdit && settings !== null && !isSameReader(settings, reader);
-  const { language, temperatureUnit, windUnit, timeZone } = reader;
-  useEffect(() => {
-    if (isOutdated && !hasSaveFailed) {
-      sync(() => ({ language, temperatureUnit, windUnit, timeZone }));
-    }
-  }, [isOutdated, hasSaveFailed, sync, language, temperatureUnit, windUnit, timeZone]);
-
-  // The names of the cities go into the warnings, so they follow the language as well.
-  const cities = (canEdit && settings?.places) || [];
-  const names = useCityNames(cities.map(city => city.id));
-  // A string, so that the effect runs only when a name differs.
-  const renamed = JSON.stringify(
-    cities.flatMap(({ id, name }) => {
-      const current = names?.[id];
-      return current && current !== name ? [[id, current]] : [];
-    })
-  );
-  useEffect(() => {
-    const newNames = new Map(JSON.parse(renamed) as [number, string][]);
-    if (newNames.size === 0 || hasSaveFailed) return;
-    sync(({ places }) => ({
-      places: places.map(place => ({ ...place, name: newNames.get(place.id) ?? place.name }))
-    }));
-  }, [renamed, hasSaveFailed, sync]);
 
   // Until it loads, or if it can't, the card waits: the rest of the account works without it.
   if (!alerts || (!settings && !canEdit)) return null;
@@ -261,6 +253,7 @@ function AlertsCard({ me, canEdit }: AlertsSettingsProps): ReactElement | null {
           </Button>
         </div>
       )}
+      {settings && canEdit && alerts.isHere && support === 'ready' && <TestAlert me={me} />}
       {support === 'install' && (
         <div className="grid gap-4 text-sm">
           <p>{text.install}</p>

@@ -82,6 +82,12 @@ function toDevice(subscription: PushSubscription): PushDevice {
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth };
 }
 
+/** This browser with its keys; null when it gets no warnings. */
+export async function currentPushDevice(): Promise<PushDevice | null> {
+  const subscription = await currentSubscription();
+  return subscription && toDevice(subscription);
+}
+
 /** Asks for the permission if needed, so it has to be called right after a click. */
 export async function subscribeToPush(): Promise<PushDevice> {
   const permission = await Notification.requestPermission();

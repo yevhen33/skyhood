@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Button, Dialog } from '@skyhood/ui';
+import { Button, Dialog, FULL_SCREEN_QUERY } from '@skyhood/ui';
 import { useQuery } from '@tanstack/react-query';
 import { signalPeer, watchChatInbox, type PeerSignal } from '../../api/chat';
 import { canRelay, loadIceServers } from '../../api/iceServers';
 import { loadConnections } from '../../api/people';
 import { watchSignedInUser } from '../../api/presence';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { PEOPLE_QUERY_KEY } from '../../hooks/usePeople';
 import { useT } from '../../i18n';
 import { personName } from '../../lib/peopleSchema';
@@ -14,6 +15,7 @@ import { useChatStore, type Outgoing } from '../../store/chatStore';
 import { useChatPrefsStore } from '../../store/chatPrefsStore';
 import { Icon } from '../Icon/Icon';
 import { ToastArea } from '../ToastArea/ToastArea';
+import { ChatActions } from './ChatActions';
 import { ChatBubble } from './ChatBubble';
 import { ChatConnection } from './ChatConnection';
 import { ChatWindow } from './ChatWindow';
@@ -125,19 +127,27 @@ export default function ChatInbox(): ReactElement | null {
         send: signal => void signalPeer(friend, signal),
         relayOnly,
         onStatus: setStatus,
-        onSafetyCode: setSafetyCode,
         // Wire the open data channel to the conversation (#318).
-        onChannel: channel =>
+        onChannel: (channel, readFingerprints) =>
           attachChannel(
-            openChatChannel(channel, {
-              onOpen: () => setStatus('connected'),
-              onText: receiveMessage,
-              onPhoto: receivePhoto,
-              onTyping: markPeerTyping,
-              onSeen: markSeen,
-              onEnd: closeConnected,
-              onClose: () => setStatus('closed')
-            })
+            openChatChannel(
+              channel,
+              {
+                onOpen: () => setStatus('connected'),
+                onText: receiveMessage,
+                onPhoto: receivePhoto,
+                onTyping: markPeerTyping,
+                onSeen: markSeen,
+                onCode: setSafetyCode,
+                onCodeBroken: () => {
+                  sessionRef.current?.close();
+                  setStatus('unverified');
+                },
+                onEnd: closeConnected,
+                onClose: () => setStatus('closed')
+              },
+              { role, readFingerprints }
+            )
           )
       });
       sessionRef.current = session;
@@ -208,6 +218,16 @@ export default function ChatInbox(): ReactElement | null {
     if (isBlocked && connectedWith !== null) endChatWith(connectedWith);
   }, [isBlocked, connectedWith, endChatWith]);
 
+  const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
+  const isTalking = status === 'connected' || status === 'reconnecting';
+  const actions = (
+    <ChatActions
+      safetyCode={safetyCode}
+      friendName={isPhone && connectedWith ? nameOf(connectedWith) : undefined}
+      onEnd={endChat}
+    />
+  );
+
   // The user's own ask runs out of time.
   useEffect(() => {
     if (outgoing?.status !== 'pending') return;
@@ -258,16 +278,20 @@ export default function ChatInbox(): ReactElement | null {
           open={!minimized}
           onClose={minimize}
           dismissible={false}
-          title={t.connected.title(nameOf(connectedWith))}
+          // Next to the buttons a phone has room for the name only.
+          title={
+            isPhone && isTalking ? nameOf(connectedWith) : t.connected.title(nameOf(connectedWith))
+          }
           closeLabel={t.window.minimize}
           closeIcon={<Icon name="chevron-down" />}
-          hasOwnScroll>
-          {status === 'connected' || status === 'reconnecting' ? (
+          hasOwnScroll
+          isFullScreenOnPhone
+          headerActions={isPhone && isTalking && actions}>
+          {isTalking ? (
             <ChatWindow
               friendName={nameOf(connectedWith)}
-              safetyCode={safetyCode}
+              actions={!isPhone && actions}
               reconnecting={status === 'reconnecting'}
-              onEnd={endChat}
             />
           ) : (
             <ChatConnection status={status} onClose={leaveUnconnected} />

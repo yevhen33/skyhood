@@ -188,6 +188,20 @@ select pg_temp.sign_in('e');
 select throws_ok($$ select public.set_presence('friends', null) $$, 'PT403', 'account_not_active',
   'a banned person cannot change it');
 
+-- Many friends: more than one Realtime connection takes, up to what the app opens connections for
+set local role postgres;
+insert into auth.users (id, email)
+select ('00000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid, 'many' || n || '@example.com'
+from generate_series(1, 300) n;
+insert into public.friendships (user_a, user_b)
+select least(pg_temp.id('9'), u.id), greatest(pg_temp.id('9'), u.id)
+from auth.users u where u.email like 'many%';
+set local role authenticated;
+select pg_temp.sign_in('9');
+select public.set_presence('friends', null);
+select results_eq($$ select count(*)::int from public.presence_friends() $$, array[290],
+  'many friends, for three connections');
+
 set local role postgres;
 set local role anon;
 select throws_ok($$ select * from public.presence_friends() $$, '42501', null, 'guests get nothing');

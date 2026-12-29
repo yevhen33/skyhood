@@ -1,4 +1,20 @@
-import { openChatChannel, MAX_MESSAGE_LENGTH } from './chatChannel';
+import {
+  MAX_MESSAGE_LENGTH,
+  openChatChannel as openWith,
+  type ChatChannelHandlers,
+  type ChatPeer
+} from './chatChannel';
+
+/** The side that waits, so that nothing about the safety code is sent unless a test is about it. */
+const callee: ChatPeer = {
+  role: 'callee',
+  readFingerprints: () => ({ caller: 'AA', callee: 'BB' })
+};
+const openChatChannel = (
+  channel: RTCDataChannel,
+  handlers: ChatChannelHandlers,
+  peer: ChatPeer = callee
+) => openWith(channel, handlers, peer);
 
 /** An RTCDataChannel reduced to what the protocol uses. */
 function fakeDataChannel(readyState: RTCDataChannelState = 'open') {
@@ -36,6 +52,8 @@ const handlers = () => ({
   onSeen: vi.fn(),
   onEnd: vi.fn(),
   onPhoto: vi.fn(),
+  onCode: vi.fn(),
+  onCodeBroken: vi.fn(),
   onClose: vi.fn()
 });
 
@@ -155,6 +173,15 @@ describe('openChatChannel', () => {
     expect(h.onPhoto).not.toHaveBeenCalled();
   });
 
+  it.each(['text/html', 'image/svg+xml', ''])('refuses a photo of the type "%s"', mime => {
+    const dc = fakeDataChannel();
+    const h = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, h);
+    dc.receive({ t: 'photo', mime, size: 1, chunks: 1 });
+    dc.receive(new Uint8Array([1]).buffer);
+    expect(h.onPhoto).not.toHaveBeenCalled();
+  });
+
   it('sends photos one after another, never mixed', async () => {
     const dc = fakeDataChannel();
     dc.bufferedAmount = 2 * 1024 * 1024;
@@ -189,5 +216,41 @@ describe('openChatChannel', () => {
     dc.receive({ t: 'photo', mime: 'image/png', size: 2, chunks: 1 });
     dc.receive(new ArrayBuffer(3));
     expect(h.onPhoto).not.toHaveBeenCalled();
+  });
+
+  it('agrees on the same safety code over the channel', async () => {
+    const [caller, waiting] = [fakeDataChannel(), fakeDataChannel()];
+    const [callerSees, waitingSees] = [handlers(), handlers()];
+    const pass = (to: ReturnType<typeof fakeDataChannel>) => (data: unknown) => {
+      to.receive(data);
+      return 0;
+    };
+    caller.send.mockImplementation(pass(waiting));
+    waiting.send.mockImplementation(pass(caller));
+    openChatChannel(waiting as unknown as RTCDataChannel, waitingSees);
+    openChatChannel(caller as unknown as RTCDataChannel, callerSees, { ...callee, role: 'caller' });
+    await vi.waitFor(() => {
+      expect(callerSees.onCode).toHaveBeenCalledOnce();
+      expect(waitingSees.onCode).toHaveBeenCalledOnce();
+    });
+    expect(callerSees.onCode.mock.calls).toEqual(waitingSees.onCode.mock.calls);
+  });
+
+  it('goes no further without fingerprints or with a broken exchange', async () => {
+    const h = handlers();
+    openChatChannel(fakeDataChannel() as unknown as RTCDataChannel, h, {
+      role: 'callee',
+      readFingerprints: () => null
+    });
+    expect(h.onCodeBroken).toHaveBeenCalledOnce();
+    expect(h.onOpen).not.toHaveBeenCalled();
+
+    const dc = fakeDataChannel();
+    const other = handlers();
+    openChatChannel(dc as unknown as RTCDataChannel, other);
+    dc.receive({ t: 'code', step: 'reveal', value: '0'.repeat(64) });
+    await vi.waitFor(() => expect(other.onCodeBroken).toHaveBeenCalledOnce());
+    dc.receive({ t: 'msg', text: 'hi' });
+    expect(other.onText).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { Avatar, Button, CARD, classNames, FOCUS_RING, Popover, TEXT_LINK } from '@skyhood/ui';
-import { ACCOUNT_PATH, type SignedIn } from '../../api/account';
+import { Avatar, Button, CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
+import { ACCOUNT_PATH, SETTINGS_PATH, type SignedIn } from '../../api/account';
 import { FRIENDS_PATH } from '../../api/people';
-import { useAccount, useSignIn, useSignOut } from '../../hooks/useAccount';
+import { useAccount, useSignIn } from '../../hooks/useAccount';
 import { useConnections } from '../../hooks/usePeople';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useLanguage } from '../../i18n';
@@ -13,6 +13,7 @@ import { ErrorState } from '../ErrorState/ErrorState';
 import { Icon } from '../Icon/Icon';
 import { Notice } from '../Notice/Notice';
 import { TextPage } from '../TextPage/TextPage';
+import { SignOutButton } from './SignOutButton';
 
 function SignIn({ signInFailed }: { signInFailed: boolean }): ReactElement {
   const text = usePageT().account;
@@ -81,7 +82,8 @@ function useSections(me: string) {
   const requests = data?.filter(person => person.relation === 'request_received').length ?? 0;
   return [
     { to: ACCOUNT_PATH, label: text.profileTitle, icon: 'user', badge: 0 },
-    { to: FRIENDS_PATH, label: text.friendsTitle, icon: 'users', badge: requests }
+    { to: FRIENDS_PATH, label: text.friendsTitle, icon: 'users', badge: requests },
+    { to: SETTINGS_PATH, label: text.settings.title, icon: 'settings', badge: 0 }
   ] as const;
 }
 
@@ -90,21 +92,13 @@ interface AccountSidebarProps {
   account: SignedIn;
 }
 
-/** Avatar, name and an account menu (Sign out) — in the desktop sidebar and atop the page on phones. */
+/** Avatar, name and "Sign out" — in the desktop sidebar and atop the page on phones. */
 interface AccountIdentityProps {
   account: SignedIn;
-  /** Where the menu opens: upward at the foot of the sidebar, downward at the top on phones. */
-  placement?: 'up' | 'down';
   className?: string;
 }
 
-function AccountIdentity({
-  account,
-  placement = 'up',
-  className
-}: AccountIdentityProps): ReactElement {
-  const text = usePageT().account;
-  const signOut = useSignOut();
+function AccountIdentity({ account, className }: AccountIdentityProps): ReactElement {
   const name = account.profile.display_name ?? account.profile.username ?? account.email;
   return (
     <div className={classNames('flex items-center gap-3', className)}>
@@ -115,16 +109,7 @@ function AccountIdentity({
           <span className="truncate text-text-secondary">@{account.profile.username}</span>
         )}
       </p>
-      <Popover
-        variant="icon"
-        placement={placement}
-        align="end"
-        label={text.accountMenu}
-        trigger={<Icon name="more" />}>
-        <Button variant="text" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          {text.signOut}
-        </Button>
-      </Popover>
+      <SignOutButton />
     </div>
   );
 }
@@ -152,7 +137,7 @@ function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
           ))}
         </ul>
       </nav>
-      <AccountIdentity account={account} placement="up" className="border-t border-border pt-4" />
+      <AccountIdentity account={account} className="border-t border-border pt-4" />
     </div>
   );
 }
@@ -171,7 +156,7 @@ function AccountTabBar({ me }: AccountTabBarProps): ReactElement {
       // The layout makes room for it under the footer.
       data-tab-bar
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] font-sans">
-      <ul className="mx-auto grid max-w-120 grid-cols-2">
+      <ul className="mx-auto grid max-w-120 grid-cols-3">
         {sections.map(section => (
           <li key={section.to}>
             <NavLink
@@ -217,7 +202,6 @@ export function AccountFrame({ title, lead, wide, children }: AccountFrameProps)
           {!isWide && (
             <AccountIdentity
               account={account}
-              placement="down"
               className="rounded-lg border border-border bg-card p-3"
             />
           )}

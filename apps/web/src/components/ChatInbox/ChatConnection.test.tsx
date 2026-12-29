@@ -9,7 +9,8 @@ afterEach(() => useChatPrefsStore.setState({ relayOnly: false }));
 it.each([
   ['connecting', 'Cancel'],
   ['failed', 'Close'],
-  ['closed', 'Close']
+  ['closed', 'Close'],
+  ['unverified', 'Close']
 ] as const)('can always be left (%s)', async (status, name) => {
   const onClose = vi.fn();
   renderWithProviders(<ChatConnection status={status} onClose={onClose} />);

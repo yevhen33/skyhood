@@ -9,6 +9,7 @@ interface EmailMessages {
     intro: string;
     profile: { link: string; text: string };
     friends: { link: string; text: string };
+    settings: { link: string; text: string };
     alerts: { link: string; text: string };
     why: string;
   };
@@ -42,12 +43,16 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Weather and news work as before. With an account you can also:',
       profile: {
         link: 'Set up your profile',
-        text: 'choose a username and an avatar, and who can see them'
+        text: 'choose a name and a username, and copy your invite link'
       },
-      friends: { link: 'Add friends', text: 'find them by username or send an invite link' },
+      friends: { link: 'Add friends', text: 'find them by username' },
+      settings: {
+        link: 'Open the settings',
+        text: 'choose an avatar and who can see your profile'
+      },
       alerts: {
         link: 'Turn on weather warnings',
-        text: 'storms, strong wind, heat and frost in your cities, on the account page'
+        text: 'storms, strong wind, heat and frost in your cities, in the account settings'
       },
       why: 'You got this email once, because someone signed in to Skyhood with this address. If it wasn’t you, check the security of your Google account.'
     },
@@ -82,7 +87,7 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       appeal: { link: 'Write to us', text: 'if you think the decision was wrong' },
       why: 'You got this email because it is about your Skyhood account.'
     },
-    newsWhy: 'You got this email because you turned on Skyhood news on your account page.',
+    newsWhy: 'You got this email because you turned on Skyhood news in your account settings.',
     unsubscribe: 'Unsubscribe',
     privacy: 'Privacy'
   },
@@ -93,15 +98,19 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Погода й новини працюють, як і раніше. А з акаунтом можна ще:',
       profile: {
         link: 'Заповнити профіль',
-        text: 'обрати ім’я користувача й аватар та вирішити, хто їх бачить'
+        text: 'обрати ім’я та ім’я користувача, скопіювати посилання-запрошення'
       },
       friends: {
         link: 'Додати друзів',
-        text: 'знайти їх за іменем користувача або надіслати запрошення'
+        text: 'знайти їх за іменем користувача'
+      },
+      settings: {
+        link: 'Відкрити налаштування',
+        text: 'обрати аватар і вирішити, хто бачить ваш профіль'
       },
       alerts: {
         link: 'Увімкнути попередження про погоду',
-        text: 'гроза, сильний вітер, спека й мороз у ваших містах, на сторінці акаунта'
+        text: 'гроза, сильний вітер, спека й мороз у ваших містах, у налаштуваннях акаунта'
       },
       why: 'Цей лист надходить один раз, бо хтось увійшов у Skyhood із цією адресою. Якщо це були не ви, перевірте безпеку свого акаунта Google.'
     },
@@ -136,7 +145,7 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       appeal: { link: 'Написати нам', text: 'якщо вважаєте рішення помилковим' },
       why: 'Цей лист надійшов, бо він стосується вашого акаунта Skyhood.'
     },
-    newsWhy: 'Цей лист надійшов, бо ви ввімкнули новини Skyhood на сторінці акаунта.',
+    newsWhy: 'Цей лист надійшов, бо ви ввімкнули новини Skyhood у налаштуваннях акаунта.',
     unsubscribe: 'Відписатися',
     privacy: 'Приватність'
   },
@@ -147,15 +156,19 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       intro: 'Погода и новости работают как раньше. А с аккаунтом можно ещё:',
       profile: {
         link: 'Заполнить профиль',
-        text: 'выбрать имя пользователя и аватар и решить, кто их видит'
+        text: 'выбрать имя и имя пользователя, скопировать ссылку-приглашение'
       },
       friends: {
         link: 'Добавить друзей',
-        text: 'найти их по имени пользователя или отправить приглашение'
+        text: 'найти их по имени пользователя'
+      },
+      settings: {
+        link: 'Открыть настройки',
+        text: 'выбрать аватар и решить, кто видит ваш профиль'
       },
       alerts: {
         link: 'Включить предупреждения о погоде',
-        text: 'гроза, сильный ветер, жара и мороз в ваших городах, на странице аккаунта'
+        text: 'гроза, сильный ветер, жара и мороз в ваших городах, в настройках аккаунта'
       },
       why: 'Это письмо приходит один раз, потому что кто-то вошёл в Skyhood с этим адресом. Если это были не вы, проверьте безопасность своего аккаунта Google.'
     },
@@ -190,7 +203,7 @@ export const EMAIL_MESSAGES: Record<Language, EmailMessages> = {
       appeal: { link: 'Написать нам', text: 'если считаете решение ошибочным' },
       why: 'Это письмо пришло, потому что оно касается вашего аккаунта Skyhood.'
     },
-    newsWhy: 'Это письмо пришло, потому что вы включили новости Skyhood на странице аккаунта.',
+    newsWhy: 'Это письмо пришло, потому что вы включили новости Skyhood в настройках аккаунта.',
     unsubscribe: 'Отписаться',
     privacy: 'Приватность'
   }

@@ -33,7 +33,7 @@ export default function UnsubscribePage(): ReactElement {
           {leave.isSuccess && text.done}
           {leave.isError && <span className="text-danger">{text.failed}</span>}
         </p>
-        <Link to="/account" className={TEXT_LINK}>
+        <Link to="/account/settings" className={TEXT_LINK}>
           {text.accountLink}
         </Link>
       </div>

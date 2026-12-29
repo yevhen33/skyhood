@@ -8,13 +8,14 @@ import {
   signOut,
   updateAvatar,
   updateProfile,
+  updateVisibility,
   type Account
 } from '../api/account';
 import { removePushDevice } from '../api/alerts';
 import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
 import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
-import type { ProfileFormValues } from '../lib/profileSchema';
+import type { ProfileFormValues, Visibility } from '../lib/profileSchema';
 import { ALERTS_QUERY_KEY, PEOPLE_QUERY_KEY } from './usePeople';
 
 // Not among the persisted queries (queryClient.ts): the profile is never written to the browser.
@@ -124,6 +125,17 @@ export function useUpdateAvatar(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (avatar: string | null) => updateAvatar(id, avatar),
+    onSuccess: profile =>
+      queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, account =>
+        account?.signedIn && account.id === id ? { ...account, profile } : account
+      )
+  });
+}
+
+export function useUpdateVisibility(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (visibility: Visibility) => updateVisibility(id, visibility),
     onSuccess: profile =>
       queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, account =>
         account?.signedIn && account.id === id ? { ...account, profile } : account

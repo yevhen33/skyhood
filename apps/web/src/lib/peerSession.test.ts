@@ -1,6 +1,9 @@
 import type { PeerSignal } from '../api/chat';
 import { startPeerSession } from './peerSession';
 
+const THEIR_OFFER = 'a=fingerprint:sha-256 AA:01';
+const THEIR_ANSWER = 'a=fingerprint:sha-256 AA:02';
+
 /** A WebRTC connection reduced to what peerSession uses. ICE is "complete" at once. */
 function fakeConnection() {
   const pc = {
@@ -52,13 +55,13 @@ describe('startPeerSession', () => {
     await flush();
 
     expect(pc.createDataChannel).toHaveBeenCalledWith('chat');
-    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' }, expect.any(Function));
     expect(send).toHaveBeenCalledWith({ kind: 'offer', sdp: 'local-offer' });
 
-    const answer: PeerSignal = { kind: 'answer', sdp: 'their-answer' };
+    const answer: PeerSignal = { kind: 'answer', sdp: THEIR_ANSWER };
     session.deliver(answer);
     await flush();
-    expect(pc.remote).toEqual({ type: 'answer', sdp: 'their-answer' });
+    expect(pc.remote).toEqual({ type: 'answer', sdp: THEIR_ANSWER });
   });
 
   it('as the callee, answers an offer and never makes its own offer', async () => {
@@ -75,9 +78,9 @@ describe('startPeerSession', () => {
     expect(send).not.toHaveBeenCalled();
     expect(pc.createDataChannel).not.toHaveBeenCalled();
 
-    session.deliver({ kind: 'offer', sdp: 'their-offer' });
+    session.deliver({ kind: 'offer', sdp: THEIR_OFFER });
     await flush();
-    expect(pc.remote).toEqual({ type: 'offer', sdp: 'their-offer' });
+    expect(pc.remote).toEqual({ type: 'offer', sdp: THEIR_OFFER });
     expect(send).toHaveBeenCalledWith({ kind: 'answer', sdp: 'local-answer' });
   });
 
@@ -92,7 +95,7 @@ describe('startPeerSession', () => {
       createConnection: () => pc as unknown as RTCPeerConnection
     });
     pc.ondatachannel?.({ channel: { label: 'chat' } });
-    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' });
+    expect(onChannel).toHaveBeenCalledWith({ label: 'chat' }, expect.any(Function));
   });
 
   it('reports connection status', () => {
@@ -119,26 +122,53 @@ describe('startPeerSession', () => {
     expect(onStatus).not.toHaveBeenCalled();
   });
 
-  it('reports a safety code once connected, from both fingerprints', async () => {
+  it('hands over the fingerprints of both ends, by role', async () => {
     const pc = fakeConnection();
     pc.createOffer = vi.fn(() =>
       Promise.resolve({ type: 'offer', sdp: 'a=fingerprint:sha-256 AA:BB' })
     );
-    const onSafetyCode = vi.fn();
+    let read: () => unknown = () => undefined;
     const session = startPeerSession({
       role: 'caller',
       send: vi.fn(),
       onStatus: vi.fn(),
-      onChannel: vi.fn(),
-      onSafetyCode,
+      onChannel: (_channel, readFingerprints) => {
+        read = readFingerprints;
+      },
       createConnection: () => pc as unknown as RTCPeerConnection
     });
     await flush();
+    expect(read()).toBeNull();
     session.deliver({ kind: 'answer', sdp: 'a=fingerprint:sha-256 CC:DD' });
     await flush();
-    pc.becomes('connected');
-    // The code is hashed asynchronously, so wait for the callback rather than a fixed number of ticks.
-    await vi.waitFor(() => expect(onSafetyCode).toHaveBeenCalledTimes(1));
-    expect(onSafetyCode.mock.calls[0]?.[0]).toMatch(/^\d{5} \d{5} \d{5}$/);
+    expect(read()).toEqual({ caller: 'AABB', callee: 'CCDD' });
+  });
+
+  it('takes only the first description, and none with a doubtful fingerprint', async () => {
+    const start = () => {
+      const pc = fakeConnection();
+      const onStatus = vi.fn();
+      const session = startPeerSession({
+        role: 'callee',
+        send: vi.fn(),
+        onStatus,
+        onChannel: vi.fn(),
+        createConnection: () => pc as unknown as RTCPeerConnection
+      });
+      return { pc, onStatus, session };
+    };
+    const good = start();
+    good.session.deliver({ kind: 'offer', sdp: THEIR_OFFER });
+    good.session.deliver({ kind: 'offer', sdp: 'a=fingerprint:sha-256 EE:EE' });
+    await flush();
+    expect(good.pc.setRemoteDescription).toHaveBeenCalledTimes(1);
+    expect(good.pc.remote?.sdp).toBe(THEIR_OFFER);
+    expect(good.onStatus).not.toHaveBeenCalled();
+
+    const bad = start();
+    bad.session.deliver({ kind: 'offer', sdp: `${THEIR_OFFER}\r\na=fingerprint:sha-256 EE:EE` });
+    await flush();
+    expect(bad.pc.setRemoteDescription).not.toHaveBeenCalled();
+    expect(bad.onStatus).toHaveBeenCalledWith('failed');
   });
 });

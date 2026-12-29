@@ -3,12 +3,9 @@ import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
 import { isRestricted } from '../../lib/accountRestriction';
-import { AccountActions } from './AccountActions';
-import { AlertsSettings } from './AlertsSettings';
-import { AvatarPicker } from './AvatarPicker';
-import { DeleteAccount } from './DeleteAccount';
-import { NewsletterSettings } from './NewsletterSettings';
-import { PresenceSettings } from './PresenceSettings';
+import { isPushEnabled } from '../../lib/push';
+import { AlertsSync } from './AlertsSync';
+import { InviteLink } from './InviteLink';
 import { ProfileForm } from './ProfileForm';
 
 export default function AccountPage(): ReactElement {
@@ -19,24 +16,14 @@ export default function AccountPage(): ReactElement {
     <AccountFrame title={text.title} lead={text.lead}>
       {account => (
         <>
-          <ProfileForm key={account.id} account={account} />
-          <AvatarPicker key={`${account.id}-avatar`} account={account} />
-          <AlertsSettings
-            key={`${account.id}-alerts`}
-            me={account.id}
-            canEdit={!isRestricted(account.access)}
-          />
-          {!isRestricted(account.access) && (
-            <PresenceSettings key={`${account.id}-presence`} account={account} />
+          {isPushEnabled() && !isRestricted(account.access) && (
+            <AlertsSync key={`${account.id}-alerts`} me={account.id} />
           )}
-          <NewsletterSettings
-            key={`${account.id}-newsletter`}
-            me={account.id}
-            canAgree={!isRestricted(account.access)}
+          <ProfileForm key={account.id} account={account} />
+          <InviteLink
+            key={`${account.id}-${account.profile.username}`}
+            username={account.profile.username}
           />
-          <AccountActions email={account.email} />
-          {/* The server refuses it too while the account is suspended or blocked. */}
-          {!isRestricted(account.access) && <DeleteAccount />}
         </>
       )}
     </AccountFrame>

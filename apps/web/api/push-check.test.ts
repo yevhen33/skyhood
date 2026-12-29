@@ -1,6 +1,6 @@
 import type * as WebPush from 'web-push';
 import { sendNotification, WebPushError } from 'web-push';
-import { POST } from './push-check';
+import { POST, PUT } from './push-check';
 
 vi.mock('web-push', async importOriginal => ({
   ...(await importOriginal<typeof WebPush>()),
@@ -314,4 +314,84 @@ it('reports a database that does not answer', async () => {
     vi.fn(() => Promise.resolve(new Response(null, { status: 500 })))
   );
   expect((await post()).status).toBe(502);
+});
+
+describe('a test notification', () => {
+  const { endpoint, p256dh, auth } = device(DEVICES[0] ?? '');
+  const own = { endpoint, p256dh, auth };
+  let minutes = 0;
+  // Each test a minute later: the limit remembers the person.
+  beforeEach(() => {
+    minutes += 1;
+    vi.setSystemTime(NOW + minutes * 60_000);
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+  });
+
+  function stubPerson(user = () => Response.json({ id: USER })) {
+    const fetchMock = vi.fn((input: string, _init?: RequestInit) =>
+      Promise.resolve(
+        input.endsWith('/auth/v1/user') ? user() : Response.json([{ endpoint: own.endpoint }])
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+  const put = (body: unknown = { ...own, language: 'uk' }, headers: object = {}) =>
+    PUT(
+      new Request('https://skyhood.example/api/push-check', {
+        method: 'PUT',
+        headers: {
+          Origin: 'https://skyhood.example',
+          Authorization: 'Bearer user-token',
+          ...headers
+        },
+        body: JSON.stringify(body)
+      })
+    );
+
+  it('goes to the device that asks, once in a while', async () => {
+    const fetchMock = stubPerson();
+    expect((await put()).status).toBe(204);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [subscription, payload] = send.mock.calls[0] ?? [];
+    expect(subscription?.endpoint).toBe(own.endpoint);
+    expect(JSON.parse(String(payload))).toMatchObject({ title: 'Пробне сповіщення', tag: 'test' });
+    // Only the caller's devices are looked at, and no address of a device is in the request.
+    const devices = String(fetchMock.mock.calls[1]?.[0]);
+    expect(devices).toContain(`user_id=eq.${USER}`);
+    expect(devices).not.toContain('fcm');
+    // As the person, not with the secret key: that one may not read the table.
+    const headers = new Headers(fetchMock.mock.calls[1]?.[1]?.headers);
+    expect(headers.get('Authorization')).toBe('Bearer user-token');
+    expect(headers.get('apikey')).toBe('publishable');
+
+    expect((await put()).status).toBe(429);
+    vi.setSystemTime(Date.now() + 20_000);
+    expect((await put()).status).toBe(204);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses other sites, guests, broken requests and devices of others', async () => {
+    const fetchMock = stubPerson(() => new Response(null, { status: 401 }));
+    expect((await put(undefined, { Origin: 'https://evil.example' })).status).toBe(403);
+    expect((await put(undefined, { Authorization: '' })).status).toBe(401);
+    expect((await put({ ...own, p256dh: 'x' })).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await put()).status).toBe(401);
+
+    stubPerson();
+    const other = await put({ ...own, endpoint: 'https://internal.example/x' });
+    expect(other.status).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('says when it was not sent', async () => {
+    stubPerson();
+    send.mockRejectedValueOnce(refusal(400));
+    expect((await put()).status).toBe(502);
+    // The next try needs no waiting: nothing came of the first one.
+    send.mockRejectedValueOnce(refusal(410));
+    expect((await put()).status).toBe(410);
+    expect((await put()).status).toBe(204);
+  });
 });

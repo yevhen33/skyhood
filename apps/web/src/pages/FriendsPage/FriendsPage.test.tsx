@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/people';
@@ -72,7 +72,7 @@ beforeEach(() => {
   vi.mocked(api.changeConnection).mockResolvedValue();
   vi.mocked(api.reportPerson).mockResolvedValue();
   vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([]);
-  vi.mocked(presenceApi.watchPresence).mockReturnValue(() => {});
+  vi.mocked(presenceApi.watchPresence).mockReturnValue({ update: () => {}, stop: () => {} });
   vi.mocked(accountApi.loadAccount).mockResolvedValue({
     signedIn: true,
     id: 'me',
@@ -142,15 +142,16 @@ describe('friends page', () => {
   it('shows which friends are online, watching only those it may', async () => {
     const ann = { id: 'ann', topic: 'presence:ann:0' };
     vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([ann]);
-    vi.mocked(presenceApi.watchPresence).mockImplementation((_friends, onChange) => {
+    const update = vi.fn();
+    vi.mocked(presenceApi.watchPresence).mockImplementation(onChange => {
       onChange(new Set(['ann']));
-      return () => {};
+      return { update, stop: () => {} };
     });
     await open();
     const friends = screen.getByRole('region', { name: 'Your friends' });
     expect(await within(friends).findByText('online')).toBeVisible();
     expect(within(friends).getAllByText('online')).toHaveLength(1);
-    expect(presenceApi.watchPresence).toHaveBeenCalledWith([ann], expect.any(Function));
+    expect(update).toHaveBeenCalledWith([ann]);
   });
 
   it('shows only the friends list when there is nobody', async () => {
@@ -223,32 +224,87 @@ describe('friends page', () => {
     expect(api.searchPeople).toHaveBeenCalledWith('new_one', expect.anything());
   });
 
-  it('shows the own invite link and copies it', async () => {
-    const writeText = vi.fn(async (_text: string) => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    await open();
-    const link = `${window.location.origin}/account/friends?add=me`;
-    expect(screen.getByRole('textbox', { name: /send it to a friend/i })).toHaveValue(link);
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByText('Copied')).toBeVisible();
-    expect(writeText).toHaveBeenCalledWith(link);
+  it('scrolls many friends inside the card, and finds one by name', async () => {
+    const many = Array.from({ length: 150 }, (_, index) => connection(`f${index}`, 'friend'));
+    vi.mocked(presenceApi.loadPresenceFriends).mockResolvedValue([{ id: 'f140', topic: 'x' }]);
+    let goOnline: (ids: string[]) => void = () => {};
+    vi.mocked(presenceApi.watchPresence).mockImplementation(onChange => {
+      goOnline = ids => act(() => onChange(new Set(ids)));
+      return { update: () => {}, stop: () => {} };
+    });
+    await open(many);
+    const friends = list('Your friends');
+    const names = () => friends.getAllByRole('listitem').map(row => row.textContent);
+    expect(names()).toHaveLength(150);
+    expect(friends.getByRole('list')).toHaveClass('overflow-y-auto');
+    // By name, with numbers in their order.
+    expect(names()[2]).toMatch(/^F2F2@f2/);
+    await waitFor(() => expect(presenceApi.watchPresence).toHaveBeenCalled());
+    goOnline(['f140']);
+    expect(names()[0]).toMatch(/F140.*online/);
 
-    writeText.mockRejectedValueOnce(new Error('denied'));
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByText(/select the link/i)).toBeVisible();
-    vi.unstubAllGlobals();
+    // Nobody moves while somebody is on a row.
+    const second = friends.getByRole('button', { name: 'More for F1' });
+    act(() => second.focus());
+    goOnline(['f140', 'f9']);
+    expect(names()[1]).toMatch(/F0/);
+    expect(second).toHaveFocus();
+    act(() => second.blur());
+    expect(names()[0]).toMatch(/F9.*online/);
+
+    // Safari doesn't focus a clicked button: an open menu holds the order too, until a touch elsewhere.
+    fireEvent.pointerDown(second);
+    fireEvent.click(second);
+    goOnline(['f140', 'f9', 'f3']);
+    expect(names()[0]).toMatch(/F9.*online/);
+    fireEvent.pointerDown(document.body);
+    expect(names()[0]).toMatch(/F3.*online/);
+
+    await userEvent.type(friends.getByRole('textbox', { name: 'Find a friend' }), '@F14');
+    expect(friends.getByRole('status')).toHaveTextContent('Found: 11');
+    expect(names()).toHaveLength(11);
+    await userEvent.type(friends.getByRole('textbox', { name: 'Find a friend' }), 'zz');
+    expect(friends.getByRole('status')).toHaveTextContent('No friend with this name');
+    await userEvent.clear(friends.getByRole('textbox', { name: 'Find a friend' }));
+
+    expect(names()).toHaveLength(150);
   });
 
-  it('asks for a username before giving a link', async () => {
-    vi.mocked(accountApi.loadAccount).mockResolvedValue({
-      signedIn: true,
-      id: 'me',
-      email: 'me@example.com',
-      profile: { username: null, display_name: 'Me', avatar: null, visibility: 'everyone' },
-      access: { status: 'active', suspended_until: null }
+  it('puts friends who come online first again after a friend was removed', async () => {
+    let goOnline: (ids: string[]) => void = () => {};
+    vi.mocked(presenceApi.watchPresence).mockImplementation(onChange => {
+      goOnline = ids => act(() => onChange(new Set(ids)));
+      return { update: () => {}, stop: () => {} };
     });
-    await open();
-    expect(screen.getByText(/choose a username to get a link/i)).toBeVisible();
+    const { queryClient } = await open([connection('ann', 'friend'), connection('fay', 'friend')]);
+    const names = () =>
+      list('Your friends')
+        .getAllByRole('listitem')
+        .map(row => row.textContent);
+    act(() => screen.getByRole('button', { name: 'More for ANN' }).focus());
+    vi.mocked(api.loadConnections).mockResolvedValue([
+      connection('bob', 'friend'),
+      connection('fay', 'friend')
+    ]);
+    // The row goes away together with the focus, and no blur event says so.
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(names()[0]).toMatch(/BOB/));
+    goOnline(['fay']);
+    expect(names()[0]).toMatch(/FAY/);
+  });
+
+  it('has nothing extra with a few friends', async () => {
+    await open(Array.from({ length: 10 }, (_, index) => connection(`f${index}`, 'friend')));
+    expect(screen.queryByRole('textbox', { name: 'Find a friend' })).not.toBeInTheDocument();
+    expect(list('Your friends').getByRole('list')).not.toHaveClass('overflow-y-auto');
+  });
+
+  it('leads to the invite link on the profile while there are no friends', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/account/friends' });
+    vi.mocked(api.loadConnections).mockResolvedValue([]);
+    const link = await screen.findByRole('link', { name: 'your profile' });
+    expect(link).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
   });
 
   it('ends the chat with a person at once when they are blocked', async () => {

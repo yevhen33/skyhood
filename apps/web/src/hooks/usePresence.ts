@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   loadOwnPresence,
@@ -6,8 +6,10 @@ import {
   savePresence,
   watchPresence,
   type OwnPresence,
-  type PresenceChoice
+  type PresenceChoice,
+  type PresenceWatch
 } from '../api/presence';
+import { useOnlineStatus } from './useOnlineStatus';
 import { PEOPLE_QUERY_KEY } from './usePeople';
 
 // Under the people key: signing out forgets them, and a change of friends refreshes them.
@@ -71,7 +73,9 @@ export function useSavePresence(me: string) {
 
 /** The friends online now, among those whose status the user may see. */
 export function useOnlineFriends(me: string): ReadonlySet<string> {
-  const isActive = usePageActive();
+  // Without a network everything would join again in one go once it is back.
+  const isPageActive = usePageActive();
+  const isActive = useOnlineStatus() && isPageActive;
   const friends = useQuery({
     queryKey: presenceFriendsKey(me),
     queryFn: loadPresenceFriends,
@@ -79,16 +83,23 @@ export function useOnlineFriends(me: string): ReadonlySet<string> {
     refetchOnWindowFocus: true
   });
   const [online, setOnline] = useState<ReadonlySet<string>>(() => new Set());
-  // The same array while nothing changed (structural sharing), so equal answers don't rejoin.
+  // The same array while nothing changed (structural sharing).
   const channels = friends.data;
+  const watchRef = useRef<PresenceWatch | null>(null);
 
   useEffect(() => {
-    if (!isActive || !channels || channels.length === 0) return;
-    const stop = watchPresence(channels, setOnline);
+    if (!isActive) return;
+    const watch = watchPresence(setOnline);
+    watchRef.current = watch;
     return () => {
-      stop();
+      watchRef.current = null;
+      watch.stop();
       setOnline(new Set());
     };
+  }, [isActive]);
+  // After the effect above, which starts the watch.
+  useEffect(() => {
+    if (channels) watchRef.current?.update(channels);
   }, [channels, isActive]);
 
   return online;
