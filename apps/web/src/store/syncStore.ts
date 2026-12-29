@@ -12,8 +12,6 @@ interface SyncState extends SyncBase {
   userId: string | null;
   /** On its way to the account. If the answer gets lost, a copy like this one is our own change. */
   pending: Pick<SyncBase, 'placeIds' | 'units'> | null;
-  /** The server refuses the changes of this device. Not stored. */
-  isRefused: boolean;
 }
 
 const OFF: SyncState = {
@@ -21,16 +19,20 @@ const OFF: SyncState = {
   copyId: null,
   placeIds: [],
   units: null,
-  pending: null,
-  isRefused: false
+  pending: null
 };
 
 export const useSyncStore = create<SyncState>()(
   persist(() => OFF, {
-    name: SYNC_STORAGE_KEY,
-    partialize: ({ isRefused: _isRefused, ...stored }) => stored
+    name: SYNC_STORAGE_KEY
   })
 );
+
+/**
+ * Whether the server refuses the changes of this device. Apart from the stored state: with a full
+ * storage, setting it there would fail as well.
+ */
+export const useSyncStatus = create<{ isRefused: boolean }>()(() => ({ isRefused: false }));
 
 export function forgetSync(): void {
   if (useSyncStore.getState().userId !== null) useSyncStore.setState(OFF);

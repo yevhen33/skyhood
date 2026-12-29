@@ -6,7 +6,7 @@ import { hasSameIds, hasSameUnits } from '../../lib/mergeSynced';
 import { reportError } from '../../lib/monitoring';
 import { syncNow } from '../../lib/sync';
 import { PLACES_STORAGE_KEY, usePlacesStore } from '../../store/placesStore';
-import { forgetSync, SYNC_STORAGE_KEY, useSyncStore } from '../../store/syncStore';
+import { forgetSync, SYNC_STORAGE_KEY, useSyncStatus, useSyncStore } from '../../store/syncStore';
 import { UNITS_STORAGE_KEY, useUnitsStore } from '../../store/unitsStore';
 
 /** Several changes in a row, such as moving a city up, are saved together. */
@@ -22,6 +22,9 @@ const STORES = new Map<string | null, { persist: { rehydrate: () => unknown } }>
   [SYNC_STORAGE_KEY, useSyncStore]
 ]);
 
+/** The tab where something changes also syncs it: only that one knows whether it can be undone. */
+let isFromOtherTab = false;
+
 /** Syncs at the start, on coming back to the tab, and after every change here. Returns a stop. */
 function keepInSync(me: string): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,13 +38,13 @@ function keepInSync(me: string): () => void {
     // While a removed city can be put back, its place in the account stays free for it.
     if (usePlacesStore.getState().lastRemoved) return;
     syncNow(me).then(
-      () => useSyncStore.setState({ isRefused: false }),
+      () => useSyncStatus.setState({ isRefused: false }),
       (error: unknown) => {
         // Nothing is lost: the changes stay on this device.
         const status = error instanceof HttpError ? error.status : null;
         const isPassing = status !== null && PASSING_STATUSES.has(status);
         const isRefused = status !== null && status >= 400 && status < 500 && !isPassing;
-        useSyncStore.setState({ isRefused });
+        useSyncStatus.setState({ isRefused });
         // 403: a suspended account.
         if (!hasReported && !isPassing && status !== 403) {
           hasReported = true;
@@ -59,11 +62,12 @@ function keepInSync(me: string): () => void {
   const stopPlaces = usePlacesStore.subscribe(({ favorites, lastRemoved }, before) => {
     const ids = favorites.map(({ id }) => id);
     const idsBefore = before.favorites.map(({ id }) => id);
+    if (isFromOtherTab) return;
     const isUndoOver = before.lastRemoved !== null && lastRemoved === null;
     if (isUndoOver || !hasSameIds(ids, idsBefore)) schedule(SAVE_DELAY_MS);
   });
   const stopUnits = useUnitsStore.subscribe((units, before) => {
-    if (!hasSameUnits(units, before)) schedule(SAVE_DELAY_MS);
+    if (!isFromOtherTab && !hasSameUnits(units, before)) schedule(SAVE_DELAY_MS);
   });
   document.addEventListener('visibilitychange', run);
   window.addEventListener('online', run);
@@ -87,7 +91,12 @@ export default function SyncTracker(): null {
   // Also while the sync is off here: another tab may have just turned it on.
   useEffect(() => {
     const onStorage = ({ key }: StorageEvent): void => {
-      void STORES.get(key)?.persist.rehydrate();
+      isFromOtherTab = true;
+      try {
+        void STORES.get(key)?.persist.rehydrate();
+      } finally {
+        isFromOtherTab = false;
+      }
     };
     window.addEventListener('storage', onStorage);
     // What has changed before this tab began to listen.

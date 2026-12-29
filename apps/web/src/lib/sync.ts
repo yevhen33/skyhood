@@ -40,21 +40,22 @@ function findBase(copy: AccountCopy | null): Pick<SyncBase, 'placeIds' | 'units'
 }
 
 /**
- * Whether the list has reached the storage, which may be full. The base must not name a city that is
- * missing there: after a reload it would look removed here.
+ * The stored list is the true one. It is newer when another tab has just changed it, and older when
+ * the storage was full: a city that is missing there would look removed here after a reload.
  */
-function isStored(ids: number[]): boolean {
+function readStoredPlaces(): void {
   const entry = localStorage.getItem(PLACES_STORAGE_KEY);
-  if (entry === null) return ids.length === 0;
+  if (entry === null) return;
   const { state } = JSON.parse(entry) as { state?: unknown };
-  return hasSameIds(
-    ids,
-    sanitizePlaces(state).favorites.map(({ id }) => id)
-  );
+  const storedIds = sanitizePlaces(state).favorites.map(({ id }) => id);
+  if (!hasSameIds(storedIds, placeIdsOf(readDevice()))) void usePlacesStore.persist.rehydrate();
 }
 
+/** What a merge is about to change here, and what it found. */
+type OnMerge = (device: SyncedSettings, merged: SyncedSettings) => void;
+
 /** `isFirst`: the person has just turned it on here, so there may be no copy in the account yet. */
-async function sync(me: string, isFirst: boolean): Promise<void> {
+async function sync(me: string, isFirst: boolean, onMerge?: OnMerge): Promise<void> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const copy = await loadAccountCopy(me);
     if (!isFirst || attempt > 0) {
@@ -67,13 +68,18 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
       return;
     }
 
+    // Removed while the copy was loading. The place stays free until it can't be put back any more:
+    // then the tracker syncs again.
+    if (!isFirst && usePlacesStore.getState().lastRemoved) return;
+
+    readStoredPlaces();
     const base = findBase(copy);
     const device = readDevice();
     const merged = mergeSynced(base, device, copy);
+    onMerge?.(device, merged);
     // At once, before anything else can change them. The base comes last, and it is the copy as it is
     // now: whatever fails here or in saving, the next sync finds the same changes again.
-    const mergedIds = placeIdsOf(merged);
-    if (!hasSameIds(mergedIds, placeIdsOf(device)) || !isStored(mergedIds)) {
+    if (!hasSameIds(placeIdsOf(merged), placeIdsOf(device))) {
       usePlacesStore.setState({ favorites: merged.places });
     }
     if (!hasSameUnits(merged.units, device.units)) useUnitsStore.getState().setUnits(merged.units);
@@ -125,29 +131,28 @@ export function syncNow(me: string): Promise<void> {
   });
 }
 
-/** Takes back what came from the account, unless the person has changed something since. */
-function undoMerge(before: SyncedSettings): void {
-  const { placeIds, units } = useSyncStore.getState();
-  const now = readDevice();
-  const nowIds = placeIdsOf(now);
-  const beforeIds = placeIdsOf(before);
-  const isOnlyMerged =
-    beforeIds.every(id => nowIds.includes(id)) &&
-    nowIds.every(id => beforeIds.includes(id) || placeIds.includes(id));
-  if (isOnlyMerged && !hasSameIds(nowIds, beforeIds)) {
-    usePlacesStore.setState({ favorites: before.places });
-  }
-  if (units && hasSameUnits(now.units, units)) useUnitsStore.getState().setUnits(before.units);
-}
-
 export function turnOnSync(me: string): Promise<void> {
   return inTurn(async () => {
     const before = readDevice();
+    // What the merges have left here. Anything else is a change of the person, which stays.
+    let expected = before;
+    let hasOwnPlaces = false;
+    let hasOwnUnits = false;
+    const compare = (device: SyncedSettings): void => {
+      hasOwnPlaces ||= !hasSameIds(placeIdsOf(device), placeIdsOf(expected));
+      hasOwnUnits ||= !hasSameUnits(device.units, expected.units);
+    };
     try {
-      await sync(me, true);
+      await sync(me, true, (device, merged) => {
+        compare(device);
+        expected = merged;
+      });
     } catch (error) {
-      undoMerge(before);
+      compare(readDevice());
+      // First, as it makes room in a full storage.
       forgetSync();
+      if (!hasOwnPlaces) usePlacesStore.setState({ favorites: before.places });
+      if (!hasOwnUnits) useUnitsStore.getState().setUnits(before.units);
       throw error;
     }
   });

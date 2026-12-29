@@ -188,3 +188,50 @@ it('does not count a city that the full storage has refused as synced', async ()
   expect(useSyncStore.getState().placeIds).toEqual([1]);
   setItem.mockRestore();
 });
+
+it('takes a city that another tab has just added, instead of writing the old list over it', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  localStorage.setItem(
+    PLACES_STORAGE_KEY,
+    JSON.stringify({ state: { favorites: [place(1), place(2)], recents: [] }, version: 0 })
+  );
+  await syncNow('me');
+  expect(here()).toEqual([1, 2]);
+  expect(inAccount()).toEqual([1, 2]);
+});
+
+it('does not send a removal that can still be undone', async () => {
+  setHere(1, 2);
+  await turnOnSync('me');
+  vi.mocked(api.loadAccountCopy).mockImplementationOnce(async () => {
+    usePlacesStore.getState().removeFavorite(2);
+    return copy;
+  });
+  await syncNow('me');
+  expect(inAccount()).toEqual([1, 2]);
+  usePlacesStore.getState().dismissNotice();
+  await syncNow('me');
+  expect(inAccount()).toEqual([1]);
+});
+
+it('takes the cities back also when the storage is full', async () => {
+  store([1, 2]);
+  setHere(3);
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  await expect(turnOnSync('me')).rejects.toThrow('full');
+  setItem.mockRestore();
+  expect(here()).toEqual([3]);
+});
+
+it('keeps an order that was changed while turning it on failed', async () => {
+  setHere(1, 2);
+  vi.mocked(api.saveAccountCopy).mockImplementationOnce(async () => {
+    setHere(2, 1);
+    throw new api.SyncError(0, 'timeout');
+  });
+  await expect(turnOnSync('me')).rejects.toThrow('timeout');
+  expect(here()).toEqual([2, 1]);
+});

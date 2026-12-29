@@ -4,7 +4,7 @@ import { watchSignedInUser } from '../../api/presence';
 import { hasStoredSession } from '../../lib/accounts';
 import { syncNow } from '../../lib/sync';
 import { PLACES_STORAGE_KEY, usePlacesStore } from '../../store/placesStore';
-import { forgetSync, useSyncStore } from '../../store/syncStore';
+import { forgetSync, useSyncStatus, useSyncStore } from '../../store/syncStore';
 import SyncTracker from './SyncTracker';
 
 vi.mock('../../api/presence', () => ({ watchSignedInUser: vi.fn(() => () => {}) }));
@@ -86,7 +86,7 @@ it('stops asking when it is refused, and says so', async () => {
   render(<SyncTracker />);
   signIn('me');
   await act(async () => {});
-  expect(useSyncStore.getState().isRefused).toBe(true);
+  expect(useSyncStatus.getState().isRefused).toBe(true);
   act(() => vi.advanceTimersByTime(120_000));
   expect(syncNow).toHaveBeenCalledTimes(1);
 });
@@ -96,7 +96,21 @@ it('tries again after a failure that passes', async () => {
   render(<SyncTracker />);
   signIn('me');
   await act(async () => {});
-  expect(useSyncStore.getState().isRefused).toBe(false);
+  expect(useSyncStatus.getState().isRefused).toBe(false);
   act(() => vi.advanceTimersByTime(61_000));
   expect(syncNow).toHaveBeenCalledTimes(2);
+});
+
+it('leaves a change of another tab to that tab', () => {
+  render(<SyncTracker />);
+  signIn('me');
+  vi.mocked(syncNow).mockClear();
+  localStorage.setItem(
+    PLACES_STORAGE_KEY,
+    JSON.stringify({ state: { favorites: [{ ...kyiv, id: 9 }], recents: [] }, version: 0 })
+  );
+  act(() => void window.dispatchEvent(new StorageEvent('storage', { key: PLACES_STORAGE_KEY })));
+  act(() => vi.advanceTimersByTime(5000));
+  expect(usePlacesStore.getState().favorites).toHaveLength(1);
+  expect(syncNow).not.toHaveBeenCalled();
 });

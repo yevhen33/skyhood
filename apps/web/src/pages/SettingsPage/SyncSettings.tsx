@@ -7,7 +7,7 @@ import { usePageT } from '../../i18n/pages';
 import { reportError } from '../../lib/monitoring';
 import { turnOffSync, turnOnSync } from '../../lib/sync';
 import { MAX_FAVORITE_PLACES, usePlacesStore } from '../../store/placesStore';
-import { useSyncStore } from '../../store/syncStore';
+import { useSyncStatus, useSyncStore } from '../../store/syncStore';
 import { SwitchRow } from './SwitchRow';
 
 interface SyncSettingsProps {
@@ -21,7 +21,7 @@ export function SyncSettings({ me, canTurnOn }: SyncSettingsProps): ReactElement
   const text = usePageT().account;
   const titleId = useId();
   const isOn = useSyncStore(state => state.userId === me);
-  const isRefused = useSyncStore(state => state.isRefused);
+  const isRefused = useSyncStatus(state => state.isRefused);
   const extra = usePlacesStore(state => state.favorites.length - MAX_FAVORITE_PLACES);
   const queryClient = useQueryClient();
   // Under the people key: signing out forgets it.
