@@ -63,3 +63,17 @@ test.describe('in a Ukrainian browser', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
   });
 });
+
+// src/firstLoad.ts asks before the app has loaded, and the app picks the answers up.
+for (const path of ['/', '/search/703448', '/uk/search/703448']) {
+  test(`${path} asks for the city and its forecast only once`, async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (['/v1/get', '/v1/forecast'].includes(url.pathname)) asked.push(url.pathname);
+    });
+    await page.goto(path);
+    await expect(page.getByTestId('current-temp')).toBeVisible();
+    expect(asked).toEqual(path === '/' ? ['/v1/forecast'] : ['/v1/get', '/v1/forecast']);
+  });
+}

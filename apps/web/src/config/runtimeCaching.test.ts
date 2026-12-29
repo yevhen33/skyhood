@@ -1,5 +1,5 @@
-import { GEOCODING_GET_URL, GEOCODING_SEARCH_URL, REVERSE_GEOCODE_URL } from '../api/openMeteo';
-import { AIR_QUALITY_URL, FORECAST_URL } from '../lib/weatherUrls';
+import { GEOCODING_SEARCH_URL, REVERSE_GEOCODE_URL } from '../api/openMeteo';
+import { AIR_QUALITY_URL, FORECAST_URL, GEOCODING_GET_URL } from '../lib/weatherUrls';
 import { runtimeCaching } from './runtimeCaching';
 
 const ORIGIN = 'https://weather.example';

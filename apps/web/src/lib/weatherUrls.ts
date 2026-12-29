@@ -3,10 +3,14 @@
 
 export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+export const GEOCODING_GET_URL = 'https://geocoding-api.open-meteo.com/v1/get';
 /** Our own server: the same answers, for well-known cities only. */
 export const CITY_WEATHER_PATH = '/api/city-preview';
 
 export const FORECAST_DAYS = 14;
+
+/** Longer than the service worker waits before it answers from its cache (runtimeCaching.ts). */
+export const REQUEST_TIMEOUT_MS = 12_000;
 
 const CURRENT_FIELDS = [
   'temperature_2m',
@@ -125,4 +129,16 @@ export function cityForecastPath(id: number, units: ForecastUnits): string {
 export function cityAirQualityPath(id: number): string {
   const params = { id: String(id), data: 'air-quality' };
   return `${CITY_WEATHER_PATH}?${new URLSearchParams(params).toString()}`;
+}
+
+export function buildUrl(base: string, params: Record<string, string | number | boolean>): string {
+  const url = new URL(base);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, String(value));
+  }
+  return url.toString();
+}
+
+export function placeUrl(id: number, language: string): string {
+  return buildUrl(GEOCODING_GET_URL, { id, language });
 }

@@ -83,6 +83,26 @@ function seoPlugin(): Plugin {
   };
 }
 
+/** Adds src/firstLoad.ts to the page. A second script in index.html would be bundled into the app. */
+function firstLoadPlugin(): Plugin {
+  return {
+    name: 'skyhood-first-load',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle }) {
+        const chunk = Object.values(bundle ?? {}).find(
+          file => file.type === 'chunk' && file.isEntry && file.name === 'firstLoad'
+        );
+        if (!chunk) throw new Error('The chunk of src/firstLoad.ts is missing');
+        const src = `/${chunk.fileName}`;
+        const attrs = { type: 'module', async: true, crossorigin: true, src };
+        return [{ tag: 'script', attrs, injectTo: 'head' }];
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   // .env files live in the repository root, shared by all apps.
   envDir: '../..',
@@ -95,6 +115,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     svgr(),
+    firstLoadPlugin(),
     seoPlugin(),
     devApiPlugin(),
     // `npm run analyze` writes an interactive treemap of the bundle to dist/stats.html.
@@ -192,6 +213,7 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     sourcemap: sentryAuthToken ? 'hidden' : false,
     rolldownOptions: {
+      input: { index: 'index.html', firstLoad: 'src/firstLoad.ts' },
       output: {
         // Named vendor chunks: readable build output, and app deploys don't bust their cache.
         codeSplitting: {
@@ -201,12 +223,18 @@ export default defineConfig(({ mode }) => ({
             { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
             { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/ },
             { name: 'forms', test: /node_modules[\\/](react-hook-form|@hookform)[\\/]/ },
+            // What src/firstLoad.ts shares with the app: in a file of the app it would wait for all of it.
+            {
+              name: 'start',
+              priority: 1,
+              test: /src[\\/](lib[\\/](firstRequests|unitDefaults|weatherUrls)|i18n[\\/]languages|config[\\/]languagePaths)\.ts|preload-helper/
+            },
             // Our code that every page starts with. Otherwise each module shared with a lazy page
             // becomes a file of its own, and a dozen tiny files cost a network round trip.
             {
               name: 'app',
               tags: ['$initial'],
-              test: /[\\/](apps[\\/]web|packages[\\/]ui)[\\/]src[\\/]/
+              test: /[\\/](apps[\\/]web|packages[\\/]ui)[\\/]src[\\/](?!firstLoad\.ts)/
             }
           ]
         }
