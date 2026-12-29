@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { onlineManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import * as api from '../../api/alerts';
 import { LANGUAGES } from '../../i18n/languages';
@@ -265,6 +265,34 @@ it('brings back a city whose deletion was not saved', async () => {
   await userEvent.click(back);
   expect(within(dialog).getByRole('switch', { name: 'City 1' })).not.toBeChecked();
   expect(hiddenAlertCities()).toEqual([]);
+});
+
+it('keeps a city from another device in the list when it is turned off', async () => {
+  open(settings({ places: [city(1)] }));
+  const dialog = await openRow(/Cities/);
+  vi.mocked(api.loadAlerts).mockResolvedValue({
+    settings: settings({ places: [1, 2].map(city) }),
+    endpoints: [device.endpoint]
+  });
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  const added = await within(dialog).findByRole('switch', { name: 'City 2' });
+  vi.mocked(api.loadAlerts).mockResolvedValue({
+    settings: settings({ places: [city(1)] }),
+    endpoints: [device.endpoint]
+  });
+  await userEvent.click(added);
+  await waitFor(() => expect(lastSaved()?.places).toEqual([city(1)]));
+  expect(within(dialog).getByRole('switch', { name: 'City 2' })).not.toBeChecked();
+  focusManager.setFocused(undefined);
+});
+
+it('forgets a deletion that was not saved when the warnings are turned off', async () => {
+  saveHiddenAlertCities([1, 2]);
+  open(settings({ places: [city(1)] }));
+  await userEvent.click(await mainSwitch());
+  await waitFor(() => expect(api.turnOffAlerts).toHaveBeenCalled());
+  expect(hiddenAlertCities()).toEqual([2]);
 });
 
 it('passes the focus over a city that cannot be turned on', async () => {

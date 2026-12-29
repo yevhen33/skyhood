@@ -185,7 +185,12 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     ...settings.places.filter(place => !cities.some(({ id }) => id === place.id))
   ];
 
+  /** Also one that another device has added since this window was opened. */
+  const list = (city: City) =>
+    setCities(current => (current.some(({ id }) => id === city.id) ? current : [...current, city]));
+
   const remove = (city: City) => {
+    list(city);
     const hidden = [...hiddenAlertCities(), city.id];
     // Only those that would be offered again, so that the list of ids doesn't grow for ever.
     saveHiddenAlertCities(
@@ -194,12 +199,13 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
     if (chosen.has(city.id)) choose(city, false);
   };
   /** Whoever picks a city or turns its switch wants it in the list. */
-  const keep = (id: number) => {
-    setRemoved(current => current.filter(other => other !== id));
-    saveHiddenAlertCities(hiddenAlertCities().filter(other => other !== id));
+  const keep = (city: City) => {
+    list(city);
+    setRemoved(current => current.filter(id => id !== city.id));
+    saveHiddenAlertCities(hiddenAlertCities().filter(id => id !== city.id));
   };
 
-  const list = shown.length > 0 && (
+  const rows = shown.length > 0 && (
     // Up to the edges of the window, where the rows slide away.
     <ul className="-mx-6 divide-y divide-border">
       {shown.map(city => (
@@ -220,7 +226,7 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
             checked={chosen.has(city.id)}
             disabled={isFull && !chosen.has(city.id)}
             onChange={isOn => {
-              keep(city.id);
+              keep(city);
               choose(city, isOn);
             }}
           />
@@ -239,11 +245,10 @@ export function AlertPlacesPanel({ settings, onChange }: PanelProps): ReactEleme
       <CitySearch
         isFull={isFull}
         onPick={city => {
-          setCities(current => uniqueCities([...current, city]));
-          keep(city.id);
+          keep(city);
           choose(city, true);
         }}>
-        {list}
+        {rows}
       </CitySearch>
     </div>
   );

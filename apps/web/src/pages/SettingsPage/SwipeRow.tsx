@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type ReactNode
 } from 'react';
+import { flushSync } from 'react-dom';
 import { IconButton } from '@skyhood/ui';
 import { Icon } from '../../components/Icon/Icon';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -97,10 +98,13 @@ export function SwipeRow({
     const duration = parseFloat(transitionDuration) * 1000;
     // Reduced motion leaves next to nothing of it.
     const finish = () => {
-      onGone();
+      // At once, or else the row would be back at its full height for a moment.
+      flushSync(() => {
+        onOpenChange(false);
+        onGone();
+      });
       // The list keeps the row if the deletion has failed by now.
       item.inert = false;
-      onOpenChange(false);
       settle(false);
     };
     if (!(duration > 1)) {
@@ -115,8 +119,7 @@ export function SwipeRow({
     });
     sliding.onfinish = () => {
       finish();
-      // After React has taken the row out, or else it would show up for a moment.
-      requestAnimationFrame(() => sliding.cancel());
+      sliding.cancel();
     };
   };
 
@@ -145,6 +148,11 @@ export function SwipeRow({
     const row = rowRef.current;
     const { clientX, clientY, pointerId, timeStamp } = event;
     if (!drag || !row || pointerId !== drag.pointerId) return;
+    // A mouse let go outside the row, before the row had started to follow it.
+    if (event.buttons === 0) {
+      dragRef.current = null;
+      return;
+    }
     if (!drag.hasStarted) {
       const moved = clientX - drag.startX;
       const movedDown = Math.abs(clientY - drag.startY);
