@@ -61,6 +61,12 @@ export function useAccount() {
   return account;
 }
 
+/** The person has read that the sign-in failed: the next page mustn't say it again. */
+export function useForgetSignInFailure(): () => void {
+  const queryClient = useQueryClient();
+  return () => queryClient.setQueryData<Account>(ACCOUNT_QUERY_KEY, SIGNED_OUT);
+}
+
 export function useSignIn() {
   return useMutation({ mutationFn: (path: string) => signInWithGoogle(path) });
 }

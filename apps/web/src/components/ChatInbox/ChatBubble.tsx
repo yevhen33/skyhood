@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router';
 import { FOCUS_RING } from '@skyhood/ui';
+import { isForumPath } from '../../config/forumPaths';
 import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { usePageT } from '../../i18n/pages';
 import { useChatStore } from '../../store/chatStore';
@@ -18,8 +19,9 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   const t = usePageT().chat;
   const messages = useChatStore(state => state.messages);
   const restore = useChatStore(state => state.restore);
-  // The account pages have their tabs at the bottom there (AccountFrame).
-  const isAboveTabs = useLocation().pathname.startsWith('/account');
+  // The account pages and the forum have their tabs at the bottom there (AccountFrame).
+  const { pathname } = useLocation();
+  const isAboveTabs = pathname.startsWith('/account') || isForumPath(pathname);
   const isWide = useMediaQuery(WIDE_QUERY);
 
   const lastIncoming = useMemo(() => {

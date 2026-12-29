@@ -1,6 +1,7 @@
 // Vercel Function: many bots don't run JS (link previews, most AI assistants), so for them vercel.json
-// rewrites /search/:id and /news in every language here, and this returns index.html with the title,
-// the description and the text of that page: the weather of the city, or the news with `page=news`.
+// rewrites /search/:id, /news and /forum in every language here, and this returns index.html with the
+// title, the description and the text of that page: the weather of the city, the news with `page=news`,
+// the forum with `page=forum`. `page=forum-sitemap` is /forum-sitemap.xml.
 // People never reach it: theirs is the static SPA.
 // With `data` it answers the app with a city's weather instead: see _cityWeather.ts.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
@@ -25,6 +26,8 @@ import type { Language } from '../src/i18n/languages.js';
 import type { Forecast } from '../src/api/types.js';
 import { isListedCity, loadCityForecast, nearbyLinks, weatherText } from './_cityPage.js';
 import { cityWeather } from './_cityWeather.js';
+import { forumList, forumSitemap, forumThread, isForumOpen, NoThreadError } from './_forumPage.js';
+import { FORUM_PATH, threadPath } from '../src/config/forumPaths.js';
 import { loadNews, newsText, PAGE_MESSAGES } from './_newsPage.js';
 import {
   isPlaceId,
@@ -129,9 +132,59 @@ async function newsPage(indexHtml: string, { origin }: URL, language: Language):
   return html(page, seconds, { staleSeconds: seconds });
 }
 
+/** Short, and no old copy: what was deleted or hidden has to be gone soon. */
+const FORUM_SECONDS = 5 * 60;
+const SITEMAP_SECONDS = 60 * 60;
+const THREAD_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+async function forumPage(indexHtml: string, url: URL, language: Language): Promise<Response> {
+  const { origin, searchParams } = url;
+  const id = searchParams.get('thread');
+  if (!isForumOpen() || (id !== null && !THREAD_ID.test(id)))
+    return html(indexHtml, FORUM_SECONDS, { status: 404, staleSeconds: 0 });
+  try {
+    const { title, description, content, data } =
+      id === null ? await forumList(language) : await forumThread(id, language, origin);
+    const path = id === null ? FORUM_PATH : threadPath(id);
+    const page = applyPageHead(applyBotText(indexHtml, content), {
+      language,
+      title: fullTitle(title),
+      description,
+      url: `${origin}${localizedPath(path, language)}`,
+      alternates: alternates(path, origin),
+      picture: { url: `${origin}${sharePicturePath(language)}`, alt: fullTitle(title) }
+    });
+    return html(data ? appendToHead(page, data) : page, FORUM_SECONDS, { staleSeconds: 0 });
+  } catch (error) {
+    if (error instanceof NoThreadError)
+      return html(indexHtml, FORUM_SECONDS, { status: 404, staleSeconds: 0 });
+    console.error('The forum for bots failed', error);
+    // Not a page without its text: a search engine would keep it. It asks again after a 503.
+    return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+}
+
+async function sitemap({ origin }: URL): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store' };
+  if (!isForumOpen()) return new Response('Not found', { status: 404, headers });
+  try {
+    return new Response(await forumSitemap(origin), {
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'Vercel-CDN-Cache-Control': `max-age=${SITEMAP_SECONDS}`
+      }
+    });
+  } catch (error) {
+    console.error('The sitemap of the forum failed', error);
+    return new Response('Unavailable', { status: 503, headers });
+  }
+}
+
 export async function GET(request: Request): Promise<Response> {
   const requestUrl = new URL(request.url);
   if (requestUrl.searchParams.has('data')) return cityWeather(requestUrl);
+  if (requestUrl.searchParams.get('page') === 'forum-sitemap') return sitemap(requestUrl);
   let indexHtml: string;
   try {
     const index = await fetch(new URL('/index.html', requestUrl.origin), {
@@ -149,6 +202,8 @@ export async function GET(request: Request): Promise<Response> {
   const language = linkLanguage(requestUrl.searchParams);
   if (requestUrl.searchParams.get('page') === 'news')
     return newsPage(indexHtml, requestUrl, language);
+  if (requestUrl.searchParams.get('page') === 'forum')
+    return forumPage(indexHtml, requestUrl, language);
 
   const id = requestUrl.searchParams.get('id') ?? '';
   if (!isPlaceId(id)) return html(indexHtml, 3600, { status: 404 });

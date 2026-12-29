@@ -44,8 +44,11 @@ select set_eq(
      where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
        and p.prorettype <> 'event_trigger'::regtype
        and has_function_privilege('anon', p.oid, 'execute') $$,
-  array['public_news_decisions()', 'private.public_news_decisions()'],
-  'guests can call only what the news page needs (#173)'
+  (select array_agg(prefix || name) from unnest(array['', 'private.']) prefix, unnest(array[
+    'public_news_decisions()', 'forum_feed(text,text,timestamp with time zone,uuid)', 'forum_thread(uuid)',
+    'forum_replies(uuid,timestamp with time zone,uuid)', 'forum_section_list()', 'forum_week()', 'forum_sitemap()'
+  ]) name),
+  'guests can call only what the news page (#173) and the public forum (#314) need'
 );
 select is_empty(
   $$ select p.oid::regprocedure from pg_proc p

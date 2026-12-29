@@ -7,6 +7,7 @@ export interface MenuCount {
 /** The badges of the menu; null for a count that could not be loaded. */
 export interface MenuCounts {
   reports: MenuCount | null;
+  sections: MenuCount | null;
   messages: MenuCount | null;
 }
 
@@ -21,14 +22,15 @@ function isMenuCount(value: unknown): value is MenuCount | null {
 
 function isMenuCounts(value: unknown): value is MenuCounts {
   if (typeof value !== 'object' || value === null) return false;
-  const { reports, messages } = value as Partial<Record<keyof MenuCounts, unknown>>;
-  return isMenuCount(reports) && isMenuCount(messages);
+  const { reports, sections, messages } = value as Partial<Record<keyof MenuCounts, unknown>>;
+  return isMenuCount(reports) && isMenuCount(sections) && isMenuCount(messages);
 }
 
 /** A count that could not be loaded keeps the number shown before. */
 export function mergeCounts(shown: MenuCounts, loaded: MenuCounts): MenuCounts {
   return {
     reports: loaded.reports ?? shown.reports,
+    sections: loaded.sections ?? shown.sections,
     messages: loaded.messages ?? shown.messages
   };
 }

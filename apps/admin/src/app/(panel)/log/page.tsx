@@ -157,7 +157,7 @@ export default async function ActionLogPage({ searchParams }: LogPageProps): Pro
                     <span aria-hidden="true" className="text-text-secondary lg:hidden">
                       →{' '}
                     </span>
-                    {row.action.endsWith('_news') ? (
+                    {!row.target && /_(news|section)$/.test(row.action) ? (
                       <span className="text-text-secondary">—</span>
                     ) : (
                       personLink(row.target)

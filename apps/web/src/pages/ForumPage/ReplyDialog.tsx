@@ -13,13 +13,21 @@ export type ReplyTarget =
 
 interface ReplyFormProps {
   thread: string;
+  isPublic: boolean;
   target: ReplyTarget;
   body: string;
   onChange: (body: string) => void;
   onSaved: () => void;
 }
 
-function ReplyForm({ thread, target, body, onChange, onSaved }: ReplyFormProps): ReactElement {
+function ReplyForm({
+  thread,
+  isPublic,
+  target,
+  body,
+  onChange,
+  onSaved
+}: ReplyFormProps): ReactElement {
   const t = usePageT();
   const text = t.forum;
   const save = useSaveReply(thread, onSaved);
@@ -42,6 +50,7 @@ function ReplyForm({ thread, target, body, onChange, onSaved }: ReplyFormProps):
         value={body}
         onChange={event => onChange(event.target.value)}
       />
+      {isPublic && <p className="text-sm text-text-secondary">{text.publicReply}</p>}
       <Button type="submit" disabled={!body.trim() || save.isPending}>
         {target.to === 'edit' ? text.save : text.send}
       </Button>
@@ -54,6 +63,8 @@ function ReplyForm({ thread, target, body, onChange, onSaved }: ReplyFormProps):
 
 interface ReplyDialogProps {
   thread: string;
+  /** Anyone can read the conversation, also without an account. */
+  isPublic: boolean;
   target: ReplyTarget | undefined;
   onClose: () => void;
   onSaved: (target: ReplyTarget) => void;
@@ -66,7 +77,13 @@ const draftKey = (target: ReplyTarget): string =>
  * A dialog, not a field on the page: on phones a field above the tab bar would end up behind the
  * keyboard.
  */
-export function ReplyDialog({ thread, target, onClose, onSaved }: ReplyDialogProps): ReactElement {
+export function ReplyDialog({
+  thread,
+  isPublic,
+  target,
+  onClose,
+  onSaved
+}: ReplyDialogProps): ReactElement {
   const t = usePageT();
   const text = t.forum;
   // Kept when the dialog is closed by accident: a tap beside it is enough.
@@ -90,6 +107,7 @@ export function ReplyDialog({ thread, target, onClose, onSaved }: ReplyDialogPro
         <ReplyForm
           key={draftKey(target)}
           thread={thread}
+          isPublic={isPublic}
           target={target}
           body={drafts[draftKey(target)] ?? (target.to === 'edit' ? target.reply.body : '')}
           onChange={body => setDraft(target, body)}

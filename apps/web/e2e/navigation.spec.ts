@@ -9,7 +9,7 @@ test('a new page starts at the top, with the header in view', async ({ page }) =
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
   // On phones About is in the footer, at the bottom of the scrolled page.
-  await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'About', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'About the app' })).toBeVisible();
 
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -21,7 +21,7 @@ test('on phones News is in the header and Home is not', async ({ page }) => {
   await page.goto('/privacy');
   const nav = page.getByRole('banner').getByRole('navigation');
   await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'About' })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'About', exact: true })).toBeHidden();
 
   await nav.getByRole('link', { name: 'News' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'World news' })).toBeVisible();

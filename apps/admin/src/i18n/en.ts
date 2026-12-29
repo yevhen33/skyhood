@@ -7,6 +7,7 @@ export const en = {
   nav: {
     overview: 'Overview',
     reports: 'Reports',
+    sections: 'Forum sections',
     users: 'Users',
     news: 'News',
     messages: 'Messages',
@@ -155,7 +156,12 @@ export const en = {
       hide_news: (title: string) => `Hid the news: ${title}`,
       unhide_news: (title: string) => `Brought the news back: ${title}`,
       pin_news: (title: string) => `Pinned the news: ${title}`,
-      unpin_news: (title: string) => `Unpinned the news: ${title}`
+      unpin_news: (title: string) => `Unpinned the news: ${title}`,
+      open_section: (title: string) => `Opened the section: ${title}`,
+      rename_section: (title: string) => `Renamed the section: ${title}`,
+      close_section: (title: string) => `Closed the section: ${title}`,
+      reopen_section: (title: string) => `Opened the section again: ${title}`,
+      decline_section: (title: string) => `Declined the section: ${title}`
     },
     roleTitle: 'Role',
     roleLead: 'Only admins change roles. A moderator cannot act on an admin.',
@@ -230,6 +236,43 @@ export const en = {
     signupsDay: (day: string, count: string) => `${day}: ${count}`,
     open: 'Open'
   },
+  forumSections: {
+    lead: 'People suggest sections, and an admin decides. A section appears on the forum once it is open.',
+    adminsOnly: 'Only admins decide about sections.',
+    tabsLabel: 'Sections by status',
+    tabs: { new: 'New', open: 'On the forum', declined: 'Declined' },
+    newCount: (count: number) =>
+      plural('en', count, { one: '1 new suggestion', other: `${count} new suggestions` }),
+    empty: { new: 'No new suggestions.', declined: 'Nothing was declined.' },
+    loadFailed: 'The sections did not load. Reload the page in a minute.',
+    same: (count: number) =>
+      plural('en', count, {
+        one: '1 more person asks for the same',
+        other: `${count} more people ask for the same`
+      }),
+    names: { en: 'Name in English', uk: 'Name in Ukrainian', ru: 'Name in Russian' },
+    answer: 'Answer to the author, if you decline',
+    answerHint: 'The author sees it among their conversations.',
+    answered: 'Answer',
+    open: 'Open the section',
+    decline: 'Decline',
+    threads: (count: number) =>
+      plural('en', count, { one: '1 conversation', other: `${count} conversations` }),
+    closed: 'Closed',
+    add: 'New section',
+    rename: 'Rename',
+    renameTitle: (name: string) => `Rename “${name}”`,
+    save: 'Save',
+    actions: { close: 'Close', reopen: 'Open again' },
+    confirm: {
+      close: (name: string) => `Close “${name}”?`,
+      reopen: (name: string) => `Open “${name}” again?`
+    },
+    effects: {
+      close: 'Nobody can start a conversation there any more. The ones it has stay readable.',
+      reopen: 'The section is on the forum again, and people can write there.'
+    }
+  },
   inbox: {
     lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
     adminsOnly: 'Only admins read messages: they contain email addresses.',
@@ -289,7 +332,12 @@ export const en = {
       hide_news: 'News hidden',
       unhide_news: 'News brought back',
       pin_news: 'News pinned',
-      unpin_news: 'News unpinned'
+      unpin_news: 'News unpinned',
+      open_section: 'Section opened',
+      rename_section: 'Section renamed',
+      close_section: 'Section closed',
+      reopen_section: 'Section opened again',
+      decline_section: 'Section declined'
     },
     columns: {
       when: 'When',
@@ -358,6 +406,10 @@ export const en = {
     invalid_newsletter: 'Fill in the subject and the text in every language.',
     test_first: 'First send yourself a test of exactly these texts and wait for all three emails.',
     no_subscribers: 'Nobody has turned the news on yet.',
+    invalid_section_names: 'A name in every language, from 2 to 40 characters.',
+    section_exists: 'There is already a section with one of these names.',
+    section_not_found: 'This section has changed. Reload the page.',
+    suggestion_not_found: 'This suggestion is already answered or taken back. Reload the page.',
     failed: 'That did not work. Try again in a minute.'
   }
 };

@@ -1,11 +1,12 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CARD, classNames, FOCUS_RING } from '@skyhood/ui';
-import { threadPath } from '../../api/forum';
 import type { CityWeather } from '../../api/openMeteo';
 import { Icon } from '../../components/Icon/Icon';
 import { CopyMessage } from '../../components/ShareButton/CopyMessage';
+import { threadPath } from '../../config/forumPaths';
 import { localizedPath } from '../../config/languagePaths';
+import { useSectionName } from '../../hooks/useForum';
 import { useShare } from '../../hooks/useShare';
 import { useLanguage, useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
@@ -78,6 +79,7 @@ export function ThreadCard({ thread, weather, isOpen, menu }: ThreadCardProps): 
   const t = useT();
   const text = usePageT().forum;
   const language = useLanguage();
+  const sectionNameOf = useSectionName();
   const path = threadPath(thread.id);
   const [copyState, share] = useShare(
     thread.title,
@@ -85,7 +87,7 @@ export function ThreadCard({ thread, weather, isOpen, menu }: ThreadCardProps): 
   );
   return (
     <article className={classNames(CARD, 'grid gap-3 p-4 md:p-6')}>
-      <AuthorLine content={thread} before={text.topics[thread.topic]}>
+      <AuthorLine content={thread} before={sectionNameOf(thread.topic)}>
         {/* On phones there is no room for it next to the name. */}
         <AudienceBadge audience={thread.audience} className="max-sm:hidden" />
         {menu}

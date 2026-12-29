@@ -8,6 +8,7 @@ export const uk: Messages = {
   nav: {
     overview: 'Огляд',
     reports: 'Скарги',
+    sections: 'Розділи форуму',
     users: 'Користувачі',
     news: 'Новини',
     messages: 'Повідомлення',
@@ -177,7 +178,12 @@ export const uk: Messages = {
       hide_news: (title: string) => `Новину сховано: ${title}`,
       unhide_news: (title: string) => `Новину повернуто: ${title}`,
       pin_news: (title: string) => `Новину закріплено: ${title}`,
-      unpin_news: (title: string) => `Новину відкріплено: ${title}`
+      unpin_news: (title: string) => `Новину відкріплено: ${title}`,
+      open_section: (title: string) => `Відкрито розділ: ${title}`,
+      rename_section: (title: string) => `Перейменовано розділ: ${title}`,
+      close_section: (title: string) => `Закрито розділ: ${title}`,
+      reopen_section: (title: string) => `Знову відкрито розділ: ${title}`,
+      decline_section: (title: string) => `Відхилено розділ: ${title}`
     },
     roleTitle: 'Роль',
     roleLead: 'Ролі змінюють лише адміни. Модератор не може діяти щодо адміна.',
@@ -252,6 +258,42 @@ export const uk: Messages = {
     signupsDay: (day: string, count: string) => `${day}: ${count}`,
     open: 'Відкрити'
   },
+  forumSections: {
+    lead: 'Люди пропонують розділи, а вирішує адміністратор. Розділ з’являється на форумі після відкриття.',
+    adminsOnly: 'Про розділи вирішують лише адміністратори.',
+    tabsLabel: 'Розділи за станом',
+    tabs: { new: 'Нові', open: 'На форумі', declined: 'Відхилені' },
+    newCount: (count: number) =>
+      plural('uk', count, {
+        one: `${count} нова пропозиція`,
+        few: `${count} нові пропозиції`,
+        other: `${count} нових пропозицій`
+      }),
+    empty: { new: 'Нових пропозицій немає.', declined: 'Відхилених немає.' },
+    loadFailed: 'Розділи не завантажилися. Перезавантажте сторінку за хвилину.',
+    same: (count: number) => `Просять про те саме: ще ${count}`,
+    names: { en: 'Назва англійською', uk: 'Назва українською', ru: 'Назва російською' },
+    answer: 'Відповідь автору, якщо відхиляєте',
+    answerHint: 'Автор побачить її серед своїх тем.',
+    answered: 'Відповідь',
+    open: 'Відкрити розділ',
+    decline: 'Відхилити',
+    threads: (count: number) => `Тем: ${count}`,
+    closed: 'Закрито',
+    add: 'Новий розділ',
+    rename: 'Перейменувати',
+    renameTitle: (name: string) => `Перейменувати «${name}»`,
+    save: 'Зберегти',
+    actions: { close: 'Закрити', reopen: 'Відкрити знову' },
+    confirm: {
+      close: (name: string) => `Закрити «${name}»?`,
+      reopen: (name: string) => `Знову відкрити «${name}»?`
+    },
+    effects: {
+      close: 'Почати там нову тему буде не можна. Наявні теми можна буде читати.',
+      reopen: 'Розділ знову буде на форумі, і в ньому можна буде писати.'
+    }
+  },
   inbox: {
     lead: 'Відгуки й ідеї з форм на сайті. Їх бачать лише адміни. Повідомлення видаляється через 90 днів після надходження, якщо його не зберегти.',
     adminsOnly: 'Повідомлення читають лише адміни: у них є адреси пошти.',
@@ -316,7 +358,12 @@ export const uk: Messages = {
       hide_news: 'Новину сховано',
       unhide_news: 'Новину повернуто',
       pin_news: 'Новину закріплено',
-      unpin_news: 'Новину відкріплено'
+      unpin_news: 'Новину відкріплено',
+      open_section: 'Розділ відкрито',
+      rename_section: 'Розділ перейменовано',
+      close_section: 'Розділ закрито',
+      reopen_section: 'Розділ знову відкрито',
+      decline_section: 'Розділ відхилено'
     },
     columns: {
       when: 'Коли',
@@ -388,6 +435,11 @@ export const uk: Messages = {
     invalid_newsletter: 'Заповніть тему й текст кожною мовою.',
     test_first: 'Спершу надішліть собі пробний лист саме з цими текстами й дочекайтеся всіх трьох.',
     no_subscribers: 'Новини ще ніхто не ввімкнув.',
+    invalid_section_names: 'Потрібна назва кожною мовою, від 2 до 40 символів.',
+    section_exists: 'Розділ з однією з цих назв уже є.',
+    section_not_found: 'Цей розділ змінився. Перезавантажте сторінку.',
+    suggestion_not_found:
+      'На цю пропозицію вже відповіли або її відкликали. Перезавантажте сторінку.',
     failed: 'Не вийшло. Спробуйте за хвилину.'
   }
 };

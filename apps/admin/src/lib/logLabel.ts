@@ -34,6 +34,11 @@ function actionLabel(entry: Entry, text: Messages): string {
     case 'unhide_news':
     case 'pin_news':
     case 'unpin_news':
+    case 'open_section':
+    case 'rename_section':
+    case 'close_section':
+    case 'reopen_section':
+    case 'decline_section':
       return log[entry.action](typeof details.title === 'string' ? details.title : '');
     case 'ban':
     case 'lift':

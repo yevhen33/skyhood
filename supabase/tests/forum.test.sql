@@ -43,7 +43,7 @@ select throws_ok($$ select public.add_forum_thread('travel', 'Nobody', 'text', '
   'PT400', 'invalid_guests', 'an invitation needs somebody');
 select throws_ok($$ select public.add_forum_thread('travel', '    ', 'text', 'everyone') $$, '23514', null, 'a title');
 select throws_ok($$ select public.add_forum_thread('travel', 'Title', E' \n ', 'everyone') $$, '23514', null, 'a text');
-select throws_ok($$ select public.add_forum_thread('politics', 'Title', 'text', 'everyone') $$, '23514', null, 'a known topic');
+select throws_ok($$ select public.add_forum_thread('politics', 'Title', 'text', 'everyone') $$, 'PT409', 'section_closed', 'a known section');
 select throws_ok($$ select public.add_forum_thread('travel', 'Title', 'text', 'everyone', '{}', '{"id": 1}') $$,
   '23514', null, 'a whole city or none');
 select throws_ok($$ select public.add_forum_thread('travel', E'\u200B\u200B\u200B\u2800', 'text', 'everyone') $$, '23514', null, 'a title one can see');
@@ -71,7 +71,7 @@ select is(public.report_forum_content('thread', pg_temp.thread('For b'), 'spam')
 select throws_ok($$ select * from public.forum_thread(gen_random_uuid()) $$, 'PT404', 'not_found', 'the same answer as for none');
 select pg_temp.sign_in('c');
 select results_eq($$ select title from public.forum_feed() $$, array['For everyone'], 'a stranger only the open one');
-select results_eq($$ select topic, threads from public.forum_topics() $$, $$ values ('weather', 1::bigint) $$, 'also in the numbers');
+select results_eq($$ select slug, threads from public.forum_section_list() $$, $$ values ('weather', 1::bigint), ('travel', 0), ('skyhood', 0) $$, 'also in the numbers');
 select is_empty($$ select title from public.forum_feed('friends') $$, 'nothing from friends');
 select throws_ok('select * from public.forum_threads', '42501', null, 'no way past the functions');
 select throws_ok('select * from public.forum_posts', '42501', null, 'for replies too');
@@ -156,7 +156,7 @@ select throws_ok($$ select public.hide_reported_content(pg_temp.id('a'), array[-
 -- Somebody reports another conversation while the moderator reads
 set local role postgres;
 insert into public.forum_threads (author_id, topic, title, body, audience)
-values (pg_temp.id('a'), 'garden', 'Not seen yet', 'text', 'everyone');
+values (pg_temp.id('a'), 'travel', 'Not seen yet', 'text', 'everyone');
 set local role authenticated;
 select pg_temp.sign_in('d');
 select is(public.report_forum_content('thread', pg_temp.thread('Not seen yet'), 'other'), 'reported', 'one more');
@@ -216,8 +216,8 @@ select results_eq($$ select body, parent_id from public.forum_replies(pg_temp.th
 
 -- Limits
 select pg_temp.sign_in('d');
-select lives_ok($$ select public.add_forum_thread('garden', 'Title ' || n, 'text', 'everyone') from generate_series(1, 5) n $$, 'five an hour');
-select throws_ok($$ select public.add_forum_thread('garden', 'Title 6', 'text', 'everyone') $$, 'PT429', null, 'not more');
+select lives_ok($$ select public.add_forum_thread('travel', 'Title ' || n, 'text', 'everyone') from generate_series(1, 5) n $$, 'five an hour');
+select throws_ok($$ select public.add_forum_thread('travel', 'Title 6', 'text', 'everyone') $$, 'PT429', null, 'not more');
 
 -- Pages
 set local role postgres;
@@ -230,9 +230,7 @@ select is((select count(*) from public.forum_feed('all', 'skyhood',
     (select last_activity_at from page_one where ordinality = 20), (select id from page_one where ordinality = 20)) n
   where n.id not in (select id from page_one)), 5::bigint, 'the rest on the next, also at the same moment');
 
--- Guests and deleted accounts
-set local role anon;
-select throws_ok('select * from public.forum_feed()', '42501', null, 'guests read nothing');
+-- Deleted accounts
 set local role postgres;
 delete from auth.users where id = pg_temp.id('a');
 select is_empty($$ select 1 from public.forum_threads where author_id = pg_temp.id('a') $$, 'the account takes its conversations along');

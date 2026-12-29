@@ -3,6 +3,7 @@ import { fetchMenuCounts, mergeCounts } from './menuCounts';
 
 const COUNTS = {
   reports: { count: 1, label: ', 1 new' },
+  sections: { count: 0, label: '' },
   messages: { count: 2, label: '2 new' }
 };
 const answer = (response: Response | Error) =>
@@ -33,8 +34,9 @@ describe('fetchMenuCounts', () => {
 describe('mergeCounts', () => {
   it('keeps the shown number only for the count that failed', () => {
     const messages = { count: 3, label: '3 new' };
-    expect(mergeCounts(COUNTS, { reports: null, messages })).toEqual({
+    expect(mergeCounts(COUNTS, { reports: null, sections: null, messages })).toEqual({
       reports: COUNTS.reports,
+      sections: COUNTS.sections,
       messages
     });
   });

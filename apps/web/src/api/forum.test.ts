@@ -7,10 +7,13 @@ import {
   loadFeed,
   loadReplies,
   loadThread,
-  loadTopicCounts,
+  loadSections,
+  loadSuggestions,
   loadWeek,
   reportContent,
-  setHeart
+  setHeart,
+  deleteSuggestion,
+  suggestSection
 } from './forum';
 import { getSupabase } from './supabase';
 
@@ -31,11 +34,11 @@ function mockRpc(data: unknown = null, error: { message: string } | null = null,
 describe('forum', () => {
   it('asks for a page after the last conversation', async () => {
     const rpc = mockRpc([]);
-    expect(await loadFeed('mine', 'garden', { time: 't', id: ID })).toEqual([]);
+    expect(await loadFeed('mine', 'travel', { time: 't', id: ID })).toEqual([]);
     await loadFeed('all', null, null);
     await loadReplies(ID, { time: 't', id: 'r' });
     expect(rpc.mock.calls).toEqual([
-      ['forum_feed', { scope: 'mine', only_topic: 'garden', before_time: 't', before_id: ID }],
+      ['forum_feed', { scope: 'mine', only_topic: 'travel', before_time: 't', before_id: ID }],
       ['forum_feed', { scope: 'all', only_topic: null, before_time: null, before_id: null }],
       ['forum_replies', { thread: ID, after_time: 't', after_id: 'r' }]
     ]);
@@ -52,9 +55,17 @@ describe('forum', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('counts topics and loads the week', async () => {
-    mockRpc([{ topic: 'garden', threads: 2 }]);
-    expect(await loadTopicCounts()).toEqual({ garden: 2 });
+  it('loads the sections and the week', async () => {
+    const section = {
+      slug: 'travel',
+      name_en: 'Travel',
+      name_uk: 'Подорожі',
+      name_ru: 'Путешествия',
+      closed: false,
+      threads: 2
+    };
+    mockRpc([section]);
+    expect(await loadSections()).toEqual([section]);
     const week = [{ id: ID, title: 'Title', replies: 3 }];
     mockRpc(week);
     expect(await loadWeek()).toEqual(week);
@@ -97,5 +108,26 @@ describe('forum', () => {
   ])('names the refusal %s', async (message, status, code) => {
     mockRpc(null, { message }, status);
     await expect(addReply(ID, null, 'Hi')).rejects.toMatchObject({ code });
+  });
+
+  it('suggests a section and takes it back', async () => {
+    const rpc = mockRpc();
+    await suggestSection('Parties', 'Where to go');
+    await deleteSuggestion(3);
+    expect(rpc.mock.calls).toEqual([
+      ['suggest_forum_section', { name: 'Parties', description: 'Where to go' }],
+      ['delete_forum_suggestion', { suggestion: 3 }]
+    ]);
+  });
+
+  it('loads only the own suggestions, also for an admin', async () => {
+    const eq = vi.fn(() => ({
+      order: () => ({ limit: async () => ({ data: [], error: null, status: 200 }) })
+    }));
+    vi.mocked(getSupabase).mockResolvedValue({
+      from: () => ({ select: () => ({ eq }) })
+    } as unknown as Awaited<ReturnType<typeof getSupabase>>);
+    expect(await loadSuggestions('me')).toEqual([]);
+    expect(eq).toHaveBeenCalledWith('author_id', 'me');
   });
 });

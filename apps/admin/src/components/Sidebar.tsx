@@ -24,6 +24,7 @@ import { useMenuCounts } from './useMenuCounts';
 const SECTIONS = [
   { href: '/', key: 'overview' },
   { href: '/reports', key: 'reports' },
+  { href: '/sections', key: 'sections' },
   { href: '/users', key: 'users' },
   { href: '/news', key: 'news' },
   { href: '/messages', key: 'messages' },
@@ -45,7 +46,8 @@ interface SidebarProps {
   theme: Theme;
 }
 
-const ADMIN_SECTIONS: readonly IconName[] = ['messages', 'newsletter'];
+const ADMIN_SECTIONS: readonly IconName[] = ['sections', 'messages', 'newsletter'];
+const COUNTED_SECTIONS = ['reports', 'sections', 'messages'] as const;
 
 const isCurrent = (path: string, href: string): boolean =>
   href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
@@ -81,8 +83,8 @@ export function Sidebar({ text, staff, counts, theme }: SidebarProps): ReactElem
           {SECTIONS.filter(
             section => !ADMIN_SECTIONS.includes(section.key) || staff.role === 'admin'
           ).map(section => {
-            const counted = section.key === 'reports' || section.key === 'messages';
-            const item = counted ? current[section.key] : null;
+            const counted = COUNTED_SECTIONS.find(key => key === section.key);
+            const item = counted ? current[counted] : null;
             const count = item?.count ?? 0;
             return (
               <li key={section.href}>

@@ -2,6 +2,7 @@
 
 import { faqItems } from './faq.ts';
 import { LISTED_CITIES, listedCityName, type ListedCity } from './cities.ts';
+import { FORUM_PATH } from './forumPaths.ts';
 import { alternates, localizedPath } from './languagePaths.ts';
 import {
   applyBotText,
@@ -86,6 +87,7 @@ function cityLinks(language: Language): string {
 /** What this build has: the texts promise nothing else. */
 export interface BuildFeatures {
   hasAccounts: boolean;
+  hasForum: boolean;
 }
 
 const paragraph = (text: string) => `<p>${escapeHtml(text)}</p>`;
@@ -113,13 +115,22 @@ function aboutText(language: Language, { hasAccounts }: BuildFeatures): string {
 }
 
 /** The home page shows the weather around its reader, which no bot has: here is what it can do. */
-export function homeText(language: Language): string {
+export function homeText(
+  language: Language,
+  { hasForum }: Pick<BuildFeatures, 'hasForum'>
+): string {
   const { title, description } = PAGE_TEXTS[language]['/'];
   const { lead, features } = PAGE_MESSAGES[language].about;
   const pages = STATIC_PATHS.filter(path => path !== '/').map(
     path =>
       `<li><a href="${localizedPath(path, language)}">${escapeHtml(PAGE_TEXTS[language][path].title)}</a></li>`
   );
+  if (hasForum) {
+    const { title } = PAGE_MESSAGES[language].forum.meta;
+    pages.push(
+      `<li><a href="${localizedPath(FORUM_PATH, language)}">${escapeHtml(title)}</a></li>`
+    );
+  }
   const cities = LISTED_CITIES.slice(0, HOME_CITIES).map(city => cityLink(city, language));
   return [
     `<h1>Skyhood: ${escapeHtml(title)}</h1>${paragraph(description)}${paragraph(lead)}`,
@@ -142,7 +153,7 @@ export function botPages(
   features: BuildFeatures
 ): { fileName: string; source: string }[] {
   const texts: Partial<Record<StaticPath, (language: Language) => string>> = {
-    '/': homeText,
+    '/': language => homeText(language, features),
     '/search': cityLinks,
     '/about': language => aboutText(language, features)
   };
@@ -193,9 +204,11 @@ export function resolveSiteUrl(env: Record<string, string | undefined>): string 
   return url.origin;
 }
 
-export function robotsTxt(siteUrl: string | undefined): string {
+export function robotsTxt(siteUrl: string | undefined, hasForum = false): string {
   const lines = ['User-agent: *', 'Allow: /'];
   if (siteUrl) lines.push('', `Sitemap: ${siteUrl}/sitemap.xml`);
+  // Its conversations come and go: api/city-preview.ts writes this one.
+  if (siteUrl && hasForum) lines.push(`Sitemap: ${siteUrl}/forum-sitemap.xml`);
   return `${lines.join('\n')}\n`;
 }
 

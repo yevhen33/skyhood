@@ -1,5 +1,5 @@
 import { useEffect, type ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { Layout } from '../components/Layout/Layout';
 import HomePage from '../pages/HomePage/HomePage';
 import { isAccountsEnabled, isForumEnabled } from '../lib/accounts';
@@ -21,6 +21,12 @@ const ThreadFormPage = lazyModule(routeModules.forumForm);
 const UnsubscribePage = lazyModule(routeModules.unsubscribe);
 const NotFoundPage = lazyModule(routeModules.notFound);
 
+/** Where the forum was, and where a sign-in on the forum returns to: Supabase allows /account/**. */
+function ToForum(): ReactElement {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: pathname.replace(/^\/account/, ''), search, hash }} />;
+}
+
 export function AppRoutes(): ReactElement {
   useEffect(prefetchLikelyRoutes, []);
 
@@ -39,14 +45,15 @@ export function AppRoutes(): ReactElement {
             <Route index element={<AccountPage />} />
             <Route path="friends" element={<FriendsPage />} />
             <Route path="settings" element={<SettingsPage />} />
-            {isForumEnabled() && (
-              <Route path="forum">
-                <Route index element={<ForumPage />} />
-                <Route path="new" element={<ThreadFormPage />} />
-                <Route path=":id" element={<ThreadPage />} />
-                <Route path=":id/edit" element={<ThreadFormPage />} />
-              </Route>
-            )}
+            {isForumEnabled() && <Route path="forum/*" element={<ToForum />} />}
+          </Route>
+        )}
+        {isForumEnabled() && (
+          <Route path="forum">
+            <Route index element={<ForumPage />} />
+            <Route path="new" element={<ThreadFormPage />} />
+            <Route path=":id" element={<ThreadPage />} />
+            <Route path=":id/edit" element={<ThreadFormPage />} />
           </Route>
         )}
         {isAccountsEnabled() && <Route path="unsubscribe" element={<UnsubscribePage />} />}

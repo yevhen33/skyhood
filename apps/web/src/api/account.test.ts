@@ -225,6 +225,12 @@ describe('changing the account', () => {
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/account/friends?add=ann` }
     });
+    // Through an address that Supabase allows; AppRoutes sends it on.
+    await signInWithGoogle('/forum/1?x=1');
+    expect(auth.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/account/forum/1?x=1` }
+    });
     // Supabase would refuse other addresses anyway.
     await signInWithGoogle('/news');
     expect(auth.signInWithOAuth).toHaveBeenLastCalledWith({

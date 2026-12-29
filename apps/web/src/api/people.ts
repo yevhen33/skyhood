@@ -19,7 +19,9 @@ const ERROR_CODES = {
   invalid_report: 'failed',
   not_found: 'gone',
   not_friends: 'notFriends',
-  hidden_by_moderator: 'hidden'
+  hidden_by_moderator: 'hidden',
+  section_closed: 'sectionClosed',
+  suggestion_waiting: 'suggestionWaiting'
 } as const;
 
 export type PeopleErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

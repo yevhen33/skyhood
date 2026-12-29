@@ -1,39 +1,43 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Card, classNames, FOCUS_RING } from '@skyhood/ui';
-import { threadPath } from '../../api/forum';
-import { useTopicCounts, useWeek } from '../../hooks/useForum';
+import { threadPath } from '../../config/forumPaths';
+import { useWeek } from '../../hooks/useForum';
 import { usePageT } from '../../i18n/pages';
-import { TOPICS } from '../../lib/forumSchema';
 import { filterPath, type FeedFilter } from './forumParams';
+import { SuggestSection } from './SuggestSection';
+import { useShownSections } from './useShownSections';
 
-/** Every topic with the number of its conversations. */
-export function TopicsCard({ scope, topic: current }: FeedFilter): ReactElement {
+/** Every section with the number of its conversations. */
+export function SectionsCard({ scope, topic: current }: FeedFilter): ReactElement {
   const text = usePageT().forum;
-  const { data: counts } = useTopicCounts();
-  // The way back to all of them, once one is picked.
-  const topics = current ? ([null, ...TOPICS] as const) : TOPICS;
+  const sections = useShownSections(current);
+  const link = (slug: string | null, name: string, threads = 0) => {
+    const isCurrent = slug !== null && slug === current;
+    return (
+      <li key={slug ?? ''}>
+        <Link
+          to={filterPath({ scope, topic: slug })}
+          aria-current={isCurrent ? 'true' : undefined}
+          className={classNames(
+            'flex min-h-11 items-center justify-between gap-3 rounded-md hover:text-accent',
+            isCurrent && 'font-medium text-accent',
+            FOCUS_RING
+          )}>
+          <span className="min-w-0 wrap-anywhere">{name}</span>
+          {threads > 0 && <span className="text-sm text-text-muted">{threads}</span>}
+        </Link>
+      </li>
+    );
+  };
   return (
     <Card title={text.topicsTitle}>
       <ul className="mt-2 grid">
-        {topics.map(topic => (
-          <li key={topic ?? 'all'}>
-            <Link
-              to={filterPath({ scope, topic })}
-              aria-current={topic !== null && topic === current ? 'true' : undefined}
-              className={classNames(
-                'flex min-h-11 items-center justify-between gap-3 rounded-md hover:text-accent',
-                topic !== null && topic === current && 'font-medium text-accent',
-                FOCUS_RING
-              )}>
-              {topic ? text.topics[topic] : text.allTopics}
-              {topic && counts?.[topic] && (
-                <span className="text-sm text-text-muted">{counts[topic]}</span>
-              )}
-            </Link>
-          </li>
-        ))}
+        {/* The way back to all of them, once one is picked. */}
+        {current && link(null, text.allTopics)}
+        {sections.map(({ slug, name, threads }) => link(slug, name, threads))}
       </ul>
+      <SuggestSection />
     </Card>
   );
 }

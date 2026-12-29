@@ -3,8 +3,7 @@ import { Button, CARD, classNames } from '@skyhood/ui';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
 import { useReplies } from '../../hooks/useForum';
 import { usePageT } from '../../i18n/pages';
-import { authorOf, type ForumReply } from '../../lib/forumSchema';
-import { personName } from '../../lib/peopleSchema';
+import { authorName, type ForumReply } from '../../lib/forumSchema';
 import { peopleErrorText } from '../FriendsPage/peopleErrorText';
 import { AuthorLine } from './AuthorLine';
 import { ContentMenu } from './ContentMenu';
@@ -16,7 +15,8 @@ import type { ReplyTarget } from './ReplyDialog';
 const SHOWN_BELOW = 2;
 
 interface ReplyItemProps {
-  me: string;
+  /** Null for a guest. */
+  me: string | null;
   reply: ForumReply;
   /** The reply above is hidden: nobody else would see an answer. */
   isBelowHidden?: boolean;
@@ -26,16 +26,18 @@ interface ReplyItemProps {
 
 function ReplyItem({ me, reply, isBelowHidden, onWrite }: ReplyItemProps): ReactElement {
   const text = usePageT().forum;
-  const name = personName(authorOf(reply));
+  const name = authorName(reply, text.nameless);
   return (
     <article aria-label={text.replyBy(name)}>
       <AuthorLine content={reply}>
-        <ContentMenu
-          me={me}
-          kind="reply"
-          content={reply}
-          onEdit={onWrite && (() => onWrite({ to: 'edit', reply }))}
-        />
+        {me !== null && (
+          <ContentMenu
+            me={me}
+            kind="reply"
+            content={reply}
+            onEdit={onWrite && (() => onWrite({ to: 'edit', reply }))}
+          />
+        )}
       </AuthorLine>
       <ForumText text={reply.body} className="mt-2" />
       {reply.hidden && <p className="mt-2 text-sm text-danger">{text.hidden}</p>}
@@ -87,7 +89,8 @@ function ReplyBranch({ below, ...item }: ReplyBranchProps): ReactElement {
 }
 
 interface RepliesProps {
-  me: string;
+  /** Null for a guest. */
+  me: string | null;
   thread: string;
   count: number;
   onWrite?: (target: ReplyTarget) => void;
