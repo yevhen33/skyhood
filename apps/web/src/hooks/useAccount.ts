@@ -14,6 +14,7 @@ import {
 import { removePushDevice } from '../api/alerts';
 import { useLanguage } from '../i18n';
 import { reportError } from '../lib/monitoring';
+import { forgetSync } from '../store/syncStore';
 import { currentPushEndpoint, dropLeftoverPush, unsubscribeFromPush } from '../lib/push';
 import type { ProfileFormValues, Visibility } from '../lib/profileSchema';
 import { ALERTS_QUERY_KEY, PEOPLE_QUERY_KEY } from './usePeople';
@@ -105,6 +106,7 @@ export function useDeleteAccount() {
       await deleteAccount(language);
       // The database has already deleted its address.
       await unsubscribeFromPush().catch(() => {});
+      forgetSync();
     },
     onSuccess: () => forgetAccount(queryClient)
   });

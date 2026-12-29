@@ -7,6 +7,8 @@ import { LANGUAGES, type Language } from '../i18n/languages';
 export const PLACES_STORAGE_KEY = 'skyhood:places';
 export const MAX_RECENT_PLACES = 5;
 export const MAX_FAVORITE_PLACES = 12;
+/** The lists of two devices that are synced for the first time may be longer together (#73). */
+const MAX_STORED_FAVORITES = 2 * MAX_FAVORITE_PLACES;
 
 /** A place that can be opened again by id (/search/:id). */
 export type SavedPlace = Place & {
@@ -22,7 +24,7 @@ interface PlacesState {
   favorites: SavedPlace[];
   recents: SavedPlace[];
   /** The favorite removed last and where it was, so that it can be put back. */
-  lastRemoved: { place: SavedPlace; index: number } | null;
+  lastRemoved: { place: SavedPlace; index: number; wasLonger?: boolean } | null;
   /** The city that didn't fit into a full list. A new object each time, so that it's told again. */
   refused: { place: SavedPlace } | null;
   toggleFavorite: (place: SavedPlace) => void;
@@ -92,7 +94,7 @@ function sanitizeList(value: unknown, max: number): SavedPlace[] {
 export function sanitizePlaces(stored: unknown): Pick<PlacesState, 'favorites' | 'recents'> {
   const value = typeof stored === 'object' && stored !== null ? stored : {};
   return {
-    favorites: sanitizeList('favorites' in value ? value.favorites : [], MAX_FAVORITE_PLACES),
+    favorites: sanitizeList('favorites' in value ? value.favorites : [], MAX_STORED_FAVORITES),
     recents: sanitizeList('recents' in value ? value.recents : [], MAX_RECENT_PLACES)
   };
 }
@@ -125,17 +127,17 @@ export const usePlacesStore = create<PlacesState>()(
           if (!place) return state;
           return {
             favorites: state.favorites.filter(favorite => favorite.id !== id),
-            lastRemoved: { place, index },
+            lastRemoved: { place, index, wasLonger: state.favorites.length > MAX_FAVORITE_PLACES },
             refused: null
           };
         }),
       undoRemove: () =>
         set(({ favorites, lastRemoved }) => {
           if (!lastRemoved) return {};
-          const { place, index } = lastRemoved;
+          const { place, index, wasLonger } = lastRemoved;
           // It may have been added again from the city page in the meantime.
           if (favorites.some(favorite => favorite.id === place.id)) return { lastRemoved: null };
-          if (favorites.length >= MAX_FAVORITE_PLACES) {
+          if (favorites.length >= MAX_FAVORITE_PLACES && !wasLonger) {
             return { lastRemoved: null, refused: { place } };
           }
           return {

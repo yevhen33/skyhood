@@ -17,8 +17,7 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
-const PresenceTracker = lazy(() => import('../PresenceTracker/PresenceTracker'));
-const ChatInbox = lazy(() => import('../ChatInbox/ChatInbox'));
+const SignedInParts = lazy(() => import('../SignedInParts/SignedInParts'));
 
 export function Layout(): ReactElement {
   const t = useT();
@@ -30,7 +29,7 @@ export function Layout(): ReactElement {
   const mainRef = useRef<HTMLElement>(null);
   const previousPathRef = useRef(location.pathname);
   const announcement = useRouteAnnouncerStore(state => state.message);
-  const isPresenceReady = useSignedInWhenIdle();
+  const isSignedInReady = useSignedInWhenIdle();
 
   // Again at every start, in case it failed when the session ended.
   useEffect(() => {
@@ -117,20 +116,12 @@ export function Layout(): ReactElement {
       <Suspense fallback={null}>
         <UndoToast />
       </Suspense>
-      {/* Online status of friends (#143): supabase-js comes after the weather, and only then. */}
-      {isPresenceReady && (
-        // Offline or a failed download: then nobody is marked online, and nothing else changes.
+      {/* The online status, sync and chat: supabase-js comes after the weather, and only then. */}
+      {isSignedInReady && (
+        // Offline or a failed download: then they are missing, and nothing else changes.
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <PresenceTracker />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-      {isPresenceReady && (
-        // On its own, so that its failure doesn't show the person as offline.
-        <ErrorBoundary fallback={null} onError={error => reportError('The chat failed', error)}>
-          <Suspense fallback={null}>
-            <ChatInbox />
+            <SignedInParts />
           </Suspense>
         </ErrorBoundary>
       )}

@@ -1,0 +1,124 @@
+import * as api from '../api/sync';
+import { METRIC_UNITS } from '../api/openMeteo';
+import { usePlacesStore, type SavedPlace } from '../store/placesStore';
+import { forgetSync, useSyncStore } from '../store/syncStore';
+import { useUnitsStore } from '../store/unitsStore';
+import type { SyncedSettings } from './mergeSynced';
+import { syncNow, turnOffSync, turnOnSync } from './sync';
+
+vi.mock('../api/sync', { spy: true });
+
+const place = (id: number): SavedPlace => ({ id, name: `City ${id}`, latitude: 1, longitude: 2 });
+const here = () => usePlacesStore.getState().favorites.map(({ id }) => id);
+const setHere = (...ids: number[]) => usePlacesStore.setState({ favorites: ids.map(place) });
+
+/** The copy in the account, with the rule of the database: only the last revision can be changed. */
+let copy: api.AccountCopy | null;
+let revisions: number;
+const store = (ids: number[], units = METRIC_UNITS) => {
+  revisions += 1;
+  copy = { places: ids.map(place), units, revision: String(revisions) };
+};
+const inAccount = () => copy?.places.map(({ id }) => id);
+
+beforeEach(() => {
+  copy = null;
+  revisions = 0;
+  forgetSync();
+  vi.mocked(api.loadAccountCopy).mockImplementation(async () => copy);
+  vi.mocked(api.saveAccountCopy).mockImplementation(async (settings: SyncedSettings, known) => {
+    if ((copy?.revision ?? null) !== known) throw new api.SyncConflict();
+    store(
+      settings.places.map(({ id }) => id),
+      settings.units
+    );
+  });
+  vi.mocked(api.deleteAccountCopy).mockImplementation(async () => {
+    copy = null;
+  });
+});
+
+it('creates the copy, and then sends only what has changed', async () => {
+  setHere(1, 2);
+  await turnOnSync('me');
+  expect(inAccount()).toEqual([1, 2]);
+  await syncNow('me');
+  expect(api.saveAccountCopy).toHaveBeenCalledTimes(1);
+  setHere(2);
+  await syncNow('me');
+  expect(inAccount()).toEqual([2]);
+});
+
+it('joins the lists of a second device and takes the units of the account', async () => {
+  store([1, 2], { ...METRIC_UNITS, temperature: 'fahrenheit' });
+  setHere(2, 3);
+  await turnOnSync('me');
+  expect(here()).toEqual([1, 2, 3]);
+  expect(inAccount()).toEqual([1, 2, 3]);
+  expect(useUnitsStore.getState().temperature).toBe('fahrenheit');
+});
+
+it('reads again when another device was faster', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  setHere(1, 2);
+  vi.mocked(api.saveAccountCopy).mockImplementationOnce(async () => {
+    store([1, 3]);
+    throw new api.SyncConflict();
+  });
+  await syncNow('me');
+  expect(new Set(inAccount())).toEqual(new Set([1, 2, 3]));
+  expect(here()).toEqual(inAccount());
+});
+
+it('finds the same changes again after a failure', async () => {
+  setHere(1, 2);
+  await turnOnSync('me');
+  setHere(1, 3);
+  vi.mocked(api.saveAccountCopy).mockRejectedValueOnce(new api.SyncError(0, 'offline'));
+  await expect(syncNow('me')).rejects.toThrow('offline');
+  expect(here()).toEqual([1, 3]);
+  await syncNow('me');
+  expect(inAccount()).toEqual([1, 3]);
+});
+
+it('keeps a change made while it was saving', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  setHere(1, 2);
+  vi.mocked(api.saveAccountCopy).mockImplementationOnce(async settings => {
+    setHere(1, 2, 3);
+    store(settings.places.map(({ id }) => id));
+  });
+  await syncNow('me');
+  await syncNow('me');
+  expect(here()).toEqual([1, 2, 3]);
+  expect(inAccount()).toEqual([1, 2, 3]);
+});
+
+it('stops when the copy was deleted on another device, and keeps the cities', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  copy = null;
+  await syncNow('me');
+  expect(useSyncStore.getState().userId).toBeNull();
+  expect(here()).toEqual([1]);
+  expect(copy).toBeNull();
+});
+
+it('is off again when it could not be turned on', async () => {
+  vi.mocked(api.saveAccountCopy).mockRejectedValueOnce(new api.SyncError(403, 'no'));
+  await expect(turnOnSync('me')).rejects.toThrow('no');
+  expect(useSyncStore.getState().userId).toBeNull();
+});
+
+it('deletes the copy when it is turned off', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  await turnOffSync('me');
+  expect(copy).toBeNull();
+  expect(here()).toEqual([1]);
+  setHere(1, 2);
+  await syncNow('me');
+  expect(copy).toBeNull();
+});

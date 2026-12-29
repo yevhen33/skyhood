@@ -86,6 +86,17 @@ describe('placesStore', () => {
     });
   });
 
+  it('can put a city back into a list that sync made longer', () => {
+    const favorites = Array.from({ length: MAX_FAVORITE_PLACES + 2 }, (_, index) =>
+      place(index + 1)
+    );
+    usePlacesStore.setState({ favorites });
+    state().removeFavorite(1);
+    state().undoRemove();
+    expect(state().favorites).toEqual(favorites);
+    expect(sanitizePlaces({ favorites }).favorites).toHaveLength(favorites.length);
+  });
+
   it('keeps recents newest-first, de-duplicated and capped', () => {
     for (let id = 1; id <= MAX_RECENT_PLACES + 2; id++) state().addRecent(place(id));
     state().addRecent(place(4));
