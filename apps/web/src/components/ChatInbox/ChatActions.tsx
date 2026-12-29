@@ -36,18 +36,18 @@ export function ChatActions({ safetyCode, friendName, onEnd }: ChatActionsProps)
             {friendName && <p className="mb-2 text-sm wrap-anywhere text-text">{friendName}</p>}
             <p className="text-sm font-medium text-text">{t.safety.label}</p>
             {/* Above the hint: on a low screen the panel scrolls, and half a code must not look like all. */}
-            <ol className="mt-1 grid grid-cols-2 gap-1 text-sm text-text">
+            <ol className="mt-2 flex gap-4">
               {safetyCode.map((picture, place) => (
                 // The same picture may come twice, and the places never change.
-                <li key={place} className="flex items-center gap-2">
-                  <span aria-hidden="true" className="text-xl">
+                <li key={place}>
+                  <span aria-hidden="true" className="text-2xl">
                     {SAFETY_EMOJI[picture]}
                   </span>
-                  {t.safety.pictures[picture]}
+                  <span className="sr-only">{t.safety.pictures[picture]}</span>
                 </li>
               ))}
             </ol>
-            <p className="mt-1">{t.safety.hint}</p>
+            <p className="mt-2">{t.safety.hint}</p>
             {canHideAddress && <RelaySwitch />}
           </div>
         </Popover>
