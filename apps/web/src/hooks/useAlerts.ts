@@ -4,6 +4,7 @@ import {
   addPushDevice,
   AlertsError,
   loadAlerts,
+  removePushDevice,
   saveAlerts,
   sendTestAlert,
   turnOffAlerts,
@@ -234,15 +235,33 @@ export function useConnectAlerts(me: string) {
 }
 
 /** To see that the warnings reach this browser, without waiting for a storm. */
-export function useTestAlert() {
+export function useTestAlert(me: string) {
   const language = useLanguage();
+  const queryClient = useQueryClient();
   return useMutation({
+    // Offline it fails at once. By default it would wait, and the notification would come much later.
+    networkMode: 'always',
     mutationFn: async () => {
       const device = await currentPushDevice();
       if (!device) throw new AlertsError(404, 'This browser gets no warnings');
-      await sendTestAlert(device, language);
+      try {
+        await sendTestAlert(device, language);
+      } catch (error) {
+        // The push service doesn't know this address any more: only a new one helps.
+        if (error instanceof AlertsError && error.status === 410) {
+          await removePushDevice(device.endpoint);
+          await unsubscribeFromPush();
+        }
+        throw error;
+      }
     },
-    onError: error => reportError('Failed to send a test notification', error)
+    onError: async error => {
+      reportError('Failed to send a test notification', error);
+      // The card then offers to turn the warnings on here again.
+      if (error instanceof AlertsError && [404, 410].includes(error.status)) {
+        await queryClient.invalidateQueries({ queryKey: alertsKey(me) });
+      }
+    }
   });
 }
 

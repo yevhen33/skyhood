@@ -431,13 +431,13 @@ export async function POST(request: Request): Promise<Response> {
 const TEST_EVERY_MS = 20_000;
 /** Seconds. Later it would only puzzle. */
 const TEST_TIME_TO_LIVE = 5 * 60;
-/** When each person last asked. In memory only: it slows down one who keeps pressing the button. */
+/** When each device last got one. In memory only: it slows down one who keeps pressing the button. */
 const lastTests = new Map<string, number>();
 
-function isTooSoon(person: string, now: number): boolean {
-  for (const [id, at] of lastTests) if (at <= now - TEST_EVERY_MS) lastTests.delete(id);
-  if (lastTests.has(person)) return true;
-  lastTests.set(person, now);
+function isTooSoon(endpoint: string, now: number): boolean {
+  for (const [key, at] of lastTests) if (at <= now - TEST_EVERY_MS) lastTests.delete(key);
+  if (lastTests.has(endpoint)) return true;
+  lastTests.set(endpoint, now);
   return false;
 }
 
@@ -493,13 +493,13 @@ export async function PUT(request: Request): Promise<Response> {
     if (!body.success) return failure('invalid', 400);
     const caller = await findCaller(url, publishableKey, token);
     if (!caller) return failure('unauthorized', 401);
-    if (isTooSoon(caller.id, Date.now())) return failure('too_many', 429);
 
     const { language, ...device } = body.data;
     // Otherwise anybody could make the server call any address.
     if (!(await hasDevice(url, publishableKey, token, caller.id, device.endpoint))) {
       return failure('unknown_device', 404);
     }
+    if (isTooSoon(device.endpoint, Date.now())) return failure('too_many', 429);
     const { title, body: text } = ALERT_MESSAGES[language].test;
     const result = await deliver(
       device,
@@ -509,9 +509,9 @@ export async function PUT(request: Request): Promise<Response> {
       },
       { publicKey, privateKey }
     );
-    return result === 'sent'
-      ? new Response(null, { status: 204, headers: NO_STORE })
-      : failure('not_sent', 502);
+    if (result === 'sent') return new Response(null, { status: 204, headers: NO_STORE });
+    lastTests.delete(device.endpoint);
+    return result === 'gone' ? failure('gone', 410) : failure('not_sent', 502);
   } catch (error) {
     console.error('Sending a test notification failed', error);
     return failure('not_sent', 502);

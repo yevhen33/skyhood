@@ -387,7 +387,11 @@ describe('a test notification', () => {
 
   it('says when it was not sent', async () => {
     stubPerson();
-    send.mockRejectedValue(refusal(410));
+    send.mockRejectedValueOnce(refusal(400));
     expect((await put()).status).toBe(502);
+    // The next try needs no waiting: nothing came of the first one.
+    send.mockRejectedValueOnce(refusal(410));
+    expect((await put()).status).toBe(410);
+    expect((await put()).status).toBe(204);
   });
 });
