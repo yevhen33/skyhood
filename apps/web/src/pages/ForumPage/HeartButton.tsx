@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import { buttonClassName, classNames } from '@skyhood/ui';
+import { classNames } from '@skyhood/ui';
 import type { ContentKind } from '../../api/forum';
 import { Icon } from '../../components/Icon/Icon';
 import { useHeart } from '../../hooks/useForum';
 import { usePageT } from '../../i18n/pages';
+import { actionClassName } from './actionClass';
 
 interface HeartButtonProps {
   kind: ContentKind;
@@ -24,10 +25,7 @@ export function HeartButton({ kind, content }: HeartButtonProps): ReactElement {
       onClick={() => {
         if (!heart.isPending) heart.mutate(!content.hearted);
       }}
-      className={buttonClassName(
-        'text',
-        classNames('-ml-3', content.hearted ? 'text-danger!' : 'text-text-secondary!')
-      )}>
+      className={classNames('-ml-3', actionClassName(content.hearted))}>
       <Icon name="heart" size={20} fill={content.hearted ? 'currentColor' : 'none'} />
       {content.hearts > 0 && content.hearts}
     </button>

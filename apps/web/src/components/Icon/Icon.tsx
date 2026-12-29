@@ -93,6 +93,7 @@ const PATHS = {
       <path d="M12 11v5M12 8v.1" />
     </>
   ),
+  'chevron-left': <path d="M15 5.5 8.5 12l6.5 6.5" />,
   chevron: <path d="M9 5.5 15.5 12 9 18.5" />,
   'chevron-up': <path d="m6 15 6-6 6 6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,

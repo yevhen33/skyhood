@@ -84,7 +84,7 @@ function Feed({ scope, topic, hasAside }: FeedProps): ReactElement | null {
       {feed.hasNextPage && (
         <Button
           variant="secondary"
-          className="justify-self-center"
+          className="justify-self-start"
           disabled={feed.isFetchingNextPage}
           onClick={() => void feed.fetchNextPage()}>
           {text.showMore}
@@ -127,7 +127,7 @@ function TopicPills({ scope, topic: current }: FeedFilter): ReactElement {
         label: topic ? (
           <>
             {text.topics[topic]}
-            {counts?.[topic] && <span className="opacity-60">{counts[topic]}</span>}
+            {counts?.[topic] && <span className="opacity-70">{counts[topic]}</span>}
           </>
         ) : (
           text.allTopics
@@ -163,14 +163,14 @@ export default function ForumPage(): ReactElement {
         </div>
       }>
       {account => (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="grid gap-4">
+        <div className="flex items-start gap-6">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
             {!hasAside && <TopicPills {...filter} />}
             <AskCard account={account} />
             <Feed {...filter} hasAside={hasAside} />
           </div>
           {hasAside && (
-            <div className="grid gap-4">
+            <div className="grid w-64 shrink-0 gap-4">
               <TopicsCard {...filter} />
               <WeekCard />
             </div>

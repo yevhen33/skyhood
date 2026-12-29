@@ -22,7 +22,8 @@ export function TopicsCard({ scope, topic: current }: FeedFilter): ReactElement 
               to={filterPath({ scope, topic })}
               aria-current={topic !== null && topic === current ? 'true' : undefined}
               className={classNames(
-                'flex min-h-11 items-center justify-between gap-3 rounded-md hover:text-accent aria-[current=true]:font-medium aria-[current=true]:text-accent',
+                'flex min-h-11 items-center justify-between gap-3 rounded-md hover:text-accent',
+                topic !== null && topic === current && 'font-medium text-accent',
                 FOCUS_RING
               )}>
               {topic ? text.topics[topic] : text.allTopics}

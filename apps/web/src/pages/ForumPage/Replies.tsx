@@ -65,7 +65,7 @@ function ReplyBranch({ below, ...item }: ReplyBranchProps): ReactElement {
     <li className="grid gap-2 py-4">
       <ReplyItem {...item} />
       {below.length > 0 && (
-        <ul className="grid gap-4 border-l border-border pl-4 md:ml-5">
+        <ul className="grid gap-4 border-l border-border pl-4">
           {shown.map(reply => (
             <li key={reply.id}>
               <ReplyItem {...item} reply={reply} />
@@ -120,7 +120,7 @@ export function Replies({ me, thread, count, onWrite }: RepliesProps): ReactElem
   const top = all.filter(reply => reply.parent_id === null);
   if (top.length === 0) return <p className="text-text-secondary">{text.noReplies}</p>;
   return (
-    <section aria-labelledby="replies-title" className={classNames(CARD, 'px-4 py-5 md:px-6')}>
+    <section aria-labelledby="replies-title" className={classNames(CARD, 'px-4 py-4 md:px-6')}>
       <h2 id="replies-title" className="font-sans text-lg font-medium">
         {text.repliesCount(count)}
       </h2>

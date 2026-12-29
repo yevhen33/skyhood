@@ -170,13 +170,13 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
         />
       )}
       {!thread && audience === 'invited' && (
-        <div role="group" aria-label={text.audiences.invited} className="grid gap-5 pt-1">
+        <div role="group" aria-label={text.audiences.invited} className="grid gap-6 pt-1">
           {friends.map(person => (
             <Checkbox
               key={person.id}
               value={person.id}
               label={
-                <span className="-my-1.5 flex items-center gap-3 wrap-anywhere">
+                <span className="-my-1 flex items-center gap-3 wrap-anywhere">
                   <Avatar value={person.avatar} name={personName(person)} size="sm" />
                   {personName(person)}
                 </span>

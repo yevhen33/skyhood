@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { buttonClassName, CARD, classNames, FOCUS_RING } from '@skyhood/ui';
+import { CARD, classNames, FOCUS_RING } from '@skyhood/ui';
 import { threadPath } from '../../api/forum';
 import type { CityWeather } from '../../api/openMeteo';
 import { Icon } from '../../components/Icon/Icon';
@@ -12,11 +12,10 @@ import { usePageT } from '../../i18n/pages';
 import type { Audience, ForumThread } from '../../lib/forumSchema';
 import { formatTemperature } from '../../lib/format';
 import { describeWeatherCode } from '../../lib/weatherCode';
+import { actionClassName } from './actionClass';
 import { AuthorLine } from './AuthorLine';
 import { ForumText } from './ForumText';
 import { HeartButton } from './HeartButton';
-
-const ACTION = 'text-text-secondary!';
 
 interface CityLinkProps {
   id: number;
@@ -34,7 +33,7 @@ function CityLink({ id, name, weather }: CityLinkProps): ReactElement {
     <Link
       to={`/search/${id}`}
       className={classNames(
-        'inline-flex min-h-9 max-w-full items-center gap-2 justify-self-start rounded-full bg-accent-soft px-3 text-sm font-medium text-accent',
+        'inline-flex max-w-full items-center gap-2 justify-self-start rounded-full bg-accent-soft px-3 py-2 text-sm font-medium text-accent',
         FOCUS_RING
       )}>
       <Icon name="location" size={16} className="shrink-0" />
@@ -115,7 +114,7 @@ export function ThreadCard({ thread, weather, isOpen, menu }: ThreadCardProps): 
           <Link
             to={path}
             aria-label={text.repliesCount(thread.replies)}
-            className={buttonClassName('text', ACTION)}>
+            className={actionClassName()}>
             <Icon name="chat" size={20} />
             {thread.replies > 0 && thread.replies}
           </Link>
@@ -127,7 +126,7 @@ export function ThreadCard({ thread, weather, isOpen, menu }: ThreadCardProps): 
             aria-label={t.places.share}
             title={t.places.share}
             onClick={() => void share()}
-            className={buttonClassName('text', ACTION)}>
+            className={actionClassName()}>
             <Icon name={copyState === 'copied' ? 'check' : 'share'} size={20} />
           </button>
         )}

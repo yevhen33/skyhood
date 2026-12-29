@@ -66,7 +66,7 @@ export const uk: Messages = {
       spam: 'Спам або реклама',
       harassment: 'Образи',
       impersonation: 'Видає себе за іншого',
-      inappropriate: 'Образливе ім’я',
+      inappropriate: 'Образливе ім’я або текст',
       other: 'Інше'
     },
     reportCount: (count: number) =>

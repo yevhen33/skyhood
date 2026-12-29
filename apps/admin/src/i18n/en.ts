@@ -60,7 +60,7 @@ export const en = {
       spam: 'Spam or ads',
       harassment: 'Insults',
       impersonation: 'Pretends to be someone else',
-      inappropriate: 'Offensive name',
+      inappropriate: 'Offensive name or text',
       other: 'Something else'
     },
     reportCount: (count: number) =>
