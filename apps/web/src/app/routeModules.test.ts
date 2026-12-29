@@ -35,6 +35,27 @@ describe('route prefetching', () => {
     vi.unstubAllGlobals();
   });
 
+  it('prefetches nothing after it was cancelled, before or during the wait for an idle browser', () => {
+    vi.useFakeTimers();
+    const search = vi.spyOn(routeModules, 'search');
+    const requestIdle = vi.fn(() => 7);
+    const cancelIdle = vi.fn();
+    vi.stubGlobal('requestIdleCallback', requestIdle);
+    vi.stubGlobal('cancelIdleCallback', cancelIdle);
+
+    prefetchLikelyRoutes()();
+    vi.runAllTimers();
+    expect(requestIdle).not.toHaveBeenCalled();
+
+    const cancel = prefetchLikelyRoutes();
+    vi.runAllTimers();
+    cancel();
+    expect(cancelIdle).toHaveBeenCalledWith(7);
+    expect(search).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it('only warns when a prefetch fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(routeModules, 'about').mockRejectedValue(new Error('chunk 404'));

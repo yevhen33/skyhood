@@ -11,6 +11,7 @@ import {
   FORECAST_DAYS,
   FORECAST_URL,
   forecastParams,
+  placeUrl,
   POLLEN_FIELDS
 } from '../lib/weatherUrls';
 import type {
@@ -26,7 +27,6 @@ import type {
 } from './types';
 
 export const GEOCODING_SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-export const GEOCODING_GET_URL = 'https://geocoding-api.open-meteo.com/v1/get';
 // Open-Meteo has no reverse geocoding; this endpoint is free and keyless for client-side use.
 export const REVERSE_GEOCODE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 
@@ -66,7 +66,7 @@ export async function getPlaceById(
   signal?: AbortSignal
 ): Promise<Place> {
   const data = await fetchJson(
-    buildUrl(GEOCODING_GET_URL, { id, language }),
+    placeUrl(id, language),
     schemas => schemas.geocodingResultSchema,
     signal
   );
