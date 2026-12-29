@@ -94,6 +94,8 @@ it('shows the safety code and pauses sending while reconnecting', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Safety code' }));
   const pictures = screen.getAllByRole('listitem').map(item => item.textContent);
   expect(pictures).toEqual(expect.arrayContaining(['🦀crab', '🍋lemon', '🚲bicycle', '🚲bicycle']));
+  // Only for screen readers: on the screen the pictures are enough.
+  expect(screen.getByText('crab')).toHaveClass('sr-only');
   expect(screen.getByText('Connection lost. Trying to reconnect…')).toBeInTheDocument();
   expect(screen.getByLabelText('Write a message')).toBeDisabled();
 });
