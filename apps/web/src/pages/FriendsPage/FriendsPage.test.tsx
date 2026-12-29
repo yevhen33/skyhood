@@ -319,6 +319,10 @@ describe('friends page', () => {
       return { update: () => {}, stop: () => {} };
     });
     await open();
+    expect(await list('Your friends').findByText('online')).toBeVisible();
+    // The inbox isn't there yet, so the answer would get lost.
+    expect(screen.queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument();
+    act(() => useChatStore.setState({ isReady: true }));
     const message = await list('Your friends').findByRole('button', { name: /^Message/ });
     expect(list('Your friends').getAllByRole('button', { name: /^Message/ })).toHaveLength(1);
     await userEvent.click(message);

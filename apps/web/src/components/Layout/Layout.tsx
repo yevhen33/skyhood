@@ -117,12 +117,19 @@ export function Layout(): ReactElement {
       <Suspense fallback={null}>
         <UndoToast />
       </Suspense>
-      {/* Online status of friends (#143) and the chat with them (#76): after the weather, and only then. */}
+      {/* Online status of friends (#143): supabase-js comes after the weather, and only then. */}
       {isPresenceReady && (
-        // Offline or a failed download: then nobody is online or asks to chat, and nothing else changes.
+        // Offline or a failed download: then nobody is marked online, and nothing else changes.
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             <PresenceTracker />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+      {isPresenceReady && (
+        // On its own, so that its failure doesn't show the person as offline.
+        <ErrorBoundary fallback={null} onError={error => reportError('The chat failed', error)}>
+          <Suspense fallback={null}>
             <ChatInbox />
           </Suspense>
         </ErrorBoundary>

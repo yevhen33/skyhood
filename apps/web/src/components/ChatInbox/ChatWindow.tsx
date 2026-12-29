@@ -2,7 +2,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ChangeEvent,
   type FormEvent,
   type ReactElement,
@@ -42,7 +41,8 @@ export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProp
   const clearPeerTyping = useChatStore(state => state.clearPeerTyping);
   const photoError = useChatStore(state => state.photoError);
 
-  const [draft, setDraft] = useState('');
+  const draft = useChatStore(state => state.draft);
+  const setDraft = useChatStore(state => state.setDraft);
   const listRef = useRef<HTMLUListElement>(null);
   const isAtEndRef = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);

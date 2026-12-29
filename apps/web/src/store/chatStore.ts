@@ -53,6 +53,8 @@ function revokePhotos(messages: ChatMessage[]): void {
 }
 
 interface ChatState {
+  /** ChatInbox is running, so that an answer to an ask gets here. Without it nobody can be asked. */
+  isReady: boolean;
   /** A friend asking the user to chat, waiting for an answer. One at a time. */
   incoming: string | null;
   /** The user's own ask to a friend, and how it stands. */
@@ -73,6 +75,8 @@ interface ChatState {
   safetyCode: SafetyCode | null;
   /** The conversation so far, newest last. Emptied when the chat closes. */
   messages: ChatMessage[];
+  /** What the user is writing. Here, because a minimized chat has no window to keep it. */
+  draft: string;
   /** True while the friend is typing; cleared by a message or a short pause. */
   peerTyping: boolean;
   /** Bumped on every typing hint from the friend, so the UI can restart its hide timer. */
@@ -108,6 +112,9 @@ interface ChatState {
   clearPhotoError: () => void;
   markPeerTyping: () => void;
   clearPeerTyping: () => void;
+  setDraft: (draft: string) => void;
+  /** Tells the friend that their messages are seen, if the user can really see them now. */
+  reportSeen: () => void;
   /** The friend reported seeing the user's messages. */
   markSeen: () => void;
   /** Collapse the chat to the corner bubble, keeping the connection. */
@@ -138,6 +145,7 @@ interface ChatState {
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
+  isReady: false,
   incoming: null,
   outgoing: null,
   connectedWith: null,
@@ -148,6 +156,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   status: 'connecting',
   safetyCode: null,
   messages: [],
+  draft: '',
   peerTyping: false,
   typingTick: 0,
   photoError: null,
@@ -262,8 +271,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ],
       peerTyping: false
     }));
-    // Seen only when the window is actually open, not while minimized to the corner.
-    if (!get().minimized) get().channel?.sendSeen();
+    get().reportSeen();
   },
   receivePhoto: photo => {
     const photoUrl = URL.createObjectURL(photo);
@@ -271,11 +279,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [...state.messages, { id: nextMessageId++, mine: false, at: Date.now(), photoUrl }],
       peerTyping: false
     }));
-    if (!get().minimized) get().channel?.sendSeen();
+    get().reportSeen();
   },
   clearPhotoError: () => set({ photoError: null }),
   markPeerTyping: () => set(state => ({ peerTyping: true, typingTick: state.typingTick + 1 })),
   clearPeerTyping: () => set({ peerTyping: false }),
+  setDraft: draft => set({ draft }),
+  reportSeen: () => {
+    const { minimized, channel } = get();
+    if (!minimized && document.visibilityState === 'visible') channel?.sendSeen();
+  },
   markSeen: () => {
     const { connectedWith, messages } = get();
     const lastOwn = messages.findLast(message => message.mine);
@@ -288,7 +301,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (get().connectedWith === null) return;
     set({ minimized: false });
     // The messages that arrived while minimized are seen now.
-    get().channel?.sendSeen();
+    get().reportSeen();
   },
   endChat: () => {
     get().channel?.end();
@@ -383,6 +396,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       status: 'connecting',
       safetyCode: null,
       messages: [],
+      draft: '',
       peerTyping: false,
       photoError: null,
       seenUpTo: null,
@@ -425,6 +439,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       status: 'connecting',
       safetyCode: null,
       messages: [],
+      draft: '',
       peerTyping: false,
       photoError: null,
       lastPartner: null,

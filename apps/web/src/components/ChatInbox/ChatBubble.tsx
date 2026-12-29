@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useLocation } from 'react-router';
 import { FOCUS_RING } from '@skyhood/ui';
+import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
 import { useChatStore } from '../../store/chatStore';
 import { Icon } from '../Icon/Icon';
@@ -15,6 +17,9 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   const t = useT().chat;
   const messages = useChatStore(state => state.messages);
   const restore = useChatStore(state => state.restore);
+  // The account pages have their tabs at the bottom there (AccountFrame).
+  const isAboveTabs = useLocation().pathname.startsWith('/account');
+  const isWide = useMediaQuery(WIDE_QUERY);
 
   const lastIncoming = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -44,7 +49,14 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
 
   return (
     // A live region, so a message arriving while minimized is announced, not only shown.
-    <div aria-live="polite" className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+    <div
+      aria-live="polite"
+      style={
+        isAboveTabs && !isWide
+          ? { bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }
+          : undefined
+      }
+      className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
       {preview && (
         <button
           type="button"

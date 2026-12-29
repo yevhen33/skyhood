@@ -41,6 +41,7 @@ function Friends({ me }: { me: string }): ReactElement {
   const askToChat = useChatStore(state => state.ask);
   const endChatWith = useChatStore(state => state.endChatWith);
   const lastPartner = useChatStore(state => state.lastPartner);
+  const canChat = useChatStore(state => state.isReady);
   const [question, setQuestion] = useState<{ action: ConfirmedAction; person: Person }>();
   const [reported, setReported] = useState<Person>();
 
@@ -116,7 +117,7 @@ function Friends({ me }: { me: string }): ReactElement {
               onlineIds={online}
               hasSearch
               // "Message" starts a chat with a friend who is online (#76).
-              actionsFor={person => (online.has(person.id) ? ['write'] : [])}
+              actionsFor={person => (canChat && online.has(person.id) ? ['write'] : [])}
               menuFor={person => [
                 hiddenFrom.has(person.id) ? 'unhide' : 'hide',
                 'unfriend',
