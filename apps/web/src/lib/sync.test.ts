@@ -1,6 +1,6 @@
 import * as api from '../api/sync';
 import { METRIC_UNITS } from '../api/openMeteo';
-import { usePlacesStore, type SavedPlace } from '../store/placesStore';
+import { PLACES_STORAGE_KEY, usePlacesStore, type SavedPlace } from '../store/placesStore';
 import { forgetSync, useSyncStore } from '../store/syncStore';
 import { useUnitsStore } from '../store/unitsStore';
 import type { SyncedSettings } from './mergeSynced';
@@ -147,4 +147,44 @@ it('loses nothing when the copy is deleted while it is being turned on', async (
   await turnOnSync('me');
   expect(here()).toEqual([1, 2, 3]);
   expect(inAccount()).toEqual([1, 2, 3]);
+});
+
+it('knows its own change again when only the answer was lost', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  setHere(1, 2);
+  vi.mocked(api.saveAccountCopy).mockImplementationOnce(async settings => {
+    store(settings.places.map(({ id }) => id));
+    throw new api.SyncError(0, 'timeout');
+  });
+  await expect(syncNow('me')).rejects.toThrow('timeout');
+  setHere(1);
+  await syncNow('me');
+  expect(here()).toEqual([1]);
+  expect(inAccount()).toEqual([1]);
+});
+
+it('takes the cities of the account back when it could not be turned on', async () => {
+  store([1, 2], { ...METRIC_UNITS, temperature: 'fahrenheit' });
+  setHere(2, 3);
+  vi.mocked(api.saveAccountCopy).mockRejectedValueOnce(new api.SyncError(0, 'offline'));
+  await expect(turnOnSync('me')).rejects.toThrow('offline');
+  expect(here()).toEqual([2, 3]);
+  expect(useUnitsStore.getState().temperature).toBe('celsius');
+});
+
+it('does not count a city that the full storage has refused as synced', async () => {
+  setHere(1);
+  await turnOnSync('me');
+  store([1, 2]);
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key: string
+  ) {
+    if (key === PLACES_STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError');
+  });
+  await expect(syncNow('me')).rejects.toThrow('full');
+  await expect(syncNow('me')).rejects.toThrow('full');
+  expect(useSyncStore.getState().placeIds).toEqual([1]);
+  setItem.mockRestore();
 });

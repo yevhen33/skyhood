@@ -12,6 +12,8 @@ import { UNITS_STORAGE_KEY, useUnitsStore } from '../../store/unitsStore';
 /** Several changes in a row, such as moving a city up, are saved together. */
 const SAVE_DELAY_MS = 2000;
 const RETRY_MS = 60_000;
+/** No answer, a session that ran out, a slow network, busy other devices, too many requests. */
+const PASSING_STATUSES = new Set([0, 401, 408, 409, 429]);
 
 /** Another tab has changed them: otherwise this one would write its old list over the new one. */
 const STORES = new Map<string | null, { persist: { rehydrate: () => unknown } }>([
@@ -24,26 +26,41 @@ const STORES = new Map<string | null, { persist: { rehydrate: () => unknown } }>
 function keepInSync(me: string): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isStopped = false;
+  let hasReported = false;
 
   const run = (): void => {
     clearTimeout(timer);
     // A tab in the background or without a network does it once it is back.
     if (isStopped || document.visibilityState !== 'visible' || !navigator.onLine) return;
-    syncNow(me).catch((error: unknown) => {
-      // Nothing is lost: the changes stay on this device. Only a mistake of ours is worth a report.
-      if (!(error instanceof HttpError) || error.status === 400)
-        reportError('Failed to sync cities', error);
-      if (!isStopped) schedule(RETRY_MS);
-    });
+    // While a removed city can be put back, its place in the account stays free for it.
+    if (usePlacesStore.getState().lastRemoved) return;
+    syncNow(me).then(
+      () => useSyncStore.setState({ isRefused: false }),
+      (error: unknown) => {
+        // Nothing is lost: the changes stay on this device.
+        const status = error instanceof HttpError ? error.status : null;
+        const isPassing = status !== null && PASSING_STATUSES.has(status);
+        const isRefused = status !== null && status >= 400 && status < 500 && !isPassing;
+        useSyncStore.setState({ isRefused });
+        // 403: a suspended account.
+        if (!hasReported && !isPassing && status !== 403) {
+          hasReported = true;
+          reportError('Failed to sync cities', error);
+        }
+        // The same request would be refused again: the next change or visit tries it.
+        if (!isStopped && !isRefused) schedule(RETRY_MS);
+      }
+    );
   };
   const schedule = (delay: number): void => {
     clearTimeout(timer);
     timer = setTimeout(run, delay);
   };
-  const stopPlaces = usePlacesStore.subscribe(({ favorites }, before) => {
+  const stopPlaces = usePlacesStore.subscribe(({ favorites, lastRemoved }, before) => {
     const ids = favorites.map(({ id }) => id);
     const idsBefore = before.favorites.map(({ id }) => id);
-    if (!hasSameIds(ids, idsBefore)) schedule(SAVE_DELAY_MS);
+    const isUndoOver = before.lastRemoved !== null && lastRemoved === null;
+    if (isUndoOver || !hasSameIds(ids, idsBefore)) schedule(SAVE_DELAY_MS);
   });
   const stopUnits = useUnitsStore.subscribe((units, before) => {
     if (!hasSameUnits(units, before)) schedule(SAVE_DELAY_MS);

@@ -108,17 +108,28 @@ export const usePlacesStore = create<PlacesState>()(
       refused: null,
       toggleFavorite: place =>
         set(state => {
-          const { favorites } = state;
-          if (favorites.some(favorite => favorite.id === place.id)) {
+          const { favorites, lastRemoved } = state;
+          const index = favorites.findIndex(favorite => favorite.id === place.id);
+          const wasLonger = favorites.length > MAX_FAVORITE_PLACES;
+          if (index !== -1) {
             return {
+              // Offers to undo it: a list this long would refuse the city.
+              ...(wasLonger && {
+                lastRemoved: { place: favorites[index] ?? place, index, wasLonger }
+              }),
               favorites: favorites.filter(favorite => favorite.id !== place.id),
               refused: null
             };
           }
-          if (favorites.length >= MAX_FAVORITE_PLACES) {
+          const isBack = lastRemoved?.wasLonger && lastRemoved.place.id === place.id;
+          if (favorites.length >= MAX_FAVORITE_PLACES && !isBack) {
             return { refused: { place }, lastRemoved: null };
           }
-          return { favorites: [...favorites, withKnownNames(place, state)], refused: null };
+          return {
+            favorites: [...favorites, withKnownNames(place, state)],
+            lastRemoved: isBack ? null : lastRemoved,
+            refused: null
+          };
         }),
       removeFavorite: id =>
         set(state => {

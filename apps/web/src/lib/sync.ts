@@ -1,8 +1,20 @@
-import { deleteAccountCopy, loadAccountCopy, saveAccountCopy, SyncConflict } from '../api/sync';
-import { usePlacesStore } from '../store/placesStore';
+import {
+  deleteAccountCopy,
+  loadAccountCopy,
+  saveAccountCopy,
+  SyncConflict,
+  type AccountCopy
+} from '../api/sync';
+import { PLACES_STORAGE_KEY, sanitizePlaces, usePlacesStore } from '../store/placesStore';
 import { forgetSync, useSyncStore } from '../store/syncStore';
 import { useUnitsStore } from '../store/unitsStore';
-import { hasSameIds, hasSameUnits, mergeSynced, type SyncedSettings } from './mergeSynced';
+import {
+  hasSameIds,
+  hasSameUnits,
+  mergeSynced,
+  type SyncBase,
+  type SyncedSettings
+} from './mergeSynced';
 
 const MAX_ATTEMPTS = 4;
 
@@ -14,6 +26,31 @@ function readDevice(): SyncedSettings {
     places: usePlacesStore.getState().favorites,
     units: { temperature, windSpeed, precipitation, pressure }
   };
+}
+
+/** What this device and the copy had in common; nothing, when it's a new copy. */
+function findBase(copy: AccountCopy | null): Pick<SyncBase, 'placeIds' | 'units'> {
+  const { copyId, placeIds, units, pending } = useSyncStore.getState();
+  if (!copy || copy.id !== copyId) return { placeIds: [], units: null };
+  const isOwnChange =
+    pending?.units &&
+    hasSameIds(pending.placeIds, placeIdsOf(copy)) &&
+    hasSameUnits(pending.units, copy.units);
+  return isOwnChange ? pending : { placeIds, units };
+}
+
+/**
+ * Whether the list has reached the storage, which may be full. The base must not name a city that is
+ * missing there: after a reload it would look removed here.
+ */
+function isStored(ids: number[]): boolean {
+  const entry = localStorage.getItem(PLACES_STORAGE_KEY);
+  if (entry === null) return ids.length === 0;
+  const { state } = JSON.parse(entry) as { state?: unknown };
+  return hasSameIds(
+    ids,
+    sanitizePlaces(state).favorites.map(({ id }) => id)
+  );
 }
 
 /** `isFirst`: the person has just turned it on here, so there may be no copy in the account yet. */
@@ -30,13 +67,13 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
       return;
     }
 
-    const last = useSyncStore.getState();
-    const base = copy && copy.id === last.copyId ? last : { placeIds: [], units: null };
+    const base = findBase(copy);
     const device = readDevice();
     const merged = mergeSynced(base, device, copy);
     // At once, before anything else can change them. The base comes last, and it is the copy as it is
     // now: whatever fails here or in saving, the next sync finds the same changes again.
-    if (!hasSameIds(placeIdsOf(merged), placeIdsOf(device))) {
+    const mergedIds = placeIdsOf(merged);
+    if (!hasSameIds(mergedIds, placeIdsOf(device)) || !isStored(mergedIds)) {
       usePlacesStore.setState({ favorites: merged.places });
     }
     if (!hasSameUnits(merged.units, device.units)) useUnitsStore.getState().setUnits(merged.units);
@@ -44,7 +81,11 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
       userId: me,
       copyId: copy?.id ?? null,
       placeIds: copy ? placeIdsOf(copy) : [],
-      units: copy?.units ?? null
+      units: copy?.units ?? null,
+      pending: merged.upload && {
+        placeIds: placeIdsOf(merged.upload),
+        units: merged.upload.units
+      }
     });
     if (!merged.upload) return;
 
@@ -57,7 +98,12 @@ async function sync(me: string, isFirst: boolean): Promise<void> {
     }
     if (useSyncStore.getState().userId === me) {
       const { upload } = merged;
-      useSyncStore.setState({ copyId, placeIds: placeIdsOf(upload), units: upload.units });
+      useSyncStore.setState({
+        copyId,
+        placeIds: placeIdsOf(upload),
+        units: upload.units,
+        pending: null
+      });
     }
     return;
   }
@@ -79,11 +125,28 @@ export function syncNow(me: string): Promise<void> {
   });
 }
 
+/** Takes back what came from the account, unless the person has changed something since. */
+function undoMerge(before: SyncedSettings): void {
+  const { placeIds, units } = useSyncStore.getState();
+  const now = readDevice();
+  const nowIds = placeIdsOf(now);
+  const beforeIds = placeIdsOf(before);
+  const isOnlyMerged =
+    beforeIds.every(id => nowIds.includes(id)) &&
+    nowIds.every(id => beforeIds.includes(id) || placeIds.includes(id));
+  if (isOnlyMerged && !hasSameIds(nowIds, beforeIds)) {
+    usePlacesStore.setState({ favorites: before.places });
+  }
+  if (units && hasSameUnits(now.units, units)) useUnitsStore.getState().setUnits(before.units);
+}
+
 export function turnOnSync(me: string): Promise<void> {
   return inTurn(async () => {
+    const before = readDevice();
     try {
       await sync(me, true);
     } catch (error) {
+      undoMerge(before);
       forgetSync();
       throw error;
     }

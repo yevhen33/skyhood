@@ -95,6 +95,11 @@ describe('placesStore', () => {
     state().undoRemove();
     expect(state().favorites).toEqual(favorites);
     expect(sanitizePlaces({ favorites }).favorites).toHaveLength(favorites.length);
+    // The star on the city page too.
+    state().toggleFavorite(place(1));
+    state().toggleFavorite(place(1));
+    expect(state().favorites).toHaveLength(favorites.length);
+    expect(state()).toMatchObject({ lastRemoved: null, refused: null });
   });
 
   it('keeps recents newest-first, de-duplicated and capped', () => {

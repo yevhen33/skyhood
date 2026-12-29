@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { HttpError } from '../../api/http';
 import { watchSignedInUser } from '../../api/presence';
 import { hasStoredSession } from '../../lib/accounts';
 import { syncNow } from '../../lib/sync';
@@ -65,4 +66,37 @@ it('takes over what another tab has changed, also while the sync is off here', (
   );
   act(() => void window.dispatchEvent(new StorageEvent('storage', { key: PLACES_STORAGE_KEY })));
   expect(usePlacesStore.getState().favorites).toEqual([expect.objectContaining({ id: 1 })]);
+});
+
+it('waits until a removed city can not be put back any more', () => {
+  usePlacesStore.setState({ favorites: [kyiv] });
+  render(<SyncTracker />);
+  signIn('me');
+  vi.mocked(syncNow).mockClear();
+  act(() => usePlacesStore.getState().removeFavorite(1));
+  act(() => vi.advanceTimersByTime(5000));
+  expect(syncNow).not.toHaveBeenCalled();
+  act(() => usePlacesStore.getState().dismissNotice());
+  act(() => vi.advanceTimersByTime(3000));
+  expect(syncNow).toHaveBeenCalledTimes(1);
+});
+
+it('stops asking when it is refused, and says so', async () => {
+  vi.mocked(syncNow).mockRejectedValueOnce(new HttpError(403, 'account_not_active'));
+  render(<SyncTracker />);
+  signIn('me');
+  await act(async () => {});
+  expect(useSyncStore.getState().isRefused).toBe(true);
+  act(() => vi.advanceTimersByTime(120_000));
+  expect(syncNow).toHaveBeenCalledTimes(1);
+});
+
+it('tries again after a failure that passes', async () => {
+  vi.mocked(syncNow).mockRejectedValueOnce(new HttpError(409, 'changed_elsewhere'));
+  render(<SyncTracker />);
+  signIn('me');
+  await act(async () => {});
+  expect(useSyncStore.getState().isRefused).toBe(false);
+  act(() => vi.advanceTimersByTime(61_000));
+  expect(syncNow).toHaveBeenCalledTimes(2);
 });

@@ -21,6 +21,7 @@ export function SyncSettings({ me, canTurnOn }: SyncSettingsProps): ReactElement
   const text = usePageT().account;
   const titleId = useId();
   const isOn = useSyncStore(state => state.userId === me);
+  const isRefused = useSyncStore(state => state.isRefused);
   const extra = usePlacesStore(state => state.favorites.length - MAX_FAVORITE_PLACES);
   const queryClient = useQueryClient();
   // Under the people key: signing out forgets it.
@@ -70,8 +71,10 @@ export function SyncSettings({ me, canTurnOn }: SyncSettingsProps): ReactElement
       )}
       <p role="status" className="text-sm empty:sr-only">
         {save.isPending && text.saving}
-        {save.isSuccess && text.saved}
-        {save.isError && <span className="text-danger">{text.failed}</span>}
+        {save.isSuccess && !(isOn && isRefused) && text.saved}
+        {(save.isError || (isOn && isRefused && !save.isPending)) && (
+          <span className="text-danger">{text.failed}</span>
+        )}
       </p>
     </section>
   );
