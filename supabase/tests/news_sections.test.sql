@@ -5,6 +5,11 @@ set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
+-- Whatever the database holds: rolled back at the end.
+delete from public.news_posts;
+delete from public.news_feeds;
+delete from public.news_sections;
+
 -- a: admin; m: moderator; u: user.
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000000000' || lpad(to_hex(ascii(name)), 2, '0'))::uuid

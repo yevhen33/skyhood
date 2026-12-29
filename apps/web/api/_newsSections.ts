@@ -22,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HEADLINE_DAYS = 60;
 
 const FEED_HEADERS = {
-  'User-Agent': 'Skyhood (+https://github.com/yevhen33/skyhood)',
+  'User-Agent': 'Skyhood (+https://skyhood.app)',
   Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8'
 };
 
