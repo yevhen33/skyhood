@@ -1,6 +1,7 @@
 // Counts visits with Vercel Web Analytics: no cookies, nothing stored in the browser. Its script and
 // endpoint are on our own origin, so the CSP stays as it is. On only with VITE_COUNT_VISITS, which
 // vite.config.ts sets for production: the test site would spend the free plan's events.
+import { FORUM_PATH, isForumPath } from '../config/forumPaths';
 import { withoutLanguage } from '../config/languagePaths';
 import { STATIC_PAGES } from '../config/pageHead';
 
@@ -35,6 +36,7 @@ export function visitUrl(url: string): string {
   if (path.startsWith('/search/')) return `${origin}/search/[id]`;
   if (path === '/unsubscribe') return `${origin}/unsubscribe`;
   if (path === '/account' || path.startsWith('/account/')) return `${origin}/account`;
+  if (isForumPath(path)) return `${origin}${FORUM_PATH}`;
   return origin + (Object.hasOwn(STATIC_PAGES, path) ? path : '/404');
 }
 

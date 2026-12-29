@@ -25,10 +25,11 @@ export class NoThreadError extends Error {}
 
 /** As isForumEnabled() of the app, with the variables of the server. */
 export function isForumOpen(): boolean {
-  const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_FORUM_HIDDEN } = process.env;
-  return (
-    Boolean(VITE_SUPABASE_URL && VITE_SUPABASE_PUBLISHABLE_KEY) && VITE_FORUM_HIDDEN !== 'true'
-  );
+  const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_FORUM_HIDDEN, VERCEL_ENV } =
+    process.env;
+  if (!VITE_SUPABASE_URL || !VITE_SUPABASE_PUBLISHABLE_KEY) return false;
+  // vite.config.ts hides it on the production site by default, but only in the build.
+  return VERCEL_ENV === 'production' ? VITE_FORUM_HIDDEN === 'false' : VITE_FORUM_HIDDEN !== 'true';
 }
 
 async function read(name: string, values: Record<string, string> = {}): Promise<unknown> {

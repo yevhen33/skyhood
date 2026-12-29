@@ -162,6 +162,14 @@ describe('the forum for bots', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for its own "false" on the production site', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    mockFetch();
+    expect((await preview('page=forum')).status).toBe(404);
+    vi.stubEnv('VITE_FORUM_HIDDEN', 'false');
+    expect((await preview('page=forum')).status).toBe(200);
+  });
+
   it('has a sitemap', async () => {
     mockFetch();
     const response = await preview('page=forum-sitemap');

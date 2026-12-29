@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, type FormEvent, type ReactElement } from 'react';
-import { Button, TextField } from '@skyhood/ui';
+import { Button, TextArea } from '@skyhood/ui';
 import { answerSuggestion, type SectionState } from '@/app/(panel)/sections/actions';
 import type { Language } from '@/i18n/language';
 import { MAX_DECISION_REASON_LENGTH, type ActionError } from '@/lib/reportQueue';
@@ -42,8 +42,10 @@ export function SuggestionForm({ suggestion, names, text }: SuggestionFormProps)
     <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <input type="hidden" name="suggestion" value={suggestion} />
       <SectionNameFields labels={text.names} names={names} />
-      <TextField
+      {/* Several lines, so that Enter here is a new line and doesn't open the section. */}
+      <TextArea
         name="answer"
+        rows={2}
         label={text.answer}
         hint={text.answerHint}
         maxLength={MAX_DECISION_REASON_LENGTH}

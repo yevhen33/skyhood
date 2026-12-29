@@ -48,7 +48,8 @@ function sentryEnvironment(mode: string): string {
 // Visits are counted only on the production site; set in the environment, the value wins.
 if (process.env.VERCEL_ENV === 'production') process.env.VITE_COUNT_VISITS ??= 'true';
 // The forum (#314) isn't open on the production site yet; the value set there wins too.
-if (process.env.VERCEL_ENV === 'production') process.env.VITE_FORUM_HIDDEN ??= 'true';
+// isForumOpen() in api/_forumPage.ts has the same rule.
+if (process.env.VERCEL_ENV === 'production') process.env.VITE_FORUM_HIDDEN ||= 'true';
 
 // Source maps are built only to be uploaded to Sentry, then deleted: they're never deployed.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;

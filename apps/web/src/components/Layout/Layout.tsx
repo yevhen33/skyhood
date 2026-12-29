@@ -14,6 +14,7 @@ import { dropLeftoverPush } from '../../lib/leftoverPush';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
 import { Footer } from './Footer';
+import { isFromTheTop } from './fromTheTop';
 import { Header } from './Header';
 
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
@@ -28,6 +29,7 @@ export function Layout(): ReactElement {
   const isWeatherPage = location.pathname === '/' || /^\/search\/./.test(location.pathname);
   const mainRef = useRef<HTMLElement>(null);
   const previousPathRef = useRef(location.pathname);
+  const previousKeyRef = useRef(location.key);
   const announcement = useRouteAnnouncerStore(state => state.message);
   const isSignedInReady = useSignedInWhenIdle();
 
@@ -42,8 +44,11 @@ export function Layout(): ReactElement {
   // so keyboard and screen reader users start there instead of on the link they clicked
   // (WCAG 2.4.3). Focusing without preventScroll would scroll the header out of view.
   useEffect(() => {
-    if (previousPathRef.current === location.pathname) return;
+    const isSameEntry = previousKeyRef.current === location.key;
+    const isSamePage = previousPathRef.current === location.pathname;
+    previousKeyRef.current = location.key;
     previousPathRef.current = location.pathname;
+    if (isSameEntry || (isSamePage && !isFromTheTop(location.state))) return;
     // A link to a part of the page (e.g. /about#feedback) scrolls to that part itself.
     if (!location.hash) window.scrollTo(0, 0);
     // The search page focuses its own field, unless the link was to its list of cities.
@@ -58,7 +63,7 @@ export function Layout(): ReactElement {
     }
     modal.addEventListener('close', focusMain, { once: true });
     return () => modal.removeEventListener('close', focusMain);
-  }, [location.pathname, location.hash, isSearchPage]);
+  }, [location.key, location.pathname, location.hash, location.state, isSearchPage]);
 
   return (
     // A tab bar fixed at the bottom (account pages on phones) would cover the end of the footer.

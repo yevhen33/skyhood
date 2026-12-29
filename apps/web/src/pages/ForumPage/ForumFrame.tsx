@@ -3,6 +3,7 @@ import { Button, CARD, classNames, Dialog } from '@skyhood/ui';
 import type { SignedIn, SignedOut } from '../../api/account';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { SignIn } from '../../components/AccountFrame/SignIn';
+import { useForgetSignInFailure } from '../../hooks/useAccount';
 import { usePageT } from '../../i18n/pages';
 import { SignInPromptContext, useSignInPrompt } from './signInPrompt';
 
@@ -32,6 +33,11 @@ function GuestFrame({ account, header, children }: GuestFrameProps): ReactElemen
   const t = usePageT();
   // Back from Google without an account: that has to be said.
   const [isAsking, setIsAsking] = useState(account.signInFailed);
+  const forgetFailure = useForgetSignInFailure();
+  const close = () => {
+    setIsAsking(false);
+    if (account.signInFailed) forgetFailure();
+  };
   return (
     <SignInPromptContext value={() => setIsAsking(true)}>
       <div className="grid grid-cols-1 gap-6 pt-6 pb-12 md:pt-12 lg:pb-16">
@@ -40,7 +46,7 @@ function GuestFrame({ account, header, children }: GuestFrameProps): ReactElemen
       </div>
       <Dialog
         open={isAsking}
-        onClose={() => setIsAsking(false)}
+        onClose={close}
         title={t.forum.guest.signIn}
         closeLabel={t.account.cancel}>
         <SignIn signInFailed={account.signInFailed} />

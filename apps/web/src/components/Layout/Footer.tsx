@@ -1,3 +1,4 @@
+import { FROM_THE_TOP } from './fromTheTop';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { classNames, FOCUS_RING, Wordmark } from '@skyhood/ui';
@@ -128,7 +129,10 @@ export function Footer({ className }: FooterProps): ReactElement {
                 <ul className="mt-3">
                   {SECTIONS.map(section => (
                     <li key={section}>
-                      <Link to={`${FORUM_PATH}?topic=${section}`} className={LIST_LINK}>
+                      <Link
+                        to={`${FORUM_PATH}?topic=${section}`}
+                        state={FROM_THE_TOP}
+                        className={LIST_LINK}>
                         {text.sections[section]}
                       </Link>
                     </li>

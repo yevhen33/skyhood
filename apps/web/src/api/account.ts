@@ -1,3 +1,4 @@
+import { isForumPath } from '../config/forumPaths';
 import {
   accessRowSchema,
   profileRowSchema,
@@ -88,12 +89,17 @@ function requestWelcome(id: string, createdAt: string, accessToken: string): voi
   }, askAgain);
 }
 
+/** initialize() answers with the same error until a reload; people hear about it once. */
+let knownInitError: unknown = null;
+
 export async function loadAccount(): Promise<Account> {
   const isFailedCallback = new URLSearchParams(window.location.search).has('error');
   const supabase = await getSupabase();
   // Finishes a sign-in when the address has a code from Google.
   const { error: initError } = await supabase.auth.initialize();
   clearCallback();
+  const isNewFailure = initError !== null && initError !== knownInitError;
+  knownInitError = initError;
 
   const { data, error } = await supabase.auth.getSession();
   // Only a lost connection is worth a retry. A refresh token that expired or was revoked (signed
@@ -102,7 +108,7 @@ export async function loadAccount(): Promise<Account> {
     throw new AccountError(0, 'failed', error.message);
   }
   if (!data.session) {
-    return { signedIn: false, signInFailed: isFailedCallback || initError !== null };
+    return { signedIn: false, signInFailed: isFailedCallback || isNewFailure };
   }
 
   // Pages that wait for a session, such as the online status, can start now.
@@ -130,10 +136,13 @@ export async function loadAccount(): Promise<Account> {
   };
 }
 
-/** Leaves the app for Google, which returns to `path`: an account page, with its query. */
+/** Leaves the app for Google, which returns to `path`: an account or forum page, with its query. */
 export async function signInWithGoogle(path = ACCOUNT_PATH): Promise<void> {
-  // Supabase only returns to addresses it allows, and these are the account pages.
-  const returnPath = path.startsWith(`${ACCOUNT_PATH}/`) ? path : ACCOUNT_PATH;
+  // Supabase only returns to addresses it allows: /account and what is under it. AppRoutes sends
+  // /account/forum on to the forum, with the answer from Google.
+  let returnPath = ACCOUNT_PATH;
+  if (path.startsWith(`${ACCOUNT_PATH}/`)) returnPath = path;
+  else if (isForumPath(path.replace(/\?.*/, ''))) returnPath = ACCOUNT_PATH + path;
   const supabase = await getSupabase();
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

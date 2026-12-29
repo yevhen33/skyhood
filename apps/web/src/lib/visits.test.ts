@@ -27,6 +27,8 @@ describe('visitUrl', () => {
     ['/uk', '/'],
     ['/uk/search/703448', '/search/[id]'],
     ['/ru/account/friends?add=ann', '/account'],
+    ['/forum?topic=travel', '/forum'],
+    ['/uk/forum/11111111-1111-4111-8111-111111111111', '/forum'],
     ['/ann@example.com', '/404']
   ])('reports %s as %s', (path, reported) => {
     expect(visitUrl(ORIGIN + path)).toBe(ORIGIN + reported);

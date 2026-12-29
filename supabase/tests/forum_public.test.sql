@@ -145,6 +145,7 @@ select lives_ok($$ select public.close_forum_section('parties-fun', true, 'empty
 select throws_ok($$ select public.close_forum_section('parties-fun', true, 'empty') $$, 'PT404', 'section_not_found', 'once');
 select results_eq($$ select action from public.moderation_actions where actor_id = pg_temp.id('f') order by id $$,
   array['open_section', 'open_section', 'open_section', 'rename_section', 'decline_section', 'close_section'], 'all in the log');
+select is_empty($$ select 1 from public.moderation_actions where concat(reason, details) like '%Fishing%' $$, 'without the names people suggested');
 
 select pg_temp.sign_in('a');
 select results_eq($$ select status, answer from public.forum_suggestions where name = 'Fishing' $$,

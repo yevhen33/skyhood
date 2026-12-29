@@ -348,7 +348,7 @@ describe('a conversation', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Delete the conversation?' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
     expect(api.deleteContent).toHaveBeenCalledWith('thread', 'one');
-    expect(await title('Forum')).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Forum' })).toBeVisible();
   });
 
   it('reports what somebody else wrote', async () => {
@@ -594,6 +594,32 @@ describe('without an account', () => {
     open();
     const dialog = within(await screen.findByRole('dialog', { name: 'Sign in' }));
     expect(dialog.getByRole('status')).not.toBeEmptyDOMElement();
+
+    // Once: the next page mustn't ask again.
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Title of one' })
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Title of one' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('returns from Google through the account to the same page', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/account/forum/new' });
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'New conversation' })).toBeVisible();
+  });
+
+  it('starts at the top after a section link in the footer, not after a filter', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await title('Title of one');
+    scrollTo.mockClear();
+    const footer = within(screen.getByRole('contentinfo'));
+    await userEvent.click(footer.getByRole('link', { name: 'Travel' }));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(screen.getByRole('main')).toHaveFocus();
+    scrollTo.mockRestore();
   });
 
   it('asks to sign in before the form', async () => {

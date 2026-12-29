@@ -192,7 +192,7 @@ begin
   insert into public.forum_sections (slug, name_en, name_uk, name_ru) values (added, en, uk, ru);
   update public.forum_suggestions s set status = 'opened', section = added, decided_at = now()
   where s.id = waiting.id;
-  perform private.log_action(actor, waiting.author_id, 'open_section', coalesce(waiting.name, en),
+  perform private.log_action(actor, waiting.author_id, 'open_section', en,
     jsonb_build_object('title', en, 'section', added));
   return added;
 end;
@@ -213,8 +213,9 @@ begin
   waiting := private.lock_forum_suggestion(suggestion);
   update public.forum_suggestions s set status = 'declined', answer = why, decided_at = now()
   where s.id = waiting.id;
+  -- Without the name: the log stays when the author deletes the suggestion.
   perform private.log_action(auth.uid(), waiting.author_id, 'decline_section', why,
-    jsonb_build_object('title', waiting.name));
+    jsonb_build_object('title', '#' || waiting.id));
 end;
 $$;
 
