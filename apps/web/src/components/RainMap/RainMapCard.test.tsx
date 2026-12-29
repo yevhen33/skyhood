@@ -1,6 +1,6 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toForecast } from '../../api/openMeteo';
+import { toForecast } from '../../lib/forecast';
 import { reportError } from '../../lib/monitoring';
 import {
   FIXTURE_NOW,

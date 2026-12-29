@@ -7,6 +7,61 @@
   "outputDirectory": "dist",
   "functions": { "api/share-picture.ts": { "includeFiles": "share-picture/**" } },
   "rewrites": [
+    {
+      "source": "/:lang(uk|ru)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/bots/home.:lang.html"
+    },
+    {
+      "source": "/:page(search|about)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/bots/:page.html"
+    },
+    {
+      "source": "/:lang(uk|ru)/:page(search|about)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/bots/:page.:lang.html"
+    },
+    {
+      "source": "/news",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=news"
+    },
+    {
+      "source": "/:lang(uk|ru)/news",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
+        }
+      ],
+      "destination": "/api/city-preview?page=news&lang=:lang"
+    },
     { "source": "/uk", "destination": "/home.uk.html" },
     { "source": "/ru", "destination": "/home.ru.html" },
     { "source": "/uk/search", "destination": "/search.uk.html" },
@@ -30,7 +85,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
         }
       ],
       "destination": "/api/city-preview?id=:id"
@@ -41,7 +96,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely).*"
+          "value": ".*([Bb]ot|Google-InspectionTool|[Cc]rawler|[Ss]pider|facebookexternalhit|WhatsApp|Slack|Telegram|Discord|Embedly|vkShare|SkypeUriPreview|Iframely|Claude-User|Perplexity-User|MistralAI-User).*"
         }
       ],
       "destination": "/api/city-preview?id=:id&lang=:lang"

@@ -1,5 +1,6 @@
 import type { CurrentWeather, DailyForecast, HourlyForecast } from '../api/types';
-import { METRIC_UNITS, toForecast } from '../api/openMeteo';
+import { METRIC_UNITS } from '../api/openMeteo';
+import { toForecast } from './forecast';
 import { makeForecastResponse } from '../test/fixtures';
 import { getAdvice, type Clothing, type Hint } from './advice';
 import { describeDay, wetParts } from './daySummary';

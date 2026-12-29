@@ -1,6 +1,6 @@
-import type { TemperatureUnit, Units } from '../store/unitsStore';
-import { en, type Messages } from '../i18n/messages/en';
-import { formatNumber } from './format';
+import type { TemperatureUnit, Units } from './unitDefaults.js';
+import { en, type Messages } from '../i18n/messages/en.js';
+import { formatNumber } from './format.js';
 
 /** Unit letter shown after the degree sign; the same in every supported language. */
 export const TEMPERATURE_SYMBOLS: Record<TemperatureUnit, string> = {

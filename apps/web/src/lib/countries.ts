@@ -1,4 +1,4 @@
-import { regionOf, type Region } from './regions';
+import { regionOf, type Region } from './regions.js';
 
 /** Names more than this are counted, not listed: a drought can cover dozens of countries. */
 const MAX_NAMED = 3;

@@ -1,6 +1,6 @@
-import type { TemperatureUnit } from '../../store/unitsStore';
-import { plural } from '../languages.ts';
-import type { Messages } from './en';
+import type { TemperatureUnit } from '../../lib/unitDefaults.js';
+import { plural } from '../languages.js';
+import type { Messages } from './en.js';
 
 const LOCALE = 'ru-RU';
 

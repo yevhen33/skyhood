@@ -1,5 +1,5 @@
-import { STATIC_PAGES } from '../../config/pageHead';
-import { page } from './page';
+import { STATIC_PAGES } from '../../config/pageHead.js';
+import { page } from './page.js';
 
 /** Texts of the chat and the secondary pages (News, About, Privacy, 404…). They load with those. */
 export const enPages = {
@@ -100,6 +100,39 @@ export const enPages = {
     chat: {
       title: 'Chat with friends',
       text: 'Write to a friend who is online right now. Messages go directly between your devices, and nothing is stored.'
+    },
+    faq: {
+      title: 'Questions and answers',
+      items: [
+        {
+          id: 'data',
+          question: 'Where does the weather come from?',
+          answer:
+            'From Open-Meteo, which brings together the forecasts of national weather services. The current weather is updated every 15 minutes.',
+          withAccounts: ''
+        },
+        {
+          id: 'accuracy',
+          question: 'How accurate is the forecast?',
+          answer:
+            'The next two or three days are usually reliable. Further than a week ahead, take it as a trend, not a promise. In dangerous weather, follow the official warnings of your country.',
+          withAccounts: ''
+        },
+        {
+          id: 'price',
+          question: 'Is it free, and do I need an account?',
+          answer: 'Skyhood is free, and the weather and news work without an account.',
+          withAccounts:
+            'It is only for extras: friends and chat, weather alerts and the same cities on all your devices.'
+        },
+        {
+          id: 'location',
+          question: 'What happens to my location?',
+          answer:
+            'The browser shares it only if you allow it. We round it to about 1 km, use it for the forecast and never store it on our side.',
+          withAccounts: ''
+        }
+      ]
     },
     contactTitle: 'Contact us',
     contactLead:

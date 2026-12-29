@@ -4,11 +4,10 @@ import {
   getAirQuality,
   getForecast,
   getPlaceById,
-  pressureTrend,
   reverseGeocode,
-  searchPlaces,
-  toForecast
+  searchPlaces
 } from './openMeteo';
+import { pressureTrend, toForecast } from '../lib/forecast';
 import { AIR_QUALITY_URL, FORECAST_DAYS } from '../lib/weatherUrls';
 import { jsonResponse, mockFetch } from '../test/utils';
 import {

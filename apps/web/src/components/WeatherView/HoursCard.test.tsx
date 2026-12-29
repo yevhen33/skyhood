@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { toForecast } from '../../api/openMeteo';
+import { toForecast } from '../../lib/forecast';
 import type { CurrentWeather, HourlyForecast } from '../../api/types';
 import { makeForecastResponse } from '../../test/fixtures';
 import { renderWithProviders } from '../../test/utils';

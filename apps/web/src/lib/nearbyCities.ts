@@ -1,6 +1,6 @@
-import { LISTED_CITIES, type ListedCity } from '../config/cities';
-import type { Coordinates } from './geolocation';
-import { distanceKm } from './nearby';
+import { LISTED_CITIES, type ListedCity } from '../config/cities.js';
+import type { Coordinates } from './geolocation.js';
+import { distanceKm } from './nearby.js';
 
 /** Further away nobody would call a city nearby. */
 const MAX_DISTANCE_KM = 800;

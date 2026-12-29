@@ -73,7 +73,8 @@
     }
     // It has started without the file that failed: a reload would take away what the user is doing.
     var root = document.getElementById('root');
-    if (root && root.childElementCount > 0) return;
+    // The text for bots (src/config/pageHead.ts) isn't the app.
+    if (root && root.childElementCount > 0 && !root.querySelector('[data-bot-text]')) return;
     try {
       var restarts = Number(sessionStorage.getItem(KEY)) || 0;
       if (restarts >= MAX_RESTARTS) return;

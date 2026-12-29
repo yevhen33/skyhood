@@ -1,7 +1,7 @@
-import { STATIC_PAGES } from '../../config/pageHead';
-import { plural } from '../languages';
-import { page } from './page';
-import type { TemperatureUnit } from '../../store/unitsStore';
+import { STATIC_PAGES } from '../../config/pageHead.js';
+import { plural } from '../languages.js';
+import { page } from './page.js';
+import type { TemperatureUnit } from '../../lib/unitDefaults.js';
 
 const LOCALE = 'en-US';
 

@@ -1,5 +1,5 @@
-import type { TemperatureUnit } from '../store/unitsStore';
-import { en, type Messages } from '../i18n/messages/en';
+import type { TemperatureUnit } from './unitDefaults.js';
+import { en, type Messages } from '../i18n/messages/en.js';
 
 const MISSING = '—';
 

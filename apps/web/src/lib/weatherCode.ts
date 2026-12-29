@@ -1,4 +1,4 @@
-import { en, type Messages } from '../i18n/messages/en';
+import { en, type Messages } from '../i18n/messages/en.js';
 
 export type WeatherIconKind =
   'clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'thunderstorm';

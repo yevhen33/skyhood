@@ -1,4 +1,4 @@
-import type { HourlyForecast } from '../api/types';
+import type { HourlyForecast } from '../api/types.js';
 
 export const UPCOMING_HOURS = 24;
 
