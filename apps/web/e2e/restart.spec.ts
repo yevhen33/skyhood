@@ -82,6 +82,8 @@ test('a page whose files are gone stops reloading', async ({ page }) => {
   await page.goto(address());
   await pass(page, 120);
   expect(pages).toBe(4);
+  // About five minutes for styles that may still come, then no more.
+  await pass(page, 340);
   const asked = styles;
   await pass(page, 40);
   expect(styles).toBe(asked);
@@ -93,8 +95,9 @@ test('a page that has started is never reloaded, and gets its styles later', asy
   await page.clock.install();
   await page.goto(address());
   await expect(page.locator('#root')).toHaveText('started');
+  await pass(page, 32);
   isDeployed = true;
-  await pass(page, 24);
+  await pass(page, 12);
   await expect(page.locator('#root')).toHaveCSS('color', 'rgb(1, 2, 3)');
   expect(pages).toBe(1);
 });

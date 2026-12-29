@@ -43,22 +43,27 @@
     );
   }
 
-  // Calls `done(true)` once the files are there, or `done(false)` when the server has said a few times
-  // that they aren't.
-  function waitFor(urls, done, checks) {
-    setTimeout(
-      function () {
-        Promise.all(urls.map(isThere)).then(function (answers) {
-          var isComplete = answers.every(Boolean);
-          var isReached = answers.some(function (answer) {
-            return answer !== null;
-          });
-          if (isComplete || (isReached && checks >= WAITS.length - 1)) done(isComplete);
-          else if (checks < MAX_CHECKS) waitFor(urls, done, checks + 1);
+  // Calls `done(true)` once the files are there, or `done(false)` when the server has said `maxMisses`
+  // times that they aren't.
+  function waitFor(urls, maxMisses, done) {
+    var checks = 0;
+    var misses = 0;
+    function check() {
+      Promise.all(urls.map(isThere)).then(function (answers) {
+        checks += 1;
+        var isReached = answers.some(function (answer) {
+          return answer !== null;
         });
-      },
-      WAITS[Math.min(checks, WAITS.length - 1)]
-    );
+        if (isReached) misses += 1;
+        if (answers.every(Boolean)) done(true);
+        else if (misses >= maxMisses) done(false);
+        else if (checks < MAX_CHECKS) schedule();
+      });
+    }
+    function schedule() {
+      setTimeout(check, WAITS[Math.min(checks, WAITS.length - 1)]);
+    }
+    schedule();
   }
 
   function restart() {
@@ -93,18 +98,14 @@
           var url = file.src || file.href;
           if (isOurs(url)) urls.push(url);
         });
-        waitFor(urls, restart, 0);
+        // Then the page itself may be too old, and a new one names other files.
+        waitFor(urls, WAITS.length, restart);
       } else if (element instanceof HTMLLinkElement && isOurs(element.href)) {
         // Styles, or a part of the app that is loaded later and has its own "try again".
-        waitFor(
-          [element.href],
-          function (isComplete) {
-            // Not a missing one: the copy would fail too, and start all this again without an end.
-            if (isComplete && element.rel === 'stylesheet')
-              element.replaceWith(element.cloneNode());
-          },
-          0
-        );
+        waitFor([element.href], MAX_CHECKS, function (isComplete) {
+          // Not a missing one: the copy would fail too, and start all this again without an end.
+          if (isComplete && element.rel === 'stylesheet') element.replaceWith(element.cloneNode());
+        });
       }
     },
     true

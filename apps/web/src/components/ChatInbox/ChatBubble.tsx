@@ -57,12 +57,16 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
     return () => dialog.removeEventListener('close', takeFocus);
   }, []);
 
-  // The chat ended while the focus was here. A layout effect: its cleanup runs before the bubble is gone.
+  // The chat ended while the focus was here, or still in the window that slides away. A layout effect:
+  // its cleanup runs before they are gone.
   useLayoutEffect(() => {
     const area = areaRef.current;
     return () => {
       const hasEnded = useChatStore.getState().connectedWith === null;
-      if (hasEnded && area?.contains(document.activeElement)) focusPage();
+      const focused = document.activeElement;
+      const isInChat = area?.contains(focused) || focused?.closest('dialog[open]');
+      // Once they are gone: next to an open modal nothing else can have the focus.
+      if (hasEnded && isInChat) queueMicrotask(focusPage);
     };
   }, []);
 

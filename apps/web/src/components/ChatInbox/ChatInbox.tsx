@@ -276,12 +276,8 @@ export default function ChatInbox(): ReactElement | null {
   useEffect(() => {
     if (connectedWith !== null) wasMinimized.current = minimized;
   }, [connectedWith, minimized]);
-  // Said once: the text would be read out again each time it comes back.
-  useEffect(() => {
-    if (!hasEnded) return;
-    const timer = setTimeout(() => setHasEnded(false), RESOLVED_MS);
-    return () => clearTimeout(timer);
-  }, [hasEnded]);
+  // Said until something new happens. Then it's over: coming back, it would be read out again.
+  if (hasEnded && active !== null) setHasEnded(false);
 
   const isPhone = useMediaQuery(FULL_SCREEN_QUERY);
   const isTalking = status === 'connected' || status === 'reconnecting';
@@ -325,6 +321,9 @@ export default function ChatInbox(): ReactElement | null {
         {incoming && <ChatRequest key={incoming} onAnswer={respond} />}
       </Dialog>
 
+      {/* Before the window: when both go away, the bubble still sees where the focus was. */}
+      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
+
       {connectedWith && (
         // The overlay can't close a chat; the header button minimizes it, and "End" ends it.
         <Dialog
@@ -352,13 +351,9 @@ export default function ChatInbox(): ReactElement | null {
         </Dialog>
       )}
 
-      {connectedWith && minimized && <ChatBubble friendName={nameOf(connectedWith)} />}
-
       <ToastArea>
         <div role="status">
-          {hasEnded && connectedWith === null && !outgoing && (
-            <p className="sr-only">{t.connected.closed}</p>
-          )}
+          {hasEnded && <p className="sr-only">{t.connected.closed}</p>}
           {outgoing && (
             <div className="pointer-events-auto mt-2 flex items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-sm text-text shadow-popover">
               <p>{outgoingText(outgoing, nameOf, t)}</p>

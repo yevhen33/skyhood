@@ -148,26 +148,40 @@ function renderWithPage(): void {
 }
 
 it('says once that a chat has ended, and gives the focus to the page', () => {
-  vi.useFakeTimers();
   renderWithPage();
+  const text = 'The connection ended.';
   act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected' }));
-  expect(screen.queryByText('The connection ended.')).not.toBeInTheDocument();
+  expect(screen.queryByText(text)).not.toBeInTheDocument();
   act(() => useChatStore.getState().closeConnected());
-  expect(screen.getByText('The connection ended.')).toBeInTheDocument();
+  expect(screen.getByText(text)).toBeInTheDocument();
   expect(screen.getByRole('main')).toHaveFocus();
-  act(() => vi.advanceTimersByTime(10_000));
-  expect(screen.queryByText('The connection ended.')).not.toBeInTheDocument();
-  vi.useRealTimers();
+  // Not again after an ask that has nothing to do with it.
+  act(() => useChatStore.setState({ outgoing: { to: 'bob', status: 'declined' } }));
+  act(() => useChatStore.getState().clearOutgoing());
+  expect(screen.queryByText(text)).not.toBeInTheDocument();
 });
 
 it.each([
-  ['moves the focus to the page when it was on the bubble', true],
-  ['leaves the reading position alone when it was elsewhere', false]
-])('ending a minimized chat %s', (_name, isOnBubble) => {
+  ['moves the focus to the page when it was on the bubble', 'bubble'],
+  ['moves the focus to the page when the window was still closing', 'window'],
+  ['leaves the reading position alone when it was elsewhere', 'elsewhere']
+])('ending a minimized chat %s', async (_name, place) => {
   renderWithPage();
-  act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected', minimized: true }));
-  const bubble = screen.getByRole('button', { name: /^Open the chat/ });
-  act(() => (isOnBubble ? bubble.focus() : bubble.blur()));
+  act(() => useChatStore.setState({ connectedWith: 'ann', status: 'connected' }));
+  act(() => useChatStore.getState().minimize());
+  const bubble = screen.getByRole('button', { name: /^Open the chat/, hidden: true });
+  if (place === 'window') {
+    // jsdom has no transitions, so the real window is gone at once: this one stands in for it.
+    const closing = document.createElement('dialog');
+    closing.open = true;
+    closing.tabIndex = -1;
+    document.body.append(closing);
+    closing.focus();
+    onTestFinished(() => closing.remove());
+  } else act(() => (place === 'bubble' ? bubble.focus() : bubble.blur()));
   act(() => useChatStore.getState().closeConnected());
-  expect(document.activeElement).toBe(isOnBubble ? screen.getByRole('main') : document.body);
+  await Promise.resolve();
+  expect(document.activeElement).toBe(
+    place === 'elsewhere' ? document.body : screen.getByRole('main')
+  );
 });
