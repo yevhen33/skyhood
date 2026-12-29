@@ -88,3 +88,9 @@ export function eventDate(
   });
   return lasts ? text.since(date) : date;
 }
+
+/** The day an own post or a headline came out. */
+export const newsDay = (time: string, t: Messages): string =>
+  new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(time)
+  );

@@ -19,7 +19,16 @@ export const LOG_ACTIONS = [
   'rename_section',
   'close_section',
   'reopen_section',
-  'decline_section'
+  'decline_section',
+  'open_news_section',
+  'rename_news_section',
+  'close_news_section',
+  'reopen_news_section',
+  'publish_post',
+  'edit_post',
+  'remove_post',
+  'add_feed',
+  'remove_feed'
 ] as const;
 export type LogAction = (typeof LOG_ACTIONS)[number];
 

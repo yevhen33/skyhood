@@ -5,42 +5,48 @@ import {
   useActionState,
   useState,
   type FormEvent,
-  type ReactElement
+  type ReactElement,
+  type ReactNode
 } from 'react';
 import { Button, Dialog } from '@skyhood/ui';
-import { saveSection, type SectionState } from '@/app/(panel)/sections/actions';
-import type { Language } from '@/i18n/language';
+import type { ChangeState } from '@/lib/adminChange';
 import type { ActionError } from '@/lib/reportQueue';
-import type { SectionNames } from '@/lib/sectionTabs';
-import { SectionNameFields } from './SectionNameFields';
 
 /** Only strings: a client component can't receive the message functions. */
-export interface SectionDialogText {
+export interface FormDialogText {
   /** On the button that opens it. */
   label: string;
   title: string;
-  names: Record<Language, string>;
   save: string;
   cancel: string;
   errors: Record<ActionError, string>;
 }
 
-interface SectionDialogProps {
-  /** The section to rename; unset for a new one. */
-  section?: { slug: string; names: SectionNames };
-  variant: 'primary' | 'secondary';
-  text: SectionDialogText;
+interface FormDialogProps {
+  /** A server action: it gets the hidden fields and those in `children`. */
+  act: (state: ChangeState, form: FormData) => Promise<ChangeState>;
+  fields?: Record<string, string>;
+  variant: 'primary' | 'secondary' | 'text';
+  text: FormDialogText;
+  children: ReactNode;
 }
 
-export function SectionDialog({ section, variant, text }: SectionDialogProps): ReactElement {
+/** A button that opens a form in a dialog, which closes once the change is made. */
+export function FormDialog({
+  act: action,
+  fields = {},
+  variant,
+  text,
+  children
+}: FormDialogProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
-  const [state, act, isPending] = useActionState<SectionState, FormData>(async (previous, form) => {
-    const next = await saveSection(previous, form);
+  const [state, act, isPending] = useActionState<ChangeState, FormData>(async (previous, form) => {
+    const next = await action(previous, form);
     if (next.done) setIsOpen(false);
     return next;
   }, {});
 
-  // Dispatched by hand: a <form action> would clear the names after a refusal.
+  // Dispatched by hand: a <form action> would clear the fields after a refusal.
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -58,8 +64,10 @@ export function SectionDialog({ section, variant, text }: SectionDialogProps): R
         title={text.title}
         closeLabel={text.cancel}>
         <form onSubmit={handleSubmit} noValidate className="grid gap-5">
-          {section && <input type="hidden" name="section" value={section.slug} />}
-          <SectionNameFields labels={text.names} names={section?.names} />
+          {Object.entries(fields).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          {children}
           <Button type="submit" disabled={isPending}>
             {text.save}
           </Button>

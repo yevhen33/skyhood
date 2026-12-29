@@ -27,6 +27,7 @@ const SECTIONS = [
   { href: '/sections', key: 'sections' },
   { href: '/users', key: 'users' },
   { href: '/news', key: 'news' },
+  { href: '/news-sections', key: 'newsSections' },
   { href: '/messages', key: 'messages' },
   { href: '/newsletter', key: 'newsletter' },
   { href: '/log', key: 'log' }
@@ -46,7 +47,7 @@ interface SidebarProps {
   theme: Theme;
 }
 
-const ADMIN_SECTIONS: readonly IconName[] = ['sections', 'messages', 'newsletter'];
+const ADMIN_SECTIONS: readonly IconName[] = ['sections', 'newsSections', 'messages', 'newsletter'];
 const COUNTED_SECTIONS = ['reports', 'sections', 'messages'] as const;
 
 const isCurrent = (path: string, href: string): boolean =>

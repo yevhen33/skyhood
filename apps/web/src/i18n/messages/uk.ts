@@ -40,6 +40,7 @@ export const uk: Messages = {
   },
 
   layout: {
+    back: 'Назад',
     skipToContent: 'Перейти до вмісту',
     mainNav: 'Основна навігація',
     footerNav: 'Навігація внизу сторінки',

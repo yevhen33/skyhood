@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
@@ -235,5 +236,72 @@ describe('NewsPage near a place', () => {
     expect(await screen.findByText('Location access was denied')).toBeInTheDocument();
     await userEvent.selectOptions(where(), 'Lanzhou, China');
     expect(screen.getByText(/140 km away/)).toBeInTheDocument();
+  });
+
+  describe('sections of the admins', () => {
+    const names = (name: string) => ({ en: name, uk: `${name} uk`, ru: `${name} ru` });
+    const post = (id: number, section: string) => ({
+      id,
+      section,
+      time: '2026-12-15T10:00:00Z',
+      titles: names(`Post ${id}`),
+      bodies: names('Text'),
+      url: id === 1 ? 'https://skyhood.app/forum' : null
+    });
+    const added = {
+      sections: [
+        { slug: 'app', names: names('Updates') },
+        { slug: 'world', names: names('World') }
+      ],
+      posts: [post(1, 'app'), post(2, 'world'), post(3, 'app'), post(4, 'app')],
+      headlines: [
+        {
+          section: 'world',
+          source: 'Example',
+          title: 'Snow <b>again</b>',
+          url: 'https://example.com/a',
+          time: '2026-12-15T10:00:00Z'
+        }
+      ]
+    };
+
+    it('shows the latest above the events', async () => {
+      renderNews(added);
+      expect(await screen.findByRole('heading', { name: 'Post 3' })).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Post 4' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Tropical cyclone Bertrand/ })).toBeVisible();
+      expect(screen.getByRole('link', { name: /^Read more/ })).toHaveAttribute(
+        'href',
+        'https://skyhood.app/forum'
+      );
+    });
+
+    it('opens a section with its news and headlines only', async () => {
+      const { container } = renderNews(added);
+      await userEvent.click(await screen.findByRole('link', { name: 'World' }));
+      expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('heading', { name: 'Post 2' })).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Post 1' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Snow <b>again<\/b>/ })).toHaveTextContent(
+        'Example · December 15, 2026'
+      );
+      expect(screen.queryByRole('link', { name: /Bertrand/ })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Where')).not.toBeInTheDocument();
+      const { violations } = await axe.run(container, {
+        rules: { 'color-contrast': { enabled: false } }
+      });
+      expect(violations.map(({ id }) => id)).toEqual([]);
+
+      await userEvent.click(screen.getByRole('link', { name: 'Storms' }));
+      expect(screen.getByRole('link', { name: /Bertrand/ })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'World' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('reads in the language of the site, and falls back to everything', async () => {
+      act(() => useLanguageStore.getState().setLanguage('uk'));
+      renderNews(added, '/news?section=gone');
+      expect(await screen.findByRole('heading', { name: 'Post 1 uk' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Updates uk' })).toBeVisible();
+    });
   });
 });

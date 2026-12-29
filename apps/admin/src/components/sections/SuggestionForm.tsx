@@ -2,8 +2,9 @@
 
 import { startTransition, useActionState, type FormEvent, type ReactElement } from 'react';
 import { Button, TextArea } from '@skyhood/ui';
-import { answerSuggestion, type SectionState } from '@/app/(panel)/sections/actions';
+import { answerSuggestion } from '@/app/(panel)/sections/actions';
 import type { Language } from '@/i18n/language';
+import type { ChangeState } from '@/lib/adminChange';
 import { MAX_DECISION_REASON_LENGTH, type ActionError } from '@/lib/reportQueue';
 import type { SectionNames } from '@/lib/sectionTabs';
 import { SectionNameFields } from './SectionNameFields';
@@ -27,7 +28,7 @@ interface SuggestionFormProps {
 const ANSWER_ERRORS = new Set<ActionError>(['reason_required', 'reason_too_long']);
 
 export function SuggestionForm({ suggestion, names, text }: SuggestionFormProps): ReactElement {
-  const [state, act, isPending] = useActionState<SectionState, FormData>(answerSuggestion, {});
+  const [state, act, isPending] = useActionState<ChangeState, FormData>(answerSuggestion, {});
   const { error } = state;
 
   // Dispatched by hand: a <form action> would clear the fields after a refusal.

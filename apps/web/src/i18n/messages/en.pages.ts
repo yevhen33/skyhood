@@ -194,7 +194,10 @@ export const enPages = {
       'It stays in your browser. You can also pick a city: the list has your favorites and the ones you viewed.',
     nearbyTitle: 'Near here',
     nearbyLink: 'All nearby events',
-    filterLabel: 'Type of event',
+    filterLabel: 'Kind of news',
+    latestTitle: 'Latest news',
+    otherSites: 'From other sites',
+    readMore: 'Read more',
     filters: {
       all: 'All',
       earthquake: 'Earthquakes',

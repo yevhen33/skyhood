@@ -1,3 +1,4 @@
+import { parseBrokenFeeds } from './newsFeed';
 import { describe, expect, it } from 'vitest';
 import { eventTitle, parseFeed, pinsOutsideFeed } from './newsFeed';
 
@@ -72,5 +73,12 @@ describe('pinsOutsideFeed', () => {
       { eventId: 'hidden', decision: 'hidden' }
     ];
     expect(pinsOutsideFeed(decisions, [{ id: 'current' }])).toEqual([old]);
+  });
+});
+
+describe('parseBrokenFeeds', () => {
+  it('reads the ids, and none from an old answer', () => {
+    expect([...parseBrokenFeeds({ brokenFeeds: [3, 'x'] })]).toEqual([3]);
+    expect([...parseBrokenFeeds({ events: [] })]).toEqual([]);
   });
 });

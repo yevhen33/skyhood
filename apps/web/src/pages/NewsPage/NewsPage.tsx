@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ReactElement } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   Button,
@@ -16,16 +16,17 @@ import { TextPage } from '../../components/TextPage/TextPage';
 import { useNews } from '../../hooks/useNews';
 import { useNow } from '../../hooks/useNow';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { useT } from '../../i18n';
+import { useLanguage, useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import type { Place } from '../../api/types';
 import { formatTimeAgo } from '../../lib/format';
 import { withDistance } from '../../lib/nearby';
 import { formatDistance } from '../../lib/units';
 import { useUnits } from '../../store/unitsStore';
-import type { NewsEvent, NewsResponse, NewsSource } from '../../lib/newsSchema';
+import type { NewsEvent, NewsResponse, NewsSection, NewsSource } from '../../lib/newsSchema';
 import { DroughtCard } from './DroughtCard';
 import { EnsoCard } from './EnsoCard';
+import { Posts, SectionNews } from './SectionNews';
 import { useNewsPlace, MY_LOCATION } from './useNewsPlace';
 
 type EventType = NewsEvent['type'];
@@ -50,11 +51,17 @@ const SOURCE_OF: Record<EventType, NewsSource> = {
 const RADII = [500, 1000, 3000];
 const DEFAULT_RADIUS = 1000;
 
+/** Of all sections, above the events. */
+const LATEST_POSTS = 3;
+
 /** The address with one filter changed and the others kept. */
 function withParam(params: URLSearchParams, name: string, value: string | undefined): string {
   const next = new URLSearchParams(params);
   if (value === undefined) next.delete(name);
   else next.set(name, value);
+  // A type of event and a section of other news leave each other out.
+  if (name === 'type') next.delete('section');
+  if (name === 'section') next.delete('type');
   // Only "near" gives the radius a meaning.
   if (!next.has('near')) next.delete('radius');
   // Not `size`, which Safari 16 doesn't have.
@@ -62,31 +69,64 @@ function withParam(params: URLSearchParams, name: string, value: string | undefi
   return query ? `/news?${query}` : '/news';
 }
 
+interface FilterProps {
+  type: EventType | undefined;
+  section: NewsSection | undefined;
+  sections: NewsSection[];
+}
+
 /** Links rather than buttons: the filter is part of the address, so it can be shared. */
-function Filter({ active }: { active: EventType | undefined }): ReactElement {
+function Filter({ type: activeType, section, sections }: FilterProps): ReactElement {
   const [params] = useSearchParams();
   const text = usePageT().news;
+  const language = useLanguage();
+  const pills = [
+    ...[undefined, ...TYPES].map(type => ({
+      key: type ?? 'all',
+      to: withParam(params, 'type', type),
+      label: text.filters[type ?? 'all'],
+      isActive: !section && type === activeType
+    })),
+    ...sections.map(({ slug, names }) => ({
+      key: `section-${slug}`,
+      to: withParam(params, 'section', slug),
+      label: names[language],
+      isActive: slug === section?.slug
+    }))
+  ];
+  const activeKey = pills.find(({ isActive }) => isActive)?.key;
+  const navRef = useRef<HTMLElement>(null);
+  // On a phone the sections are past the edge: whoever opens a link to one sees which it is.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const pill = nav?.querySelector('[aria-current]');
+    if (!nav || !pill) return;
+    const [outer, inner] = [nav.getBoundingClientRect(), pill.getBoundingClientRect()];
+    if (inner.left < outer.left || inner.right > outer.right)
+      nav.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  }, [activeKey]);
   return (
     <nav
+      ref={navRef}
       aria-label={text.filterLabel}
       // Room for the focus rings, which the scroll container would cut off.
       className="-mx-4 -my-1 overflow-x-auto px-4 py-1 font-sans [scrollbar-width:none]">
-      <ul className="flex gap-2">
-        {[undefined, ...TYPES].map(type => (
-          <li key={type ?? 'all'} className="shrink-0">
+      <ul className="flex gap-2 md:flex-wrap">
+        {pills.map(({ key, to, label, isActive }) => (
+          <li key={key} className="shrink-0">
             <Link
-              to={withParam(params, 'type', type)}
+              to={to}
               replace
               preventScrollReset
-              aria-current={type === active ? 'page' : undefined}
+              aria-current={isActive ? 'page' : undefined}
               className={classNames(
                 'flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors md:min-h-10',
-                type === active
+                isActive
                   ? 'border-transparent bg-primary text-on-primary'
                   : 'border-border bg-card text-text hover:bg-sunken',
                 FOCUS_RING
               )}>
-              {text.filters[type ?? 'all']}
+              {label}
             </Link>
           </li>
         ))}
@@ -107,7 +147,7 @@ function EventsSkeleton(): ReactElement {
           <div key={index} className="flex h-25 items-center gap-4">
             <span className="size-11 shrink-0 rounded-full bg-track" />
             <span className="grid flex-1 gap-2">
-              <span className="h-4 w-3/5 rounded-full bg-track" />
+              <span className="h-4 w-2/5 rounded-full bg-track" />
               <span className="h-3.5 w-2/5 rounded-full bg-track" />
             </span>
           </div>
@@ -220,9 +260,15 @@ export default function NewsPage(): ReactElement {
     void navigate(withParam(params, name, value), { replace: true, preventScrollReset: true });
   const type = TYPES.find(option => option === params.get('type'));
   const { data: news, isError, refetch, fetchStatus } = useNews();
+  const language = useLanguage();
+  const sections = news?.sections ?? [];
+  const section = sections.find(({ slug }) => slug === params.get('section'));
+  const latest = (news?.posts ?? []).slice(0, LATEST_POSTS);
 
   let content = <EventsSkeleton />;
-  if (locationProblem) {
+  if (news && section) {
+    content = <SectionNews news={news} section={section.slug} name={section.names[language]} />;
+  } else if (locationProblem) {
     const { reason } = locationProblem;
     content = (
       <Notice
@@ -254,37 +300,42 @@ export default function NewsPage(): ReactElement {
     <TextPage title={text.title} lead={text.lead}>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
         <section aria-label={text.eventsLabel} className="grid grid-cols-1 gap-4">
-          <Filter active={type} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Select
-              label={text.where}
-              value={near === MY_LOCATION || place ? (near ?? '') : ''}
-              onChange={({ target }) => {
-                change('near', target.value || undefined);
-                // The click that asks for it: opening the page never does.
-                if (target.value === MY_LOCATION && !isLocationKnown) void locate();
-              }}>
-              <option value="">{text.worldwide}</option>
-              <option value={MY_LOCATION}>{t.search.myLocation}</option>
-              {cities.map(city => (
-                <option key={city.id} value={city.id}>
-                  {[city.name, city.country].filter(Boolean).join(', ')}
-                </option>
-              ))}
-            </Select>
-            {(place || near === MY_LOCATION) && (
+          <Filter type={type} section={section} sections={sections} />
+          {!type && !section && !near && latest.length > 0 && (
+            <Posts posts={latest} title={text.latestTitle} />
+          )}
+          {!section && (
+            <div className="grid gap-4 sm:grid-cols-2">
               <Select
-                label={text.radius}
-                value={radius}
-                onChange={({ target }) => change('radius', target.value)}>
-                {RADII.map(km => (
-                  <option key={km} value={km}>
-                    {formatDistance(km, units, t)}
+                label={text.where}
+                value={near === MY_LOCATION || place ? (near ?? '') : ''}
+                onChange={({ target }) => {
+                  change('near', target.value || undefined);
+                  // The click that asks for it: opening the page never does.
+                  if (target.value === MY_LOCATION && !isLocationKnown) void locate();
+                }}>
+                <option value="">{text.worldwide}</option>
+                <option value={MY_LOCATION}>{t.search.myLocation}</option>
+                {cities.map(city => (
+                  <option key={city.id} value={city.id}>
+                    {[city.name, city.country].filter(Boolean).join(', ')}
                   </option>
                 ))}
               </Select>
-            )}
-          </div>
+              {(place || near === MY_LOCATION) && (
+                <Select
+                  label={text.radius}
+                  value={radius}
+                  onChange={({ target }) => change('radius', target.value)}>
+                  {RADII.map(km => (
+                    <option key={km} value={km}>
+                      {formatDistance(km, units, t)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+          )}
           {content}
         </section>
         <div className="grid grid-cols-1 gap-6">

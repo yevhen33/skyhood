@@ -371,13 +371,15 @@ describe('GET /api/news', () => {
       url.searchParams.get('eventlist') === 'WF'
         ? Response.json({ features: [gdacs({ type: 'WF', hectares: 60_000 })] })
         : Response.json({ features: [gdacs({ id: 2 }), gdacs({ type: 'DR', id: 3 })] }),
-    supabase: () => Response.json([])
+    supabase: () => Response.json([]),
+    sections: () => Response.json({ sections: [], posts: [], feeds: [] })
   };
 
   function mockSources(changes: Partial<Record<keyof typeof ok, (url: URL) => Response>> = {}) {
     const sources = { ...ok, ...changes };
     const fetchMock = vi.fn(async (input: string | URL, _init?: RequestInit) => {
       const url = new URL(input);
+      if (url.pathname.endsWith('/public_news')) return sources.sections(url);
       if (url.host === 'db.example') return sources.supabase(url);
       if (url.host.startsWith('earthquake')) return sources.usgs(url);
       if (url.host.startsWith('eonet')) return sources.eonet(url);
@@ -425,7 +427,7 @@ describe('GET /api/news', () => {
       expect(after).toEqual([flood, before[1], volcano, before[4]]);
 
       const [url, init] =
-        fetchMock.mock.calls.find(([input]) => new URL(input).host === 'db.example') ?? [];
+        fetchMock.mock.calls.find(([input]) => String(input).endsWith('_decisions')) ?? [];
       expect(String(url)).toBe('https://db.example/rest/v1/rpc/public_news_decisions');
       expect(init).toMatchObject({ method: 'POST', headers: { apikey: 'sb_publishable_test' } });
     });
@@ -439,6 +441,38 @@ describe('GET /api/news', () => {
       expect(body.events).toHaveLength(5);
       expect(body.unavailable).toEqual([]);
       expect(console.error).toHaveBeenCalledOnce();
+    });
+
+    it('adds the sections of the admins, and does without them', async () => {
+      const names = { en: 'App', uk: 'Застосунок', ru: 'Приложение' };
+      const post = { id: 1, section: 'app', time: '2026-12-18T10:00:00Z', url: null };
+      const news = {
+        sections: [{ slug: 'app', names }],
+        posts: [{ ...post, titles: names, bodies: names }],
+        feeds: []
+      };
+      mockSources({ sections: () => Response.json(news) });
+      const body = newsResponseSchema.parse(await (await get()).json());
+      expect(body).toMatchObject({ sections: news.sections, posts: news.posts, headlines: [] });
+
+      // They stay when every source of events fails.
+      mockSources({
+        sections: () => Response.json(news),
+        usgs: down,
+        eonet: down,
+        noaa: down,
+        gdacs: down
+      });
+      const alone = await get();
+      expect(alone.status).toBe(200);
+      const left = newsResponseSchema.parse(await alone.json());
+      expect(left).toMatchObject({ posts: news.posts, events: [] });
+      expect(left.unavailable).toHaveLength(4);
+
+      mockSources({ sections: down });
+      const response = await get();
+      expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+      expect(newsResponseSchema.parse(await response.json()).events).toHaveLength(5);
     });
   });
 

@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
+import { FormDialog } from '@/components/FormDialog';
 import { ReasonButton } from '@/components/ReasonButton';
-import { SectionDialog } from '@/components/sections/SectionDialog';
+import { SectionNameFields } from '@/components/sections/SectionNameFields';
 import { SuggestionForm } from '@/components/sections/SuggestionForm';
 import { getLanguage, getMessages } from '@/i18n';
 import {
@@ -16,7 +17,7 @@ import {
 import { countSame, isSectionTab, SECTION_TABS } from '@/lib/sectionTabs';
 import { getStaffMember } from '@/lib/staff';
 import { formatWhen } from '@/lib/time';
-import { closeSection } from './actions';
+import { closeSection, saveSection } from './actions';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).nav.sections };
@@ -70,7 +71,6 @@ export default async function SectionsPage({
   }
 
   const dialogText = {
-    names: text.names,
     cancel: messages.users.cancel,
     errors: messages.actionErrors
   };
@@ -144,16 +144,18 @@ export default async function SectionsPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <SectionDialog
-            section={section}
+          <FormDialog
+            act={saveSection}
+            fields={{ section: section.slug }}
             variant="secondary"
             text={{
               ...dialogText,
               label: text.rename,
               title: text.renameTitle(name),
               save: text.save
-            }}
-          />
+            }}>
+            <SectionNameFields labels={text.names} names={section.names} />
+          </FormDialog>
           <ReasonButton
             // A new one after the change, so that its dialog is closed.
             key={action}
@@ -210,10 +212,12 @@ export default async function SectionsPage({
       ) : tab === 'open' ? (
         <>
           <ul className={classNames(CARD, 'overflow-hidden')}>{sections.map(sectionRow)}</ul>
-          <SectionDialog
+          <FormDialog
+            act={saveSection}
             variant="primary"
-            text={{ ...dialogText, label: text.add, title: text.add, save: text.open }}
-          />
+            text={{ ...dialogText, label: text.add, title: text.add, save: text.open }}>
+            <SectionNameFields labels={text.names} />
+          </FormDialog>
         </>
       ) : suggestions.length === 0 ? (
         <p className="text-text-secondary">{text.empty[tab]}</p>

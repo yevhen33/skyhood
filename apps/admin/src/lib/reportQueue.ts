@@ -206,6 +206,13 @@ export const ACTION_ERRORS = [
   'section_exists',
   'section_not_found',
   'suggestion_not_found',
+  'invalid_post',
+  'invalid_link',
+  'invalid_feed',
+  'post_not_found',
+  'feed_not_found',
+  'feed_exists',
+  'too_many_feeds',
   'failed'
 ] as const;
 export type ActionError = (typeof ACTION_ERRORS)[number];

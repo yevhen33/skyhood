@@ -11,6 +11,7 @@ export const ru: Messages = {
     sections: 'Разделы форума',
     users: 'Пользователи',
     news: 'Новости',
+    newsSections: 'Разделы новостей',
     messages: 'Сообщения',
     newsletter: 'Рассылка',
     log: 'Журнал действий'
@@ -184,7 +185,16 @@ export const ru: Messages = {
       rename_section: (title: string) => `Переименован раздел: ${title}`,
       close_section: (title: string) => `Закрыт раздел: ${title}`,
       reopen_section: (title: string) => `Снова открыт раздел: ${title}`,
-      decline_section: (title: string) => `Отклонён раздел: ${title}`
+      decline_section: (title: string) => `Отклонён раздел: ${title}`,
+      open_news_section: (title: string) => `Открыт раздел новостей: ${title}`,
+      rename_news_section: (title: string) => `Переименован раздел новостей: ${title}`,
+      close_news_section: (title: string) => `Закрыт раздел новостей: ${title}`,
+      reopen_news_section: (title: string) => `Снова открыт раздел новостей: ${title}`,
+      publish_post: (title: string) => `Опубликована новость: ${title}`,
+      edit_post: (title: string) => `Изменена новость: ${title}`,
+      remove_post: (title: string) => `Удалена новость: ${title}`,
+      add_feed: (title: string) => `Добавлена лента: ${title}`,
+      remove_feed: (title: string) => `Удалена лента: ${title}`
     },
     roleTitle: 'Роль',
     roleLead: 'Роли меняют только админы. Модератор не может действовать против админа.',
@@ -295,6 +305,35 @@ export const ru: Messages = {
       reopen: 'Раздел снова будет на форуме, и в нём можно будет писать.'
     }
   },
+  newsSections: {
+    lead: 'Добавленное здесь появляется на странице новостей за 15 минут, для всех. Пустой раздел не показывается.',
+    postTitle: 'Заголовок',
+    postBody: 'Текст',
+    postUrl: 'Ссылка, если есть',
+    write: 'Написать новость',
+    publish: 'Опубликовать',
+    edit: 'Изменить',
+    editTitle: 'Изменить новость',
+    save: 'Сохранить',
+    remove: 'Удалить',
+    removePostEffect: 'Новость исчезнет с сайта, вернуть её нельзя.',
+    removeFeedEffect: 'Заголовки этого сайта исчезнут со страницы новостей.',
+    emptySection: 'Здесь пока ничего нет.',
+    addFeed: 'Добавить сайт',
+    feedLead: 'На странице новостей будут только заголовки со ссылками на сайт.',
+    feedName: 'Название сайта',
+    feedUrl: 'Адрес его ленты RSS или Atom',
+    feedTerms: 'Страница с его условиями',
+    feedTermsHint: 'Сначала прочитайте их: сайт должен разрешать показ своих заголовков.',
+    terms: 'Условия',
+    broken: 'Не отвечает',
+    writeTitle: (name: string) => `Новость в разделе «${name}»`,
+    removeTitle: (name: string) => `Удалить «${name}»?`,
+    effects: {
+      close: 'Раздел и его новости исчезнут со страницы новостей.',
+      reopen: 'Раздел и его новости снова будут на странице новостей.'
+    }
+  },
   inbox: {
     lead: 'Отзывы и идеи из форм на сайте. Видят только админы. Сообщение удаляется через 90 дней после получения, если его не сохранить.',
     adminsOnly: 'Сообщения читают только админы: в них есть адреса почты.',
@@ -368,7 +407,16 @@ export const ru: Messages = {
       rename_section: 'Раздел переименован',
       close_section: 'Раздел закрыт',
       reopen_section: 'Раздел снова открыт',
-      decline_section: 'Раздел отклонён'
+      decline_section: 'Раздел отклонён',
+      open_news_section: 'Раздел новостей открыт',
+      rename_news_section: 'Раздел новостей переименован',
+      close_news_section: 'Раздел новостей закрыт',
+      reopen_news_section: 'Раздел новостей снова открыт',
+      publish_post: 'Новость опубликована',
+      edit_post: 'Новость изменена',
+      remove_post: 'Новость удалена',
+      add_feed: 'Лента добавлена',
+      remove_feed: 'Лента удалена'
     },
     columns: {
       when: 'Когда',
@@ -448,6 +496,13 @@ export const ru: Messages = {
     section_not_found: 'Этот раздел изменился. Перезагрузите страницу.',
     suggestion_not_found:
       'На это предложение уже ответили или его отозвали. Перезагрузите страницу.',
+    invalid_post: 'Нужны заголовок и текст на каждом языке: до 120 и 600 символов.',
+    invalid_link: 'Ссылка должна начинаться с https:// и вести на страницу.',
+    invalid_feed: 'Название сайта должно быть от 2 до 40 символов.',
+    post_not_found: 'Эта новость уже удалена. Перезагрузите страницу.',
+    feed_not_found: 'Эта лента уже удалена. Перезагрузите страницу.',
+    feed_exists: 'Эта лента уже добавлена.',
+    too_many_feeds: 'Не больше 10 лент. Сначала удалите одну.',
     failed: 'Не получилось. Попробуйте через минуту.'
   }
 };

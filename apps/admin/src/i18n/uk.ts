@@ -11,6 +11,7 @@ export const uk: Messages = {
     sections: 'Розділи форуму',
     users: 'Користувачі',
     news: 'Новини',
+    newsSections: 'Розділи новин',
     messages: 'Повідомлення',
     newsletter: 'Розсилка',
     log: 'Журнал дій'
@@ -183,7 +184,16 @@ export const uk: Messages = {
       rename_section: (title: string) => `Перейменовано розділ: ${title}`,
       close_section: (title: string) => `Закрито розділ: ${title}`,
       reopen_section: (title: string) => `Знову відкрито розділ: ${title}`,
-      decline_section: (title: string) => `Відхилено розділ: ${title}`
+      decline_section: (title: string) => `Відхилено розділ: ${title}`,
+      open_news_section: (title: string) => `Відкрито розділ новин: ${title}`,
+      rename_news_section: (title: string) => `Перейменовано розділ новин: ${title}`,
+      close_news_section: (title: string) => `Закрито розділ новин: ${title}`,
+      reopen_news_section: (title: string) => `Знову відкрито розділ новин: ${title}`,
+      publish_post: (title: string) => `Опубліковано новину: ${title}`,
+      edit_post: (title: string) => `Змінено новину: ${title}`,
+      remove_post: (title: string) => `Видалено новину: ${title}`,
+      add_feed: (title: string) => `Додано стрічку: ${title}`,
+      remove_feed: (title: string) => `Видалено стрічку: ${title}`
     },
     roleTitle: 'Роль',
     roleLead: 'Ролі змінюють лише адміни. Модератор не може діяти щодо адміна.',
@@ -294,6 +304,35 @@ export const uk: Messages = {
       reopen: 'Розділ знову буде на форумі, і в ньому можна буде писати.'
     }
   },
+  newsSections: {
+    lead: 'Додане тут з’являється на сторінці новин за 15 хвилин, для всіх. Порожній розділ не показується.',
+    postTitle: 'Заголовок',
+    postBody: 'Текст',
+    postUrl: 'Посилання, якщо є',
+    write: 'Написати новину',
+    publish: 'Опублікувати',
+    edit: 'Змінити',
+    editTitle: 'Змінити новину',
+    save: 'Зберегти',
+    remove: 'Видалити',
+    removePostEffect: 'Новина зникне із сайту, повернути її не можна.',
+    removeFeedEffect: 'Заголовки цього сайту зникнуть зі сторінки новин.',
+    emptySection: 'Тут ще нічого немає.',
+    addFeed: 'Додати сайт',
+    feedLead: 'На сторінці новин будуть лише заголовки з посиланнями на сайт.',
+    feedName: 'Назва сайту',
+    feedUrl: 'Адреса його стрічки RSS або Atom',
+    feedTerms: 'Сторінка з його умовами',
+    feedTermsHint: 'Спочатку прочитайте їх: сайт має дозволяти показ своїх заголовків.',
+    terms: 'Умови',
+    broken: 'Не відповідає',
+    writeTitle: (name: string) => `Новина в розділі «${name}»`,
+    removeTitle: (name: string) => `Видалити «${name}»?`,
+    effects: {
+      close: 'Розділ і його новини зникнуть зі сторінки новин.',
+      reopen: 'Розділ і його новини знову будуть на сторінці новин.'
+    }
+  },
   inbox: {
     lead: 'Відгуки й ідеї з форм на сайті. Їх бачать лише адміни. Повідомлення видаляється через 90 днів після надходження, якщо його не зберегти.',
     adminsOnly: 'Повідомлення читають лише адміни: у них є адреси пошти.',
@@ -363,7 +402,16 @@ export const uk: Messages = {
       rename_section: 'Розділ перейменовано',
       close_section: 'Розділ закрито',
       reopen_section: 'Розділ знову відкрито',
-      decline_section: 'Розділ відхилено'
+      decline_section: 'Розділ відхилено',
+      open_news_section: 'Розділ новин відкрито',
+      rename_news_section: 'Розділ новин перейменовано',
+      close_news_section: 'Розділ новин закрито',
+      reopen_news_section: 'Розділ новин знову відкрито',
+      publish_post: 'Новину опубліковано',
+      edit_post: 'Новину змінено',
+      remove_post: 'Новину видалено',
+      add_feed: 'Стрічку додано',
+      remove_feed: 'Стрічку видалено'
     },
     columns: {
       when: 'Коли',
@@ -440,6 +488,13 @@ export const uk: Messages = {
     section_not_found: 'Цей розділ змінився. Перезавантажте сторінку.',
     suggestion_not_found:
       'На цю пропозицію вже відповіли або її відкликали. Перезавантажте сторінку.',
+    invalid_post: 'Потрібні заголовок і текст кожною мовою: до 120 і 600 символів.',
+    invalid_link: 'Посилання має починатися з https:// і вести на сторінку.',
+    invalid_feed: 'Назва сайту має бути від 2 до 40 символів.',
+    post_not_found: 'Цю новину вже видалено. Перезавантажте сторінку.',
+    feed_not_found: 'Цю стрічку вже видалено. Перезавантажте сторінку.',
+    feed_exists: 'Цю стрічку вже додано.',
+    too_many_feeds: 'Не більше 10 стрічок. Спочатку видаліть одну.',
     failed: 'Не вийшло. Спробуйте за хвилину.'
   }
 };

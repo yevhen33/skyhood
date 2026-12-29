@@ -10,6 +10,7 @@ export const en = {
     sections: 'Forum sections',
     users: 'Users',
     news: 'News',
+    newsSections: 'News sections',
     messages: 'Messages',
     newsletter: 'Newsletter',
     log: 'Action log'
@@ -161,7 +162,16 @@ export const en = {
       rename_section: (title: string) => `Renamed the section: ${title}`,
       close_section: (title: string) => `Closed the section: ${title}`,
       reopen_section: (title: string) => `Opened the section again: ${title}`,
-      decline_section: (title: string) => `Declined the section: ${title}`
+      decline_section: (title: string) => `Declined the section: ${title}`,
+      open_news_section: (title: string) => `Opened the news section: ${title}`,
+      rename_news_section: (title: string) => `Renamed the news section: ${title}`,
+      close_news_section: (title: string) => `Closed the news section: ${title}`,
+      reopen_news_section: (title: string) => `Opened the news section again: ${title}`,
+      publish_post: (title: string) => `Published the news: ${title}`,
+      edit_post: (title: string) => `Edited the news: ${title}`,
+      remove_post: (title: string) => `Removed the news: ${title}`,
+      add_feed: (title: string) => `Added the feed: ${title}`,
+      remove_feed: (title: string) => `Removed the feed: ${title}`
     },
     roleTitle: 'Role',
     roleLead: 'Only admins change roles. A moderator cannot act on an admin.',
@@ -273,6 +283,35 @@ export const en = {
       reopen: 'The section is on the forum again, and people can write there.'
     }
   },
+  newsSections: {
+    lead: 'What you add here is on the News page in up to 15 minutes, for everyone. An empty section is not shown.',
+    postTitle: 'Title',
+    postBody: 'Text',
+    postUrl: 'Link, if there is one',
+    write: 'Write news',
+    publish: 'Publish',
+    edit: 'Edit',
+    editTitle: 'Edit the news',
+    save: 'Save',
+    remove: 'Remove',
+    removePostEffect: 'The news disappears from the site and cannot be brought back.',
+    removeFeedEffect: 'Its headlines disappear from the site.',
+    emptySection: 'Nothing here yet.',
+    addFeed: 'Add a site',
+    feedLead: 'The News page shows only headlines with links to the site.',
+    feedName: 'Name of the site',
+    feedUrl: 'Address of its RSS or Atom feed',
+    feedTerms: 'Page with its terms',
+    feedTermsHint: 'Read them first: the site has to allow showing its headlines.',
+    terms: 'Terms',
+    broken: 'Does not answer',
+    writeTitle: (name: string) => `News in “${name}”`,
+    removeTitle: (name: string) => `Remove “${name}”?`,
+    effects: {
+      close: 'The section and its news disappear from the News page.',
+      reopen: 'The section and its news are on the News page again.'
+    }
+  },
   inbox: {
     lead: 'Feedback and ideas from the forms on the site. Only admins see them. A message is deleted 90 days after it arrives unless you keep it.',
     adminsOnly: 'Only admins read messages: they contain email addresses.',
@@ -337,7 +376,16 @@ export const en = {
       rename_section: 'Section renamed',
       close_section: 'Section closed',
       reopen_section: 'Section opened again',
-      decline_section: 'Section declined'
+      decline_section: 'Section declined',
+      open_news_section: 'News section opened',
+      rename_news_section: 'News section renamed',
+      close_news_section: 'News section closed',
+      reopen_news_section: 'News section opened again',
+      publish_post: 'News published',
+      edit_post: 'News edited',
+      remove_post: 'News removed',
+      add_feed: 'Feed added',
+      remove_feed: 'Feed removed'
     },
     columns: {
       when: 'When',
@@ -410,6 +458,13 @@ export const en = {
     section_exists: 'There is already a section with one of these names.',
     section_not_found: 'This section has changed. Reload the page.',
     suggestion_not_found: 'This suggestion is already answered or taken back. Reload the page.',
+    invalid_post: 'A title and a text in every language: up to 120 and 600 characters.',
+    invalid_link: 'The link must start with https:// and lead to a page.',
+    invalid_feed: 'The name of the site must have 2 to 40 characters.',
+    post_not_found: 'This news is already removed. Reload the page.',
+    feed_not_found: 'This feed is already removed. Reload the page.',
+    feed_exists: 'This feed is already added.',
+    too_many_feeds: 'No more than 10 feeds. Remove one first.',
     failed: 'That did not work. Try again in a minute.'
   }
 };
