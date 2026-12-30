@@ -70,5 +70,10 @@ export function labelWithInitials(
   { avatar, name }: { avatar: string | null | undefined; name: string }
 ): string {
   const seen = parseAvatar(avatar) ? '' : initials(name);
-  return !seen || label.toLowerCase().includes(seen.toLowerCase()) ? label : `${seen}, ${label}`;
+  // By the name alone: "Account" isn't where people see "AC".
+  const isInName = name
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .some(word => word.startsWith(seen.toLowerCase()));
+  return !seen || isInName ? label : `${seen}, ${label}`;
 }

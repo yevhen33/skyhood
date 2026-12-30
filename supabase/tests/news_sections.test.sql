@@ -82,6 +82,8 @@ select throws_ok($$ select public.save_news_post('events', '{a,b,c}', '{a,b,c}',
 
 select lives_ok($$ select public.add_news_feed('events', 'Example', 'https://example.com/rss.xml', 'https://example.com/terms') $$,
   'added');
+select results_eq($$ select reason from public.moderation_actions where action = 'add_feed' and actor_id = pg_temp.id('a') $$,
+  array['example.com'], 'the log has the site, not the address: it can hold a key');
 select throws_ok($$ select public.add_news_feed('events', 'Twice', 'https://example.com/rss.xml', 'https://example.com/terms') $$,
   'PT409', 'feed_exists', 'once');
 select throws_ok(format($$ select public.add_news_feed('events', 'Bad', %L, 'https://example.com/terms') $$, address),

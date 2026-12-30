@@ -29,6 +29,7 @@ describe('initials', () => {
 describe('labelWithInitials', () => {
   it.each([
     [null, 'Anna Kovalenko', 'AK, Account: Anna Kovalenko'],
+    [null, 'Anna Cole', 'AC, Account: Anna Cole'],
     [null, 'Anna', 'Account: Anna'],
     ['wink-amber', 'Anna Kovalenko', 'Account: Anna Kovalenko'],
     [null, '', 'Account: ']

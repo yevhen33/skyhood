@@ -48,3 +48,40 @@ returns jsonb language sql stable set search_path = ''
 as $$ select private.news_feeds_to_read(); $$;
 
 grant execute on function private.news_feeds_to_read(), public.news_feeds_to_read() to service_role;
+
+-- The log is open to moderators, so it keeps the site and not the address.
+create or replace function private.add_news_feed(section text, name text, url text, terms_url text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  site text := private.clean_name(name);
+  address text := btrim(url);
+  terms text := btrim(terms_url);
+begin
+  perform private.require_admin();
+  if site is null or char_length(site) not between 2 and 40 then
+    raise exception using errcode = 'PT400', message = 'invalid_feed';
+  end if;
+  if address is null or char_length(address) > 500
+    or address !~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]/[^\s"<>]*$'
+    or terms is null or char_length(terms) > 500 or terms !~ '^https://[^\s"<>]+$' then
+    raise exception using errcode = 'PT400', message = 'invalid_link';
+  end if;
+  lock table public.news_feeds in share row exclusive mode;
+  -- /api/news reads them all at once and waits for the slowest.
+  if (select count(*) from public.news_feeds) >= 10 then
+    raise exception using errcode = 'PT409', message = 'too_many_feeds';
+  end if;
+  if exists (select 1 from public.news_feeds f where f.url = address) then
+    raise exception using errcode = 'PT409', message = 'feed_exists';
+  end if;
+  if not exists (select 1 from public.news_sections s where s.slug = add_news_feed.section) then
+    raise exception using errcode = 'PT404', message = 'section_not_found';
+  end if;
+  insert into public.news_feeds (section, name, url, terms_url)
+  values (add_news_feed.section, site, address, terms);
+  perform private.log_action(auth.uid(), null, 'add_feed', substring(address from '^https://([^/]+)'),
+    jsonb_build_object('title', site, 'section', add_news_feed.section, 'terms', terms));
+end;
+$$;

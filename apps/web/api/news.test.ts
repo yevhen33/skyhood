@@ -469,6 +469,16 @@ describe('GET /api/news', () => {
       expect(left).toMatchObject({ posts: news.posts, events: [] });
       expect(left.unavailable).toHaveLength(4);
 
+      // The feeds are read by the server alone; without them the answer is soon renewed.
+      vi.stubEnv('SUPABASE_SECRET_KEY', 'secret');
+      mockSources({
+        sections: () => Response.json(news),
+        supabase: url => (url.pathname.endsWith('_to_read') ? down() : Response.json([]))
+      });
+      const partial = await get();
+      expect(partial.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');
+      vi.stubEnv('SUPABASE_SECRET_KEY', '');
+
       mockSources({ sections: down });
       const response = await get();
       expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=120,');

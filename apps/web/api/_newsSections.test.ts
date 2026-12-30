@@ -149,7 +149,7 @@ describe('loadSectionNews', () => {
       return new Response(rss(item('Snow', 'https://example.com/a')));
     });
     vi.stubGlobal('fetch', fetchMock);
-    expect(await loadSectionNews(NOW)).toEqual({
+    expect((await loadSectionNews(NOW)).news).toEqual({
       sections: database.sections.slice(0, 2),
       posts: database.posts,
       headlines: [
@@ -178,7 +178,7 @@ describe('loadSectionNews', () => {
         )
       );
     answer(rss(item('Snow', 'https://example.com/a')) + ' '.repeat(1_500_000));
-    expect((await loadSectionNews(NOW)).brokenFeeds).toEqual([7]);
+    expect((await loadSectionNews(NOW)).news.brokenFeeds).toEqual([7]);
 
     // "Снег" in windows-1251.
     const [before = '', after = ''] = rss(item('|', 'https://example.com/a')).split('|');
@@ -191,7 +191,7 @@ describe('loadSectionNews', () => {
       ...new TextEncoder().encode(after)
     ]);
     answer(bytes, 'text/xml; charset=windows-1251');
-    expect((await loadSectionNews(NOW)).headlines[0]?.title).toBe('Снег');
+    expect((await loadSectionNews(NOW)).news.headlines[0]?.title).toBe('Снег');
   });
 
   it('does not wait long for a silent site', async () => {
@@ -203,7 +203,7 @@ describe('loadSectionNews', () => {
           )
     );
     const started = performance.now();
-    const news = await loadSectionNews(NOW);
+    const { news } = await loadSectionNews(NOW);
     expect(performance.now() - started).toBeLessThan(2400);
     expect(news).toMatchObject({ posts: database.posts, brokenFeeds: [7, 8] });
   });
@@ -214,7 +214,7 @@ describe('loadSectionNews', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const own = { posts: database.posts, headlines: [], brokenFeeds: [] };
-    expect(await loadSectionNews(NOW)).toMatchObject(own);
+    expect(await loadSectionNews(NOW)).toMatchObject({ news: own, isPartial: true });
     const keyFor = (name: string) =>
       fetchMock.mock.calls.find(([url]) => url.endsWith(name))?.[1]?.headers;
     expect(keyFor('news_feeds_to_read')).toMatchObject({ apikey: 'secret' });
@@ -222,12 +222,25 @@ describe('loadSectionNews', () => {
 
     vi.stubEnv('SUPABASE_SECRET_KEY', '');
     fetchMock.mockClear();
-    expect(await loadSectionNews(NOW)).toMatchObject(own);
+    expect(await loadSectionNews(NOW)).toMatchObject({ news: own, isPartial: false });
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the address of a feed out of the log', async () => {
+    const url = 'https://xn--a.com/rss?key=SECRET';
+    vi.stubGlobal('fetch', async (address: string) => {
+      if (address.endsWith('public_news')) return Response.json(database);
+      if (address.includes('/rpc/')) return Response.json([{ ...feeds[0], url }]);
+      throw new TypeError(`Failed to parse URL from ${address}`, { cause: { input: address } });
+    });
+    expect((await loadSectionNews(NOW)).news.brokenFeeds).toEqual([7]);
+    const logged = vi.mocked(console.error).mock.calls;
+    expect(logged).toEqual([[expect.stringContaining('News feed 7 (Example) failed')]]);
+    expect(JSON.stringify(logged)).not.toContain('SECRET');
   });
 
   it('has nothing without a database', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', '');
-    expect((await loadSectionNews(NOW)).sections).toEqual([]);
+    expect((await loadSectionNews(NOW)).news.sections).toEqual([]);
   });
 });
