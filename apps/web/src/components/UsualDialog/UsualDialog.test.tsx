@@ -106,10 +106,13 @@ describe('a day that is not usual', () => {
     });
     const dialog = await openDialog();
     await dialog.findByText(/1991–2020/);
-    expect(drawPicture).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining({ heading: 'December 15' })
+    // Drawn in an effect, after the text is there.
+    await waitFor(() =>
+      expect(drawPicture).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ heading: 'December 15' })
+      )
     );
     expect(dialog.queryByText(/Small Village/)).not.toBeInTheDocument();
   });

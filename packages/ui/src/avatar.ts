@@ -60,3 +60,15 @@ export function initials(name: string): string {
       : Array.from(words[0] ?? '').slice(0, 2);
   return letters.join('').toLocaleUpperCase();
 }
+
+/**
+ * The name of a control that shows only an avatar. It holds the initials that are seen there, so that
+ * people who control the page by voice can say them (WCAG 2.5.3).
+ */
+export function labelWithInitials(
+  label: string,
+  { avatar, name }: { avatar: string | null | undefined; name: string }
+): string {
+  const seen = parseAvatar(avatar) ? '' : initials(name);
+  return !seen || label.toLowerCase().includes(seen.toLowerCase()) ? label : `${seen}, ${label}`;
+}

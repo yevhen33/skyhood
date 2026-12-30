@@ -372,7 +372,7 @@ describe('GET /api/news', () => {
         ? Response.json({ features: [gdacs({ type: 'WF', hectares: 60_000 })] })
         : Response.json({ features: [gdacs({ id: 2 }), gdacs({ type: 'DR', id: 3 })] }),
     supabase: () => Response.json([]),
-    sections: () => Response.json({ sections: [], posts: [], feeds: [] })
+    sections: () => Response.json({ sections: [], posts: [] })
   };
 
   function mockSources(changes: Partial<Record<keyof typeof ok, (url: URL) => Response>> = {}) {
@@ -397,6 +397,7 @@ describe('GET /api/news', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     // Whatever a local .env holds, these tests decide whether Supabase is there.
     vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('SUPABASE_SECRET_KEY', '');
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -448,8 +449,7 @@ describe('GET /api/news', () => {
       const post = { id: 1, section: 'app', time: '2026-12-18T10:00:00Z', url: null };
       const news = {
         sections: [{ slug: 'app', names }],
-        posts: [{ ...post, titles: names, bodies: names }],
-        feeds: []
+        posts: [{ ...post, titles: names, bodies: names }]
       };
       mockSources({ sections: () => Response.json(news) });
       const body = newsResponseSchema.parse(await (await get()).json());

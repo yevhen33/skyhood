@@ -22,7 +22,6 @@ export const ukPages: PageMessages = {
     connected: {
       title: (name: string) => `Чат з ${name}`,
       connecting: 'З’єднуємо…',
-      connected: 'Вас з’єднано. Надсилання повідомлень скоро з’явиться.',
       reconnecting: 'З’єднання втрачено. Намагаємося відновити…',
       failed: 'Не вдалося з’єднатися. Спробуйте пізніше.',
       unverified:

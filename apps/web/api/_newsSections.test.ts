@@ -122,16 +122,17 @@ describe('loadSectionNews', () => {
         bodies: names('Opened'),
         url: null
       }
-    ],
-    feeds: [
-      { id: 7, section: 'world', name: 'Example', url: 'https://example.com/rss' },
-      { id: 8, section: 'world', name: 'Silent', url: 'https://silent.example/rss' }
     ]
   };
+  const feeds = [
+    { id: 7, section: 'world', name: 'Example', url: 'https://example.com/rss' },
+    { id: 8, section: 'world', name: 'Silent', url: 'https://silent.example/rss' }
+  ];
 
   beforeEach(() => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+    vi.stubEnv('SUPABASE_SECRET_KEY', 'secret');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -142,7 +143,8 @@ describe('loadSectionNews', () => {
 
   it('joins the own news with the feeds that answer', async () => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      if (url.includes('/rpc/public_news')) return Response.json(database);
+      if (url.endsWith('/rpc/public_news')) return Response.json(database);
+      if (url.endsWith('/rpc/news_feeds_to_read')) return Response.json(feeds);
       if (url.includes('silent')) return new Response('', { status: 500 });
       return new Response(rss(item('Snow', 'https://example.com/a')));
     });
@@ -171,7 +173,7 @@ describe('loadSectionNews', () => {
       vi.stubGlobal('fetch', (url: string) =>
         Promise.resolve(
           url.includes('/rpc/')
-            ? Response.json({ ...database, feeds: database.feeds.slice(0, 1) })
+            ? Response.json(url.endsWith('public_news') ? database : feeds.slice(0, 1))
             : new Response(body, { headers: { 'Content-Type': type } })
         )
       );
@@ -195,7 +197,7 @@ describe('loadSectionNews', () => {
   it('does not wait long for a silent site', async () => {
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
       url.includes('/rpc/')
-        ? Promise.resolve(Response.json(database))
+        ? Promise.resolve(Response.json(url.endsWith('public_news') ? database : feeds))
         : new Promise((_, reject) =>
             init?.signal?.addEventListener('abort', () => reject(new Error('Too late')))
           )
@@ -204,6 +206,24 @@ describe('loadSectionNews', () => {
     const news = await loadSectionNews(NOW);
     expect(performance.now() - started).toBeLessThan(2400);
     expect(news).toMatchObject({ posts: database.posts, brokenFeeds: [7, 8] });
+  });
+
+  it('asks for the addresses of feeds with the secret key only, and does without them', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.endsWith('public_news') ? Response.json(database) : new Response('', { status: 500 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const own = { posts: database.posts, headlines: [], brokenFeeds: [] };
+    expect(await loadSectionNews(NOW)).toMatchObject(own);
+    const keyFor = (name: string) =>
+      fetchMock.mock.calls.find(([url]) => url.endsWith(name))?.[1]?.headers;
+    expect(keyFor('news_feeds_to_read')).toMatchObject({ apikey: 'secret' });
+    expect(keyFor('public_news')).toMatchObject({ apikey: 'publishable' });
+
+    vi.stubEnv('SUPABASE_SECRET_KEY', '');
+    fetchMock.mockClear();
+    expect(await loadSectionNews(NOW)).toMatchObject(own);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('has nothing without a database', async () => {

@@ -13,6 +13,8 @@ const SignedInProfile = lazy(() => import('./SignedInProfile'));
 
 export interface EntryProfile {
   name: string;
+  /** What the link is called, with the initials that are seen on it. */
+  label: string;
   /** The avatar, ready to show: its drawings come with the profile, so guests don't load them. */
   picture: Record<'sm' | 'md', ReactElement>;
 }
@@ -49,7 +51,7 @@ export function AccountButton(): ReactElement {
     <>
       <Link
         to="/account"
-        aria-label={label}
+        aria-label={profile?.label ?? label}
         title={label}
         className={
           isDesktop
