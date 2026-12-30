@@ -10,7 +10,8 @@ import {
   FOCUS_RING,
   Popover,
   SegmentedControl,
-  Wordmark
+  Wordmark,
+  labelWithInitials
 } from '@skyhood/ui';
 import { setTheme, signOut } from '@/app/actions';
 import type { Messages } from '@/i18n/en';
@@ -174,11 +175,15 @@ function AccountMenu({
   trigger: ReactElement;
   withPerson?: boolean;
 }): ReactElement {
+  // With the person in the menu, the button itself is only their avatar.
+  const label = withPerson
+    ? labelWithInitials(`${text.accountMenu}: ${staff.name}`, staff)
+    : text.accountMenu;
   const [isSaving, startSaving] = useTransition();
   // The choice shows at once; the server sets the cookie and the page's theme behind it.
   const [shownTheme, showTheme] = useOptimistic(theme);
   return (
-    <Popover variant="icon" placement="up" align={align} label={text.accountMenu} trigger={trigger}>
+    <Popover variant="icon" placement="up" align={align} label={label} trigger={trigger}>
       <div className="grid gap-4" aria-busy={isSaving || undefined}>
         {withPerson && (
           <p className="grid min-w-0 text-sm">

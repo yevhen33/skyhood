@@ -1,4 +1,4 @@
-import { formatAvatar, initials, parseAvatar } from './avatar.ts';
+import { formatAvatar, initials, labelWithInitials, parseAvatar } from './avatar.ts';
 
 describe('parseAvatar', () => {
   it('reads a known character and colour', () => {
@@ -23,5 +23,17 @@ describe('initials', () => {
     ['😀 Smile', '😀S']
   ])('%j → %j', (name, expected) => {
     expect(initials(name)).toBe(expected);
+  });
+});
+
+describe('labelWithInitials', () => {
+  it.each([
+    [null, 'Anna Kovalenko', 'AK, Account: Anna Kovalenko'],
+    [null, 'Anna Cole', 'AC, Account: Anna Cole'],
+    [null, 'Anna', 'Account: Anna'],
+    ['wink-amber', 'Anna Kovalenko', 'Account: Anna Kovalenko'],
+    [null, '', 'Account: ']
+  ])('names the avatar %j of %j', (avatar, name, label) => {
+    expect(labelWithInitials(`Account: ${name}`, { avatar, name })).toBe(label);
   });
 });

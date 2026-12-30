@@ -498,15 +498,14 @@ export async function GET(request: Request): Promise<Response> {
       return fallback;
     });
   let staffDataFailed = false;
-  const [earthquakes, stormsAndVolcanoes, enso, gdacs, sectionNews, decisions] = await Promise.all([
+  const [earthquakes, stormsAndVolcanoes, enso, gdacs, sections, decisions] = await Promise.all([
     orMissing('earthquakes', fetchEarthquakes(now), []),
     orMissing('stormsAndVolcanoes', fetchStormsAndVolcanoes(now), []),
     orMissing('enso', fetchEnso(), null),
     orMissing('gdacs', fetchGdacs(now), { events: [], droughts: [], isPartial: false }),
     loadSectionNews(now).catch((error: unknown) => {
       console.error('News sections failed', error);
-      staffDataFailed = true;
-      return NO_SECTION_NEWS;
+      return { news: NO_SECTION_NEWS, isPartial: true };
     }),
     fetchDecisions().catch((error: unknown) => {
       // The news goes out without them, and the short cache asks again soon.
@@ -517,7 +516,8 @@ export async function GET(request: Request): Promise<Response> {
   ]);
   // Its other events are shown, but people should know that some are missing.
   if (gdacs.isPartial) unavailable.push('gdacs');
-  const hasSections = sectionNews.sections.length > 0;
+  if (sections.isPartial) staffDataFailed = true;
+  const hasSections = sections.news.sections.length > 0;
   if (unavailable.length === 4 && !gdacs.isPartial && !hasSections)
     return json({ error: 'unavailable' }, 502, ERROR_CACHE_SECONDS);
 
@@ -531,7 +531,7 @@ export async function GET(request: Request): Promise<Response> {
       events,
       enso,
       droughts: gdacs.droughts,
-      ...sectionNews,
+      ...sections.news,
       unavailable
     },
     200,

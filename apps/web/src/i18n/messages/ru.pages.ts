@@ -22,7 +22,6 @@ export const ruPages: PageMessages = {
     connected: {
       title: (name: string) => `Чат с ${name}`,
       connecting: 'Соединяем…',
-      connected: 'Вы на связи. Отправка сообщений скоро появится.',
       reconnecting: 'Соединение потеряно. Пробуем восстановить…',
       failed: 'Не удалось соединиться. Попробуйте позже.',
       unverified:

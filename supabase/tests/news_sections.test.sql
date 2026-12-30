@@ -82,6 +82,8 @@ select throws_ok($$ select public.save_news_post('events', '{a,b,c}', '{a,b,c}',
 
 select lives_ok($$ select public.add_news_feed('events', 'Example', 'https://example.com/rss.xml', 'https://example.com/terms') $$,
   'added');
+select results_eq($$ select reason from public.moderation_actions where action = 'add_feed' and actor_id = pg_temp.id('a') $$,
+  array['example.com'], 'the log has the site, not the address: it can hold a key');
 select throws_ok($$ select public.add_news_feed('events', 'Twice', 'https://example.com/rss.xml', 'https://example.com/terms') $$,
   'PT409', 'feed_exists', 'once');
 select throws_ok(format($$ select public.add_news_feed('events', 'Bad', %L, 'https://example.com/terms') $$, address),
@@ -103,14 +105,18 @@ set local role anon;
 select set_config('request.jwt.claims', '', true);
 select is(public.public_news() -> 'sections' -> 0 -> 'names' ->> 'uk', 'Оновлення', 'the names');
 select is(public.public_news() -> 'posts' -> 0 -> 'titles' ->> 'en', 'Forum is here', 'the news');
-select is(jsonb_array_length(public.public_news() -> 'feeds'), 10, 'the feeds');
-select ok(not (public.public_news() -> 'feeds' -> 0 ? 'terms_url'), 'without what is for staff');
+select ok(not public.public_news() ? 'feeds', 'but not the addresses of feeds, which can hold a key');
+select throws_ok($$ select public.news_feeds_to_read() $$, '42501', null, 'nor from their own function');
 select throws_ok($$ select * from public.news_posts $$, '42501', null, 'not from the table');
 select throws_ok($$ select public.remove_news_post(1, 'x') $$, '42501', null, 'and nothing to change');
 
 set local role authenticated;
 select pg_temp.sign_in('m');
 select is_empty($$ select 1 from public.news_posts $$, 'the table is for admins');
+select throws_ok($$ select public.news_feeds_to_read() $$, '42501', null, 'the addresses are for the server');
+set local role service_role;
+select is(jsonb_array_length(public.news_feeds_to_read()), 10, 'which reads them all');
+set local role authenticated;
 select pg_temp.sign_in('a');
 select throws_ok($$ select public.close_news_section('about-the-app', true, ' ') $$, 'PT400', 'reason_required', 'with a reason');
 select lives_ok($$ select public.close_news_section('about-the-app', true, 'old') $$, 'closed');

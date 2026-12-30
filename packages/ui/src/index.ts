@@ -4,6 +4,7 @@ export {
   DEFAULT_AVATAR_COLOR,
   formatAvatar,
   initials,
+  labelWithInitials,
   parseAvatar,
   type AvatarCharacter,
   type AvatarChoice,

@@ -29,12 +29,12 @@ const FEED_HEADERS = {
 
 const databaseSchema = z.object({
   sections: z.array(newsSectionSchema),
-  posts: z.array(newsPostSchema),
-  feeds: z.array(
-    z.object({ id: z.number(), section: z.string(), name: z.string(), url: z.string() })
-  )
+  posts: z.array(newsPostSchema)
 });
-type Feed = z.infer<typeof databaseSchema>['feeds'][number];
+const feedsSchema = z.array(
+  z.object({ id: z.number(), section: z.string(), name: z.string(), url: z.string() })
+);
+type Feed = z.infer<typeof feedsSchema>[number];
 
 type SectionNews = Required<Pick<NewsResponse, 'sections' | 'posts' | 'headlines' | 'brokenFeeds'>>;
 export const NO_SECTION_NEWS: SectionNews = {
@@ -212,25 +212,56 @@ async function fetchFeed(
   return headlines.map(headline => ({ ...headline, section, source: name }));
 }
 
-/** Without Supabase there are no sections. */
-export async function loadSectionNews(now: number): Promise<SectionNews> {
-  const { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
-  if (!base || !key) return NO_SECTION_NEWS;
-  const deadline = AbortSignal.timeout(FEEDS_DEADLINE_MS);
-  const response = await fetch(`${base}/rest/v1/rpc/public_news`, {
+async function callDatabase(base: string, key: string, name: string): Promise<unknown> {
+  const response = await fetch(`${base}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
     body: '{}',
     signal: AbortSignal.timeout(DATABASE_TIMEOUT_MS)
   });
-  if (!response.ok) throw new Error(`Sections failed with status ${response.status}`);
-  const { sections, posts, feeds } = databaseSchema.parse(await response.json());
+  if (!response.ok) throw new Error(`${name} failed with status ${response.status}`);
+  return response.json();
+}
+
+/** The addresses are for the server only. Null when they didn't load: the own news still go out. */
+async function loadFeeds(base: string): Promise<Feed[] | null> {
+  const { SUPABASE_SECRET_KEY: secretKey } = process.env;
+  if (!secretKey) return [];
+  try {
+    return feedsSchema.parse(await callDatabase(base, secretKey, 'news_feeds_to_read'));
+  } catch (error) {
+    console.error('Loading the news feeds failed', error);
+    return null;
+  }
+}
+
+function describeError(error: Error, url: string): string {
+  const { cause } = error;
+  const code = cause instanceof Error && 'code' in cause ? ` (${String(cause.code)})` : '';
+  return `${error.name}: ${error.message.replaceAll(url, '<address>')}${code}`;
+}
+
+interface LoadedNews {
+  news: SectionNews;
+  /** Something is missing for now, so the answer shouldn't be kept for long. */
+  isPartial: boolean;
+}
+
+/** Without Supabase there are no sections. */
+export async function loadSectionNews(now: number): Promise<LoadedNews> {
+  const { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+  if (!base || !key) return { news: NO_SECTION_NEWS, isPartial: false };
+  const deadline = AbortSignal.timeout(FEEDS_DEADLINE_MS);
+  const [own, feeds] = await Promise.all([callDatabase(base, key, 'public_news'), loadFeeds(base)]);
+  const { sections, posts } = databaseSchema.parse(own);
 
   const brokenFeeds: number[] = [];
   const headlines = await Promise.all(
-    feeds.map(feed =>
+    (feeds ?? []).map(feed =>
       fetchFeed(feed, now, deadline).catch((error: unknown) => {
-        console.error(`News feed failed: ${feed.url}`, error);
+        // Without the address, which can hold a key: fetch puts it into some of its messages.
+        const reason = error instanceof Error ? describeError(error, feed.url) : 'unknown';
+        console.error(`News feed ${feed.id} (${feed.name}) failed: ${reason}`);
         brokenFeeds.push(feed.id);
         return [];
       })
@@ -239,9 +270,12 @@ export async function loadSectionNews(now: number): Promise<SectionNews> {
   const all = headlines.flat().sort((a, b) => b.time.localeCompare(a.time));
   const filled = new Set([...posts, ...all].map(({ section }) => section));
   return {
-    sections: sections.filter(({ slug }) => filled.has(slug)),
-    posts,
-    headlines: all,
-    brokenFeeds
+    news: {
+      sections: sections.filter(({ slug }) => filled.has(slug)),
+      posts,
+      headlines: all,
+      brokenFeeds
+    },
+    isPartial: feeds === null
   };
 }
