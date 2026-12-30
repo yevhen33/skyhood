@@ -81,7 +81,7 @@ describe('AppRoutes', () => {
   });
 
   it.each([
-    ['/search', 'Search cities · Skyhood'],
+    ['/search', 'Weather in cities around the world · Skyhood'],
     ['/about', 'About · Skyhood'],
     ['/privacy', 'Privacy · Skyhood'],
     ['/terms', 'Terms of use · Skyhood'],

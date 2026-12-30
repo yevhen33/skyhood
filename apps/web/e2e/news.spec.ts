@@ -3,7 +3,7 @@ import { chooseSetting, expect, test } from './mocks';
 test('the news can be filtered, and the filter survives a reload', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'News', exact: true }).first().click();
-  await expect(page).toHaveTitle('World news · Skyhood');
+  await expect(page).toHaveTitle('World news: earthquakes, storms, wildfires · Skyhood');
   const events = page.getByRole('region', { name: 'Events' }).getByRole('listitem');
   await expect(page.getByText('Earthquake, magnitude 6.5')).toBeVisible();
 

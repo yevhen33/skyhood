@@ -226,7 +226,7 @@ export function ChatWindow({ friendName, actions, reconnecting }: ChatWindowProp
           // Keeps the focus in the field, so that a phone's keyboard stays open.
           onMouseDown={event => event.preventDefault()}
           className={classNames(
-            'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary transition-colors not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78 disabled:cursor-not-allowed disabled:opacity-40',
+            'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full md:size-10 bg-primary text-on-primary transition-colors not-disabled:hover:bg-primary/88 not-disabled:active:bg-primary/78 disabled:cursor-not-allowed disabled:opacity-40',
             FOCUS_RING
           )}>
           <Icon name="send" size={20} />

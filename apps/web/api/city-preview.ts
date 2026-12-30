@@ -1,5 +1,5 @@
 // Vercel Function: many bots don't run JS (link previews, most AI assistants), so for them vercel.json
-// rewrites /search/:id, /news and /forum in every language here, and this returns index.html with the
+// rewrites /search/:id, /news and /forum in every language here, and this returns app.html with the
 // title, the description and the text of that page: the weather of the city, the news with `page=news`,
 // the forum with `page=forum`. `page=forum-sitemap` is /forum-sitemap.xml.
 // People never reach it: theirs is the static SPA.
@@ -187,7 +187,7 @@ export async function GET(request: Request): Promise<Response> {
   if (requestUrl.searchParams.get('page') === 'forum-sitemap') return sitemap(requestUrl);
   let indexHtml: string;
   try {
-    const index = await fetch(new URL('/index.html', requestUrl.origin), {
+    const index = await fetch(new URL('/app.html', requestUrl.origin), {
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS)
     });
     // Also a 404: the page is part of every deployment, so its absence says nothing about the city.

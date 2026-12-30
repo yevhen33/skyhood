@@ -32,7 +32,10 @@ export function ShareButton({ place }: ShareButtonProps): ReactElement {
         type="button"
         aria-label={t.places.share}
         title={t.places.share}
-        className={buttonClassName('secondary', 'size-11 shrink-0 border-border bg-sunken px-0!')}
+        className={buttonClassName(
+          'secondary',
+          'size-11 md:size-10 shrink-0 border-border bg-sunken px-0!'
+        )}
         onClick={() => void share()}>
         <Icon name={copyState === 'copied' ? 'check' : 'share'} size={18} className="shrink-0" />
       </button>

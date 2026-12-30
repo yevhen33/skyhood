@@ -14,7 +14,7 @@ function mockFetch(
 ) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname === '/index.html') return new Response(page);
+    if (url.pathname === '/app.html') return new Response(page);
     if (url.pathname.startsWith('/api/') || url.hostname === 'api.open-meteo.com') return own(url);
     return geocoder();
   });
@@ -125,7 +125,7 @@ describe('city preview function', () => {
     );
     const html = await response.text();
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toContain('max-age=900,');
-    expect(html).toContain('<title>World news · Skyhood</title>');
+    expect(html).toContain('<title>World news: earthquakes, storms, wildfires · Skyhood</title>');
     expect(html).toContain('<link rel="canonical" href="https://weather.example/news" />');
     expect(html).toContain(
       '<a href="https://source.example/e?a=1&amp;b=2">Earthquake, magnitude 7.1</a>: 10 km W of &lt;Town&gt;, December 15 at 10:20 UTC'
@@ -204,7 +204,7 @@ describe('city preview function', () => {
     expect(placeLabel({ name: 'Somewhere' })).toBe('Somewhere');
   });
 
-  it('returns index.html with the city in the title, Open Graph tags and canonical URL', async () => {
+  it('returns the app shell with the city in the title, Open Graph tags and canonical URL', async () => {
     const fetchMock = mockFetch(() => Response.json(LVIV), indexHtml, weather);
 
     const response = await preview('702550');

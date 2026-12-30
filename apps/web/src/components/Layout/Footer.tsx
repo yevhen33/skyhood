@@ -9,13 +9,11 @@ import { REPOSITORY_URL } from '../../config/project';
 import { useT } from '../../i18n';
 import { hasAccountEntry, hasStoredSession, isForumEnabled } from '../../lib/accounts';
 
-const LINK_BASE = classNames(
-  'inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline',
+const LINK = classNames(
+  'inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline md:min-h-9',
   FOCUS_RING
 );
-const LINK = classNames(LINK_BASE, 'md:min-h-6');
-/** One under another, so with more room. */
-const LIST_LINK = classNames(LINK_BASE, 'md:min-h-9');
+const INLINE_LINK = classNames('rounded-sm underline-offset-4 hover:underline', FOCUS_RING);
 const BIG_LINK = classNames(
   'inline-flex min-h-11 items-center rounded-sm text-xl hover:text-accent',
   FOCUS_RING
@@ -33,13 +31,15 @@ const SECTIONS = ['weather', 'travel', 'skyhood'] as const;
 
 interface OutsideLinkProps {
   href: string;
+  /** Inside a sentence, where a tall link would push the lines apart. */
+  isInline?: boolean;
   children: ReactNode;
 }
 
-function OutsideLink({ href, children }: OutsideLinkProps): ReactElement {
+function OutsideLink({ href, isInline, children }: OutsideLinkProps): ReactElement {
   const t = useT();
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={LINK}>
+    <a href={href} target="_blank" rel="noreferrer" className={isInline ? INLINE_LINK : LINK}>
       {children}
       <span className="sr-only">{t.common.opensInNewTab}</span>
     </a>
@@ -114,7 +114,7 @@ export function Footer({ className }: FooterProps): ReactElement {
               <ul className="mt-3 columns-2 md:columns-3">
                 {FOOTER_CITIES.map((id, index) => (
                   <li key={id}>
-                    <Link to={`/search/${id}`} className={LIST_LINK}>
+                    <Link to={`/search/${id}`} className={LINK}>
                       {text.cities[index]}
                     </Link>
                   </li>
@@ -126,13 +126,13 @@ export function Footer({ className }: FooterProps): ReactElement {
                 <h2 id="footer-forum" className={TITLE}>
                   {nav.forum}
                 </h2>
-                <ul className="mt-3">
+                <ul className="mt-3 columns-2 md:columns-1">
                   {SECTIONS.map(section => (
                     <li key={section}>
                       <Link
                         to={`${FORUM_PATH}?topic=${section}`}
                         state={FROM_THE_TOP}
-                        className={LIST_LINK}>
+                        className={LINK}>
                         {text.sections[section]}
                       </Link>
                     </li>
@@ -149,9 +149,13 @@ export function Footer({ className }: FooterProps): ReactElement {
           <div className="grid gap-2 lg:col-span-2">
             <p>
               {t.layout.weatherDataBy}{' '}
-              <OutsideLink href="https://open-meteo.com/">Open-Meteo.com</OutsideLink>,{' '}
-              {t.layout.placesDataBy}{' '}
-              <OutsideLink href="https://www.geonames.org/">GeoNames</OutsideLink>
+              <OutsideLink isInline href="https://open-meteo.com/">
+                Open-Meteo.com
+              </OutsideLink>
+              , {t.layout.placesDataBy}{' '}
+              <OutsideLink isInline href="https://www.geonames.org/">
+                GeoNames
+              </OutsideLink>
             </p>
             <p className="flex flex-wrap items-center gap-x-6">
               <span>{t.layout.copyright(new Date().getFullYear())}</span>

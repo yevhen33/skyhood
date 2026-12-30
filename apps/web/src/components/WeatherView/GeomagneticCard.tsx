@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Card } from '@skyhood/ui';
+import { Card, classNames } from '@skyhood/ui';
 import { useSpaceWeather } from '../../hooks/useSpaceWeather';
 import { formatDayLabel } from '../../lib/format';
 import { currentKp, dailyMaxKp, kpLevel, type KpLevel } from '../../lib/geomagnetic';
@@ -95,8 +95,8 @@ export function GeomagneticCard({ now, timeZone, today }: GeomagneticCardProps):
       {data ? (
         <GeomagneticData periods={data.kp} now={now} timeZone={timeZone} today={today} />
       ) : (
-        // As tall as the data, so the cards below don't move.
-        <p className="mt-2 min-h-44 text-sm text-text-muted">
+        // While it loads, as tall as the data, so the cards below don't move.
+        <p className={classNames('mt-2 text-sm text-text-muted', isPending && 'min-h-44')}>
           {isPending ? text.loading : text.unavailable}
         </p>
       )}

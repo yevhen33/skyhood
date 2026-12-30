@@ -2,10 +2,11 @@ import type { ReactElement } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { classNames, FOCUS_RING, ICON_BUTTON, Wordmark } from '@skyhood/ui';
 import { prefetchRoute } from '../../app/routeModules';
+import { FORUM_PATH } from '../../config/forumPaths';
 import { APP_NAME } from '../../config/pageHead';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
-import { hasAccountEntry } from '../../lib/accounts';
+import { hasAccountEntry, isForumEnabled } from '../../lib/accounts';
 import { AccountButton } from '../AccountEntry/AccountEntry';
 import { Icon } from '../Icon/Icon';
 import { SearchBox } from '../SearchBox/SearchBox';
@@ -14,6 +15,7 @@ import { SettingsMenu } from '../SettingsMenu/SettingsMenu';
 // No Home: the wordmark leads there. News is the one item that stays on phones.
 const NAV_ITEMS = [
   { to: '/news', key: 'news', phone: true },
+  { to: FORUM_PATH, key: 'forum', phone: false },
   { to: '/about', key: 'about', phone: false }
 ] as const;
 
@@ -70,7 +72,7 @@ export function Header(): ReactElement {
           {/* The narrowest phones have no room for it: there it is in the footer. */}
           <nav aria-label={t.layout.mainNav} className="max-[22.4rem]:hidden">
             <ul className="flex gap-4 lg:gap-8">
-              {NAV_ITEMS.map(item => (
+              {NAV_ITEMS.filter(({ key }) => key !== 'forum' || isForumEnabled()).map(item => (
                 <li key={item.to} className={item.phone ? undefined : 'max-md:hidden'}>
                   <NavLink
                     to={item.to}

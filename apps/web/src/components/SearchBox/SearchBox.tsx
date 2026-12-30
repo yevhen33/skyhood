@@ -155,7 +155,7 @@ export function SearchBox({
         <div
           className={classNames(
             'flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border-strong bg-card pl-4 transition-colors hover:border-text has-[input:focus]:border-primary has-[input:focus]:outline-1',
-            isPopover ? 'h-11 w-40 lg:w-70' : 'h-13'
+            isPopover ? 'h-10 w-40 lg:w-70' : 'h-13'
           )}>
           <label htmlFor={`${listboxId}-input`} className="sr-only">
             {t.search.inputLabel}

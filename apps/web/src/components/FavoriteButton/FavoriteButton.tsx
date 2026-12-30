@@ -19,7 +19,7 @@ export function FavoriteButton({ place }: FavoriteButtonProps): ReactElement {
       type="button"
       className={buttonClassName(
         'secondary',
-        'shrink-0 border-border bg-sunken max-md:size-11 max-md:px-0 md:px-4'
+        'shrink-0 border-border bg-sunken max-md:size-11 max-md:px-0'
       )}
       aria-pressed={isFavorite}
       onClick={() => toggleFavorite(place)}>

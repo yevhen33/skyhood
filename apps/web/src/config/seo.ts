@@ -56,11 +56,10 @@ export interface StaticPage {
   language: Language;
 }
 
-/**
- * Pages prerendered as their own HTML file, in every language. The English "/" keeps index.html as
- * is: it's also the SPA fallback for every other URL, so its tags stay generic. Its languages are
- * in the sitemap.
- */
+/** The app without a page of its own: what every address without a file gets (vercel.json, vite.config.ts). */
+export const APP_SHELL_FILE = 'app.html';
+
+/** Pages prerendered as their own HTML file, in every language. The English "/" is index.html: `homePage`. */
 export const PRERENDERED_PAGES: readonly StaticPage[] = LANGUAGES.flatMap(language =>
   STATIC_PATHS.map(path => ({ path, language }))
 ).filter(({ path, language }) => path !== '/' || language !== DEFAULT_LANGUAGE);
@@ -145,7 +144,7 @@ const HOME_CITIES = 10;
 /**
  * Pages for bots that don't run JS, with their text: vercel.json sends them there by their user agent.
  * The news and the cities change all the time and come from api/city-preview.ts. The English home page
- * is index.html itself, which Vercel serves before it looks at any rule: its text is in <noscript>.
+ * is index.html, which Vercel serves before it looks at any rule: `homePage`.
  */
 export function botPages(
   indexHtml: string,
@@ -163,27 +162,32 @@ export function botPages(
   });
 }
 
+function withHead(html: string, { path, language }: StaticPage, siteUrl: string | undefined) {
+  const title = fullTitle(PAGE_TEXTS[language][path].title);
+  return applyPageHead(html, {
+    language,
+    title,
+    description: PAGE_TEXTS[language][path].description,
+    ...(siteUrl && {
+      url: siteUrl + localizedPath(path, language),
+      alternates: alternates(path, siteUrl),
+      picture: { url: siteUrl + sharePicturePath(language), alt: title }
+    })
+  });
+}
+
 /** Prerendered copies of index.html, one per static page, with that page's head tags. */
 export function staticPages(indexHtml: string, siteUrl: string | undefined) {
   return PRERENDERED_PAGES.map(page => {
-    const { path, language } = page;
-    const title = fullTitle(PAGE_TEXTS[language][path].title);
-    const html = path === '/search' ? applyNoScript(indexHtml, cityLinks(language)) : indexHtml;
-    return {
-      page,
-      fileName: staticPageFile(page),
-      source: applyPageHead(html, {
-        language,
-        title,
-        description: PAGE_TEXTS[language][path].description,
-        ...(siteUrl && {
-          url: siteUrl + localizedPath(path, language),
-          alternates: alternates(path, siteUrl),
-          picture: { url: siteUrl + sharePicturePath(language), alt: title }
-        })
-      })
-    };
+    const html =
+      page.path === '/search' ? applyNoScript(indexHtml, cityLinks(page.language)) : indexHtml;
+    return { page, fileName: staticPageFile(page), source: withHead(html, page, siteUrl) };
   });
+}
+
+/** People and bots get the same file at "/", so the text for bots is only in <noscript>. */
+export function homePage(appShell: string, siteUrl: string | undefined): string {
+  return withHead(appShell, { path: '/', language: DEFAULT_LANGUAGE }, siteUrl);
 }
 
 /**

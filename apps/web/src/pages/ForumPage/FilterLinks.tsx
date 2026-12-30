@@ -25,7 +25,7 @@ export function FilterLinks({ label, links }: FilterLinksProps): ReactElement {
               to={link.to}
               aria-current={link.isCurrent ? 'true' : undefined}
               className={classNames(
-                'flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
+                'flex min-h-11 md:min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
                 FOCUS_RING,
                 link.isCurrent
                   ? 'border-transparent bg-primary text-on-primary'

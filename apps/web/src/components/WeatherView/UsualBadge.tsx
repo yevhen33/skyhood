@@ -13,9 +13,9 @@ interface UsualBadgeProps {
 export function UsualBadge({ difference, onOpen }: UsualBadgeProps): ReactElement {
   const t = useT();
   return (
-    // It takes the room beside the lower button (on phones) and the gap below, so nothing moves when
-    // it appears.
-    <div className="mt-1 -mb-3 flex">
+    // It takes the room beside the lower button (on phones) or the gap below (on wider screens), so
+    // hardly anything moves when it appears.
+    <div className="mt-1 flex md:-mb-3">
       <button
         type="button"
         aria-haspopup="dialog"

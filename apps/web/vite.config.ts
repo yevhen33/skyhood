@@ -11,11 +11,13 @@ import { devApiPlugin } from './scripts/dev-api.ts';
 import { runtimeCaching } from './src/config/runtimeCaching.ts';
 import {
   absoluteHeadTags,
+  APP_SHELL_FILE,
   siteStructuredData,
   resolveSiteUrl,
   robotsTxt,
   sitemapXml,
   botPages,
+  homePage,
   homeText,
   PRERENDERED_PAGES,
   staticPageFile,
@@ -102,6 +104,8 @@ function seoPlugin(): Plugin {
         index.source,
         `<p>You need to enable JavaScript to run this app.</p>${homeText('en', features)}`
       );
+      this.emitFile({ type: 'asset', fileName: APP_SHELL_FILE, source: index.source });
+      index.source = homePage(index.source, siteUrl);
       if (siteUrl) {
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(siteUrl) });
       }
@@ -217,11 +221,12 @@ export default defineConfig(({ mode }) => ({
         // Its maps would be built after the Sentry plugin deletes maps, and nothing needs them.
         sourcemap: false,
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico,txt}'],
-        // The app shell is index.html; the per-route copies exist only for bots.
+        // One page is enough offline: the app shell. The per-route copies exist only for bots.
         // The map library needs a connection anyway and weighs more than the rest of the app. Its
         // name changes only with its version, so an old app still finds it after a deployment;
         // our own part of the map changes often and has to be precached for that.
         globIgnores: [
+          'index.html',
           ...PRERENDERED_PAGES.map(staticPageFile),
           'bots/**',
           'push.js',
@@ -230,7 +235,9 @@ export default defineConfig(({ mode }) => ({
         ],
         // Shows the weather warnings.
         importScripts: ['push.js'],
-        navigateFallback: '/index.html',
+        navigateFallback: `/${APP_SHELL_FILE}`,
+        // vercel.json redirects them, which the app itself doesn't.
+        navigateFallbackDenylist: [/^\/(en|ua)(\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching
       }

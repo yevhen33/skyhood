@@ -6,6 +6,13 @@
   "installCommand": "cd ../.. && npm ci",
   "outputDirectory": "dist",
   "functions": { "api/share-picture.ts": { "includeFiles": "share-picture/**" } },
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/en", "destination": "/", "permanent": true },
+    { "source": "/en/:path*", "destination": "/:path*", "permanent": true },
+    { "source": "/ua", "destination": "/uk", "permanent": true },
+    { "source": "/ua/:path*", "destination": "/uk/:path*", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/:lang(uk|ru)",
@@ -146,7 +153,7 @@
       ],
       "destination": "/api/city-preview?id=:id&lang=:lang"
     },
-    { "source": "/((?!assets/|sky/|api/).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|sky/|api/).*)", "destination": "/app.html" }
   ],
   "headers": [
     {
