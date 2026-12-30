@@ -22,17 +22,17 @@ export interface PageHead {
 /** Static routes: their titles and descriptions, used by the pages and prerendered at build. */
 export const STATIC_PAGES = {
   '/': {
-    title: 'Weather for your location',
+    title: 'Weather now, tomorrow and for 14 days',
     description:
       'Current weather, hourly and 14-day forecasts, air quality and pollen for where you are.'
   },
   '/search': {
-    title: 'Search cities',
+    title: 'Weather in cities around the world',
     description:
       'Find any city in the world and see its current weather, hourly and 14-day forecast.'
   },
   '/news': {
-    title: 'World news',
+    title: 'World news: earthquakes, storms, wildfires',
     description:
       'Strong earthquakes, hurricanes, floods, wildfires and volcanic eruptions around the world, droughts and El Niño status.'
   },

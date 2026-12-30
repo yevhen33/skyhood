@@ -65,7 +65,7 @@ const ANSWERS: Record<string, () => Response> = {
 function mockFetch(answers: Partial<typeof ANSWERS> = {}) {
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname === '/index.html') return new Response(indexHtml);
+    if (url.pathname === '/app.html') return new Response(indexHtml);
     const name = url.pathname.replace('/rest/v1/rpc/', '');
     const answer = { ...ANSWERS, ...answers }[name];
     if (!answer) throw new Error(`Unexpected request: ${url.href}`);

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactElement } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Link } from 'react-router';
-import { classNames, FOCUS_RING, ICON_BUTTON } from '@skyhood/ui';
+import { buttonClassName, ICON_BUTTON } from '@skyhood/ui';
 import { prefetchRoute } from '../../app/routeModules';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
@@ -55,10 +55,7 @@ export function AccountButton(): ReactElement {
         title={label}
         className={
           isDesktop
-            ? classNames(
-                'inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border-strong bg-card text-text transition-colors hover:bg-sunken active:border-text',
-                FOCUS_RING
-              )
+            ? buttonClassName('secondary', 'size-11 shrink-0 px-0! md:size-10')
             : ICON_BUTTON
         }
         onPointerEnter={() => prefetchRoute('/account')}

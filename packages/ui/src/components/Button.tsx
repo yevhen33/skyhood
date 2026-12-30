@@ -5,7 +5,7 @@ interface ButtonProps extends ComponentProps<'button'> {
   variant?: ButtonVariant;
 }
 
-/** A 44px pill button, large enough for touch. */
+/** A pill button: 44px on phones, large enough for touch, and 40px on wider screens. */
 export function Button({
   variant = 'primary',
   type = 'button',

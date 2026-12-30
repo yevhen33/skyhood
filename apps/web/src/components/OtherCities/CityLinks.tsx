@@ -15,7 +15,7 @@ export function CityLinks({ cities }: { cities: readonly LinkedCity[] }): ReactE
           <Link
             to={`/search/${id}`}
             className={classNames(
-              'inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm transition-colors hover:bg-sunken',
+              'inline-flex min-h-11 md:min-h-10 items-center rounded-full border border-border px-4 text-sm transition-colors hover:bg-sunken',
               FOCUS_RING
             )}>
             {name}

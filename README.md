@@ -114,11 +114,11 @@ Only these two branches are deployed (`git.deploymentEnabled` in each app's `ver
 
 The app is a static SPA, configured for [Vercel](https://vercel.com/) in `apps/web/vercel.json`. In the Vercel project, set **Root Directory** to `apps/web`:
 
-- **SPA fallback:** every path except `/assets/*` is rewritten to `index.html`, so deep links like `/search/703448` survive a reload.
+- **SPA fallback:** every path except `/assets/*` is rewritten to `app.html` (the app without the head tags of a page), so deep links like `/search/703448` survive a reload.
 - **Security headers:** a strict Content-Security-Policy (`script-src 'self'`, only the weather APIs in `connect-src`), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, HSTS.
-- **Caching:** hashed files in `/assets/` are cached for a year; `index.html` is revalidated on every visit.
+- **Caching:** hashed files in `/assets/` are cached for a year; HTML is revalidated on every visit.
 
-- **SEO:** set `SITE_URL` (e.g. `https://weather.example`) for production builds. On Vercel it falls back to the project's production domain. It is needed for the absolute `og:image` / `og:url` tags, `sitemap.xml` and the `Sitemap:` line in `robots.txt`; without it the build warns and leaves them out. Each page sets its own title, meta description and canonical URL at runtime. Link-preview bots don't run JS, so they see the static Open Graph tags from `index.html` and `public/og-image.jpg`.
+- **SEO:** set `SITE_URL` (e.g. `https://weather.example`) for production builds. On Vercel it falls back to the project's production domain. It is needed for the absolute `og:image` / `og:url` tags, `sitemap.xml` and the `Sitemap:` line in `robots.txt`; without it the build warns and leaves them out. Each page sets its own title, meta description and canonical URL at runtime. Link-preview bots don't run JS, so they see the Open Graph tags prerendered at build time and `public/og-image.jpg`.
 
 - **Languages:** Ukrainian and Russian pages have addresses of their own, `/uk/…` and `/ru/…`; English has no prefix. `src/app/LanguageRouter.tsx` keeps the address and the language in step, so links in the app are written without a language. An address without one opens in the reader's language. The build writes an HTML file per page and language with its title, description and `hreflang` links; a new page needs its rewrites in `vercel.json` (a test checks them).
 

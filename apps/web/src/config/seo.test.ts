@@ -8,6 +8,7 @@ import { STATIC_PAGES } from './pageHead';
 import {
   absoluteHeadTags,
   botPages,
+  homePage,
   PRERENDERED_PAGES,
   resolveSiteUrl,
   robotsTxt,
@@ -220,7 +221,7 @@ describe('prerendered static pages', () => {
 
   it('has a vercel.json rewrite for each page, before the SPA fallback', () => {
     const rewrites = vercelConfig.rewrites;
-    const fallback = rewrites.findIndex(rewrite => rewrite.destination === '/index.html');
+    const fallback = rewrites.findIndex(rewrite => rewrite.destination === '/app.html');
     for (const item of PRERENDERED_PAGES) {
       const source = localizedPath(item.path, item.language);
       const index = rewrites.findIndex(
@@ -229,6 +230,32 @@ describe('prerendered static pages', () => {
       expect(index, source).toBeGreaterThanOrEqual(0);
       expect(index, source).toBeLessThan(fallback);
     }
+  });
+});
+
+describe('the home page', () => {
+  it('has a head of its own, unlike the shell that answers for every address', () => {
+    const html = homePage(
+      indexHtml.replace('<!-- seo:absolute-tags -->', absoluteHeadTags('https://weather.example')),
+      'https://weather.example'
+    );
+    expect(html).toContain('<title>Weather now, tomorrow and for 14 days · Skyhood</title>');
+    expect(html).toContain('<link rel="canonical" href="https://weather.example/" />');
+    expect(html).toContain('hreflang="uk" href="https://weather.example/uk"');
+    expect(html).toContain('<div id="root"></div>');
+  });
+
+  it('is found at the code of the country and at the default language too', () => {
+    expect(vercelConfig.redirects).toContainEqual({
+      source: '/en/:path*',
+      destination: '/:path*',
+      permanent: true
+    });
+    expect(vercelConfig.redirects).toContainEqual({
+      source: '/ua/:path*',
+      destination: '/uk/:path*',
+      permanent: true
+    });
   });
 });
 
@@ -332,7 +359,7 @@ describe('city preview rewrite (vercel.json)', () => {
 
   it('comes before the SPA fallback, which leaves /api alone', () => {
     const rewrites = vercelConfig.rewrites;
-    const fallback = rewrites.findIndex(item => item.destination === '/index.html');
+    const fallback = rewrites.findIndex(item => item.destination === '/app.html');
     expect(rewrites.indexOf(rewrite as (typeof rewrites)[number])).toBeLessThan(fallback);
     expect(rewrites[fallback]?.source).toBe('/((?!assets/|sky/|api/).*)');
   });

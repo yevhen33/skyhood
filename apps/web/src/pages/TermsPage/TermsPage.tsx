@@ -24,7 +24,7 @@ export default function TermsPage(): ReactElement {
   return (
     <TextPage title={text.title} lead={text.lead}>
       <div>
-        <p className="pb-6 text-sm text-text-muted md:pb-8">{text.updated}</p>
+        <p className="pb-8 text-sm text-text-muted">{text.updated}</p>
         <TextSection title={text.serviceTitle}>
           <Paragraphs texts={text.service} />
         </TextSection>

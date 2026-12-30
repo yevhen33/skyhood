@@ -100,7 +100,7 @@ function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
                 // A conversation is still the forum; the profile is not every account page.
                 end={section.to !== FORUM_PATH}
                 className={classNames(
-                  'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
+                  'flex min-h-11 items-center justify-between md:min-h-10 gap-3 rounded-md px-3 text-text-secondary transition-colors hover:bg-sunken hover:text-text aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-text',
                   FOCUS_RING
                 )}>
                 {section.label}

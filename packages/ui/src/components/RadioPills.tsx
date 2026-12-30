@@ -41,7 +41,7 @@ export function RadioPills({
           <label
             key={option.value}
             className={classNames(
-              'relative flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm font-medium text-text transition-colors has-checked:border-primary has-checked:bg-primary has-checked:text-on-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent hover:not-has-checked:bg-sunken',
+              'relative flex min-h-11 md:min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-medium text-text transition-colors has-checked:border-primary has-checked:bg-primary has-checked:text-on-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent hover:not-has-checked:bg-sunken',
               error ? 'border-danger' : 'border-border-strong'
             )}>
             <input
