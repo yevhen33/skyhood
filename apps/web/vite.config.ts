@@ -237,7 +237,7 @@ export default defineConfig(({ mode }) => ({
         importScripts: ['push.js'],
         navigateFallback: `/${APP_SHELL_FILE}`,
         // vercel.json redirects them, which the app itself doesn't.
-        navigateFallbackDenylist: [/^\/(en|ua)(\/|$)/],
+        navigateFallbackDenylist: [/^\/(en|ua)([/?]|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching
       }

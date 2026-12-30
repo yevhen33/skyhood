@@ -57,14 +57,12 @@ export function usePageMeta(
 
   useEffect(() => {
     const title = fullTitle(pageTitle);
+    // Before the comparison: a prerendered page already has its title.
+    const isPageLoad = isFirstTitle;
+    isFirstTitle = false;
     if (document.title === title) return;
     document.title = title;
-
-    if (isFirstTitle) {
-      isFirstTitle = false;
-      return;
-    }
-    announce(title);
+    if (!isPageLoad) announce(title);
   }, [pageTitle, announce]);
 
   useEffect(() => {

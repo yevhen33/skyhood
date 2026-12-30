@@ -1,7 +1,8 @@
 import { act, render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { useLanguageStore } from '../store/languageStore';
-import { usePageMeta } from './usePageMeta';
+import { useRouteAnnouncerStore } from '../store/routeAnnouncerStore';
+import { resetPageTitleState, usePageMeta } from './usePageMeta';
 
 interface PageProps {
   title: string;
@@ -49,6 +50,26 @@ describe('usePageMeta', () => {
     expect(canonical()).toBe(`${window.location.origin}/news`);
     expect(document.head.querySelectorAll('meta[name="description"]')).toHaveLength(1);
     expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+  });
+
+  it('announces the first navigation from a page that came with its title', async () => {
+    resetPageTitleState();
+    document.title = 'About · Skyhood';
+    const announce = vi.fn();
+    useRouteAnnouncerStore.setState({ announce });
+    const router = createMemoryRouter(
+      [
+        { path: '/about', element: <Page title="About" description="About the app." /> },
+        { path: '/news', element: <Page title="News" description="World news." /> }
+      ],
+      { initialEntries: ['/about'] }
+    );
+    render(<RouterProvider router={router} />);
+    expect(announce).not.toHaveBeenCalled();
+
+    await act(() => router.navigate('/news'));
+
+    expect(announce).toHaveBeenCalledExactlyOnceWith('News · Skyhood');
   });
 
   it('names the address of the page in its language, and its translations', () => {
