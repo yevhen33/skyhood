@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy, createNonce } from './lib/csp';
 import { readSupabaseEnv } from './lib/env';
 import { gateBySession, toAal, UNAVAILABLE_PATH, type Session } from './lib/gate';
+import { SESSION_COOKIE_OPTIONS } from './lib/supabase/cookieOptions';
 
 interface PendingCookie {
   name: string;
@@ -89,6 +90,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       // Its own retries take up to 7 seconds with an empty screen; the page has a retry button.
       db: { retry: false },
       global: { fetch: (input, init) => fetch(input, { ...init, signal: deadline }) },
+      cookieOptions: SESSION_COOKIE_OPTIONS,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {

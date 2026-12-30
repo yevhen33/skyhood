@@ -3,10 +3,12 @@ import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { proxy } from './proxy';
 
-const { getClaims, fromMock } = vi.hoisted(() => ({ getClaims: vi.fn(), fromMock: vi.fn() }));
-vi.mock('@supabase/ssr', () => ({
-  createServerClient: () => ({ auth: { getClaims }, from: fromMock })
+const { createServerClient, getClaims, fromMock } = vi.hoisted(() => ({
+  createServerClient: vi.fn(),
+  getClaims: vi.fn(),
+  fromMock: vi.fn()
 }));
+vi.mock('@supabase/ssr', () => ({ createServerClient }));
 
 const visit = (path = '/reports') => proxy(new NextRequest(`https://admin.example${path}`));
 
@@ -14,6 +16,7 @@ beforeEach(() => {
   vi.stubEnv('SUPABASE_URL', 'https://db.example');
   vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  createServerClient.mockReturnValue({ auth: { getClaims }, from: fromMock });
   getClaims.mockResolvedValue({ data: { claims: { sub: 'me', aal: 'aal2' } }, error: null });
 });
 
@@ -24,6 +27,15 @@ describe('proxy', () => {
     expect((await visit()).headers.get('location')).toBe('https://admin.example/mfa');
     getClaims.mockResolvedValue({ data: null, error: null });
     expect((await visit()).headers.get('location')).toBe('https://admin.example/sign-in');
+  });
+
+  it('keeps the session out of reach of scripts', async () => {
+    await visit();
+    expect(createServerClient).toHaveBeenLastCalledWith(
+      'https://db.example',
+      'sb_publishable_test',
+      expect.objectContaining({ cookieOptions: expect.objectContaining({ httpOnly: true }) })
+    );
   });
 
   it('never queries the database: the role is the layout and the database job', async () => {
