@@ -158,5 +158,29 @@ select ok(not has_column_privilege('service_role', 'public.user_access', 'role',
 select ok(not has_table_privilege('service_role', 'public.user_access', 'insert, update, delete'),
   'and changes nothing');
 
+-- What the sign-in service would write for a new address or a password.
+update auth.users set email_change = 'new@example.com', email_change_token_new = 'token', email_change_sent_at = now()
+where id = '00000000-0000-0000-0000-00000000000c';
+select results_eq(
+  $$ select email_change::text, email_change_token_new::text, email_change_sent_at is not null from auth.users
+     where id = '00000000-0000-0000-0000-00000000000c' $$, $$ values ('', '', true) $$,
+  'a new address is forgotten, and the wait before the next email stays');
+insert into auth.identities (user_id, provider, provider_id, identity_data)
+values ('00000000-0000-0000-0000-00000000000c', 'email', 'c', '{"sub": "c", "email": "new@example.com"}');
+select throws_ok(
+  $$ update auth.users set email = 'new@example.com' where id = '00000000-0000-0000-0000-00000000000c' $$,
+  'PT403', 'google_sign_in_only', 'nobody can move an account to another address');
+select throws_ok(
+  $$ update auth.users set email = null where id = '00000000-0000-0000-0000-00000000000c' $$,
+  'PT403', 'google_sign_in_only', 'or leave it without one');
+select throws_ok(
+  $$ update auth.users set encrypted_password = 'hash' where id = '00000000-0000-0000-0000-00000000000c' $$,
+  'PT403', 'google_sign_in_only', 'or add a password');
+insert into auth.identities (user_id, provider, provider_id, identity_data)
+values ('00000000-0000-0000-0000-00000000000c', 'google', 'c', '{"sub": "c", "email": "moved@example.com"}');
+select lives_ok(
+  $$ update auth.users set email = 'moved@example.com', last_sign_in_at = now()
+     where id = '00000000-0000-0000-0000-00000000000c' $$, 'the address of the Google account itself is fine');
+
 select * from finish();
 rollback;

@@ -118,10 +118,14 @@ test.describe('on a phone', () => {
     await page.goto('/about');
     await page.goto('/search/703448');
     const back = page.getByRole('banner').getByRole('link', { name: 'Back' });
+    // Then it is among the recent cities.
+    await expect(page.getByRole('heading', { level: 1, name: /Kyiv/ })).toBeVisible();
     // Opened from outside: to the search.
     await back.click();
     await expect(page).toHaveURL(/\/search$/);
-    await page.getByRole('link', { name: /Kyiv/ }).first().click();
+    // The footer has a link to it too, hidden during a search.
+    const recent = page.getByRole('region', { name: 'Recently viewed' });
+    await recent.getByRole('link', { name: /Kyiv/ }).click();
     await expect(page).toHaveURL(/\/search\/703448$/);
     await back.click();
     await expect(page).toHaveURL(/\/search$/);
