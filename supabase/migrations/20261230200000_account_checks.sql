@@ -13,7 +13,9 @@ begin
     -- Also ends a change that was asked for before this trigger.
     or (new.email is distinct from old.email and not exists (
       select 1 from auth.identities i
-      where i.user_id = new.id and lower(i.identity_data ->> 'email') = lower(new.email)
+      -- The service makes one of the provider "email" just before it changes the address.
+      where i.user_id = new.id and i.provider = 'google'
+        and lower(i.identity_data ->> 'email') = lower(new.email)
     ))
   then
     raise exception using errcode = 'PT403', message = 'google_sign_in_only';
@@ -32,6 +34,11 @@ end;
 $$;
 
 revoke all on function private.keep_google_sign_in() from public;
+
+-- What was asked for or set before.
+update auth.users set email_change = '', email_change_token_new = '', email_change_token_current = ''
+where email_change <> '';
+update auth.users set encrypted_password = '' where encrypted_password <> '';
 
 create trigger keep_google_sign_in
 before update of email, email_change, phone, phone_change, encrypted_password on auth.users

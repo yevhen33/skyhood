@@ -165,6 +165,8 @@ select results_eq(
   $$ select email_change::text, email_change_token_new::text, email_change_sent_at is not null from auth.users
      where id = '00000000-0000-0000-0000-00000000000c' $$, $$ values ('', '', true) $$,
   'a new address is forgotten, and the wait before the next email stays');
+insert into auth.identities (user_id, provider, provider_id, identity_data)
+values ('00000000-0000-0000-0000-00000000000c', 'email', 'c', '{"sub": "c", "email": "new@example.com"}');
 select throws_ok(
   $$ update auth.users set email = 'new@example.com' where id = '00000000-0000-0000-0000-00000000000c' $$,
   'PT403', 'google_sign_in_only', 'nobody can move an account to another address');
