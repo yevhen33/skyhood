@@ -1,75 +1,70 @@
 import { useEffect, useState } from 'react';
 
-/** The bars of a mobile browser come and go too, but none is as tall as a keyboard. */
-const KEYBOARD_MIN_HEIGHT = 150;
+/** With the bars of a mobile browser the page keeps more of the screen, with a keyboard less. */
+const KEYBOARD_SHARE = 0.7;
+/** The keyboard has slid in or out by then. */
+const SETTLE_MS = 700;
 
-const NO_TEXT = [
-  'button',
-  'checkbox',
-  'color',
-  'file',
-  'image',
-  'radio',
-  'range',
-  'reset',
-  'submit'
-];
+/** The others open a picker, or nothing. */
+const TYPED = ['email', 'number', 'password', 'search', 'tel', 'text', 'url'];
 
 function takesText(element: EventTarget | null): boolean {
-  if (element instanceof HTMLInputElement) return !NO_TEXT.includes(element.type);
-  return (
-    element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLElement && element.isContentEditable)
-  );
+  if (element instanceof HTMLInputElement) {
+    return TYPED.includes(element.type) && !element.readOnly;
+  }
+  if (element instanceof HTMLTextAreaElement) return !element.readOnly;
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
+/** Nothing is remembered: a height from before a turn of the phone would be wrong after it. */
+function isKeyboardOpen(): boolean {
+  if (!takesText(document.activeElement)) return false;
+  const { screen, visualViewport: viewport, innerWidth, innerHeight } = window;
+  // Zooming in makes the visible part smaller as well.
+  const height = viewport ? viewport.height * viewport.scale : innerHeight;
+  // Some phones give the same width and height of the screen however they are held.
+  const short = Math.min(screen.width, screen.height);
+  const long = Math.max(screen.width, screen.height);
+  return height < KEYBOARD_SHARE * (innerWidth > short ? short : long);
 }
 
 /**
  * Whether the keyboard of a phone is open, or about to be. No browser says it everywhere: a field
  * with the focus opens it, but it can be closed and opened again while the field keeps the focus, and
- * only the height of the screen that is left tells.
+ * only the height that is left of the screen tells.
  */
 export function useKeyboardOpen(): boolean {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isKeyboardOpen);
 
   useEffect(() => {
-    const viewport = window.visualViewport;
-    // Zooming in makes the visible part smaller as well.
-    const measure = () => (viewport ? viewport.height * viewport.scale : window.innerHeight);
-    let width = window.innerWidth;
-    let fullHeight = measure();
-    let isShrunk = false;
-
-    const onResize = () => {
-      const height = measure();
-      if (window.innerWidth !== width) {
-        // Turned on its side.
-        width = window.innerWidth;
-        fullHeight = height;
-        isShrunk = false;
-        return;
-      }
-      const wasShrunk = isShrunk || height - fullHeight > KEYBOARD_MIN_HEIGHT;
-      fullHeight = Math.max(fullHeight, height);
-      isShrunk = fullHeight - height > KEYBOARD_MIN_HEIGHT;
-      if (isShrunk) setIsOpen(takesText(document.activeElement));
-      else if (wasShrunk) setIsOpen(false);
+    let timer: number | undefined;
+    const settle = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        setIsOpen(isKeyboardOpen());
+      }, SETTLE_MS);
     };
     const onFocusIn = (event: FocusEvent) => {
+      // At once, or the first thing to be seen is what the keyboard lifts.
       if (takesText(event.target)) setIsOpen(true);
+      settle();
     };
-    const onFocusOut = (event: FocusEvent) => {
-      // While the keyboard slides away, the resize at its end is the answer.
-      if (!isShrunk && !takesText(event.relatedTarget)) setIsOpen(false);
+    const onResize = () => {
+      if (isKeyboardOpen()) setIsOpen(true);
+      // On its way in or out the height says little.
+      else if (timer === undefined) setIsOpen(false);
     };
 
-    const target = viewport ?? window;
-    target.addEventListener('resize', onResize);
+    const viewport = window.visualViewport ?? window;
+    viewport.addEventListener('resize', onResize);
     document.addEventListener('focusin', onFocusIn);
-    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('focusout', settle);
     return () => {
-      target.removeEventListener('resize', onResize);
+      window.clearTimeout(timer);
+      viewport.removeEventListener('resize', onResize);
       document.removeEventListener('focusin', onFocusIn);
-      document.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('focusout', settle);
     };
   }, []);
 
