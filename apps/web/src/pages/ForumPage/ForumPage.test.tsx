@@ -10,7 +10,8 @@ import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import type { ForumReply, ForumSection, ForumThread, Suggestion } from '../../lib/forumSchema';
 import { useLanguageStore } from '../../store/languageStore';
-import { renderWithProviders } from '../../test/utils';
+import { makeNewsResponse } from '../../test/fixtures';
+import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
 
 vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof accountApi>()),
@@ -475,6 +476,59 @@ describe('the form', () => {
       audience: 'invited',
       invited: ['ann'],
       place: null
+    });
+  });
+
+  describe('about news', () => {
+    const names = (name: string) => ({ en: name, uk: `${name} uk`, ru: `${name} ru` });
+    const openNews = (section: string, url: string | null, id = 7) => {
+      mockFetch({
+        '/api/news': () =>
+          jsonResponse(
+            makeNewsResponse({
+              posts: [
+                {
+                  id: 7,
+                  section,
+                  time: '2026-12-15T10:00:00Z',
+                  titles: names('Strike at airports'),
+                  bodies: names('Text'),
+                  url
+                }
+              ]
+            })
+          )
+      });
+      return open(`/new?news=${id}`);
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('starts with the title, the link and the section of the same name', async () => {
+      openNews('travel', 'https://example.com/strike');
+      const text = await screen.findByRole('textbox', { name: 'Text' });
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Strike at airports');
+      expect(text).toHaveValue('\n\nhttps://example.com/strike');
+      expect(screen.getByRole('radio', { name: 'Travel' })).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      await title('Title of one');
+      expect(api.addThread).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Strike at airports', topic: 'travel' })
+      );
+    });
+
+    it('leaves the choice of a section that the forum does not have', async () => {
+      openNews('app', null);
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Strike at airports'
+      );
+      expect(screen.getByRole('radio', { name: 'Travel' })).not.toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(await screen.findByText('Choose a section')).toBeVisible();
+    });
+
+    it('is empty when the news is gone', async () => {
+      openNews('travel', null, 8);
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('');
     });
   });
 

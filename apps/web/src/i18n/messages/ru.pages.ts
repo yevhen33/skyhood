@@ -204,6 +204,7 @@ export const ruPages: PageMessages = {
     latestTitle: 'Последние новости',
     otherSites: 'С других сайтов',
     readMore: 'Подробнее',
+    discuss: 'Обсудить на форуме',
     filters: {
       all: 'Все',
       earthquake: 'Землетрясения',

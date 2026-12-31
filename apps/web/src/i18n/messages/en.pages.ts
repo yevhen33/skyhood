@@ -197,6 +197,7 @@ export const enPages = {
     latestTitle: 'Latest news',
     otherSites: 'From other sites',
     readMore: 'Read more',
+    discuss: 'Discuss on the forum',
     filters: {
       all: 'All',
       earthquake: 'Earthquakes',

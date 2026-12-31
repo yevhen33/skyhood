@@ -1,8 +1,11 @@
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 import { CARD, classNames, FOCUS_RING, TEXT_LINK } from '@skyhood/ui';
 import { Icon } from '../../components/Icon/Icon';
+import { newsThreadPath } from '../../config/forumPaths';
 import { useLanguage, useT } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
+import { isForumEnabled } from '../../lib/accounts';
 import type { NewsHeadline, NewsPost, NewsResponse } from '../../lib/newsSchema';
 import { newsDay } from '../../lib/newsText';
 
@@ -17,6 +20,7 @@ export function Posts({ posts, title }: PostsProps): ReactElement {
   const t = useT();
   const text = usePageT().news;
   const language = useLanguage();
+  const hasForum = isForumEnabled();
   return (
     <section aria-labelledby="news-posts" className={classNames(CARD, 'px-5 pt-4 md:px-6')}>
       <h2 id="news-posts" className="text-lg font-medium">
@@ -29,13 +33,23 @@ export function Posts({ posts, title }: PostsProps): ReactElement {
             <p className="wrap-anywhere whitespace-pre-line text-text-secondary">
               {bodies[language]}
             </p>
-            {url && (
-              <a href={url} target="_blank" rel="noreferrer" className={TEXT_LINK}>
-                {text.readMore}
-                <span className="sr-only">
-                  : {titles[language]}. {t.common.opensInNewTab}
-                </span>
-              </a>
+            {(url || hasForum) && (
+              <p className="flex flex-wrap gap-x-6 gap-y-2">
+                {url && (
+                  <a href={url} target="_blank" rel="noreferrer" className={TEXT_LINK}>
+                    {text.readMore}
+                    <span className="sr-only">
+                      : {titles[language]}. {t.common.opensInNewTab}
+                    </span>
+                  </a>
+                )}
+                {hasForum && (
+                  <Link to={newsThreadPath(id)} className={TEXT_LINK}>
+                    {text.discuss}
+                    <span className="sr-only">: {titles[language]}</span>
+                  </Link>
+                )}
+              </p>
             )}
             <time dateTime={time} className="text-sm text-text-muted">
               {newsDay(time, t)}

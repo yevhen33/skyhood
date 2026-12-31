@@ -3,6 +3,11 @@
 export const FORUM_PATH = '/forum';
 export const NEW_THREAD_PATH = `${FORUM_PATH}/new`;
 
+/** Names the news that a new conversation is about. In the address, so that it outlives a sign-in. */
+export const NEWS_PARAM = 'news';
+export const newsThreadPath = (postId: number): string =>
+  `${NEW_THREAD_PATH}?${NEWS_PARAM}=${postId}`;
+
 export const threadPath = (id: string): string => `${FORUM_PATH}/${id}`;
 
 /** A list of one section, or of all. */

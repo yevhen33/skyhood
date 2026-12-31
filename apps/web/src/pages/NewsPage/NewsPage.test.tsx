@@ -265,6 +265,21 @@ describe('NewsPage near a place', () => {
       ]
     };
 
+    it('leads from own news to a new conversation, unless the forum is hidden', async () => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+      vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+      const { unmount } = renderNews(added);
+      expect(
+        await screen.findByRole('link', { name: 'Discuss on the forum: Post 2' })
+      ).toHaveAttribute('href', '/forum/new?news=2');
+      unmount();
+      vi.stubEnv('VITE_FORUM_HIDDEN', 'true');
+      renderNews(added);
+      await screen.findByRole('heading', { name: 'Post 2' });
+      expect(screen.queryByRole('link', { name: /^Discuss/ })).not.toBeInTheDocument();
+      vi.unstubAllEnvs();
+    });
+
     it('shows the latest above the events', async () => {
       renderNews(added);
       expect(await screen.findByRole('heading', { name: 'Post 3' })).toBeVisible();
