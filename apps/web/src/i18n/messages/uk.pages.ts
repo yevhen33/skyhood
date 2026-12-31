@@ -204,6 +204,7 @@ export const ukPages: PageMessages = {
     latestTitle: 'Останні новини',
     otherSites: 'З інших сайтів',
     readMore: 'Докладніше',
+    discuss: 'Обговорити на форумі',
     filters: {
       all: 'Усі',
       earthquake: 'Землетруси',

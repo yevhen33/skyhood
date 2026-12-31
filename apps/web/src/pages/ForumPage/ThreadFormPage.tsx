@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import * as z from 'zod/mini';
 import {
   Avatar,
@@ -16,8 +16,9 @@ import {
 import type { ForumPlace } from '../../api/forum';
 import { AccountFrame } from '../../components/AccountFrame/AccountFrame';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
-import { FORUM_PATH, threadPath } from '../../config/forumPaths';
+import { FORUM_PATH, NEWS_PARAM, threadPath } from '../../config/forumPaths';
 import { useAddThread, useEditThread, useSections, useThread } from '../../hooks/useForum';
+import { useNews } from '../../hooks/useNews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useConnections } from '../../hooks/usePeople';
 import { useLanguage } from '../../i18n';
@@ -90,13 +91,21 @@ function placeOf(thread: ForumThread): ForumPlace | null {
 
 const NOBODY_ONLINE: ReadonlySet<string> = new Set();
 
+interface ThreadStart {
+  title: string;
+  body: string;
+  topic?: string;
+}
+
 interface ThreadFormProps {
   me: string;
+  /** What a new conversation begins with. */
+  start?: ThreadStart;
   /** The conversation to change; unset for a new one. */
   thread?: ForumThread;
 }
 
-function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
+function ThreadForm({ me, start, thread }: ThreadFormProps): ReactElement {
   const t = usePageT();
   const text = t.forum;
   const errorTexts = text.errors;
@@ -121,9 +130,9 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      title: thread?.title ?? '',
-      body: thread?.body ?? '',
-      topic: thread?.topic,
+      title: (thread ?? start)?.title ?? '',
+      body: (thread ?? start)?.body ?? '',
+      topic: (thread ?? start)?.topic,
       audience: 'everyone',
       invited: [],
       place: thread ? placeOf(thread) : null
@@ -237,6 +246,45 @@ function ThreadForm({ me, thread }: ThreadFormProps): ReactElement {
   );
 }
 
+interface NewsThreadProps {
+  me: string;
+  postId: string;
+}
+
+/** A new conversation about news. If the news is gone or doesn't load, the form is empty. */
+function NewsThread({ me, postId }: NewsThreadProps): ReactElement {
+  const text = usePageT().forum;
+  const language = useLanguage();
+  const news = useNews();
+  const sections = useSections();
+  // Once: when the data loads again, the form must stay, with what the person has written.
+  const [start, setStart] = useState<ThreadStart | 'none'>();
+  if (start) return <ThreadForm me={me} start={start === 'none' ? undefined : start} />;
+
+  const post = news.data?.posts?.find(({ id }) => String(id) === postId);
+  // The browser may still have the list from yesterday, without this news.
+  const isReady = !sections.isLoading && (post !== undefined || !news.isFetching);
+  if (isReady) {
+    // The forum may have a section with the same address, such as "travel".
+    const section = sections.data?.find(({ slug, closed }) => slug === post?.section && !closed);
+    setStart(
+      post
+        ? {
+            title: post.titles[language],
+            // The person's own words go above the link.
+            body: post.url ? `\n\n${post.url}` : '',
+            topic: section?.slug
+          }
+        : 'none'
+    );
+  }
+  return (
+    <p role="status" className="text-text-muted">
+      {text.loading}
+    </p>
+  );
+}
+
 function EditThread({ me, id }: { me: string; id: string }): ReactElement | null {
   const t = usePageT();
   const { data: thread, error, dataUpdatedAt, refetch } = useThread(id);
@@ -265,6 +313,8 @@ function EditThread({ me, id }: { me: string; id: string }): ReactElement | null
 export default function ThreadFormPage(): ReactElement {
   const text = usePageT().forum;
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const postId = params.get(NEWS_PARAM);
   const title = id ? text.editThread : text.newThread;
   usePageMeta(title, text.meta.description, { noIndex: true });
   return (
@@ -286,6 +336,8 @@ export default function ThreadFormPage(): ReactElement {
           <UsernameNotice />
         ) : id ? (
           <EditThread key={id} me={account.id} id={id} />
+        ) : postId ? (
+          <NewsThread key={account.id} me={account.id} postId={postId} />
         ) : (
           <ThreadForm key={account.id} me={account.id} />
         )

@@ -1,6 +1,7 @@
 import axe from 'axe-core';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { QueryClient } from '@tanstack/react-query';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/forum';
 import * as weatherApi from '../../api/openMeteo';
@@ -10,7 +11,13 @@ import { AppRoutes } from '../../app/AppRoutes';
 import { LANGUAGES } from '../../i18n/languages';
 import type { ForumReply, ForumSection, ForumThread, Suggestion } from '../../lib/forumSchema';
 import { useLanguageStore } from '../../store/languageStore';
-import { renderWithProviders } from '../../test/utils';
+import { makeNewsResponse } from '../../test/fixtures';
+import {
+  createTestQueryClient,
+  jsonResponse,
+  mockFetch,
+  renderWithProviders
+} from '../../test/utils';
 
 vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof accountApi>()),
@@ -114,7 +121,8 @@ const account = (username: string | null): accountApi.Account => ({
   profile: { username, display_name: 'Me', avatar: null, visibility: 'everyone' },
   access: { status: 'active', suspended_until: null }
 });
-const open = (path = '') => renderWithProviders(<AppRoutes />, { route: `/forum${path}` });
+const open = (path = '', queryClient?: QueryClient) =>
+  renderWithProviders(<AppRoutes />, { route: `/forum${path}`, queryClient });
 /** Wide enough for the column next to the list. */
 const stubWide = () =>
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -475,6 +483,102 @@ describe('the form', () => {
       audience: 'invited',
       invited: ['ann'],
       place: null
+    });
+  });
+
+  describe('about news', () => {
+    interface NewsOptions {
+      id?: number;
+      /** With data from an earlier visit. */
+      queryClient?: QueryClient;
+      /** The server answers only then. */
+      until?: Promise<void>;
+    }
+    const names = (name: string) => ({ en: name, uk: `${name} uk`, ru: `${name} ru` });
+    const openNews = (
+      section: string,
+      url: string | null,
+      { id = 7, queryClient, until }: NewsOptions = {}
+    ) => {
+      mockFetch({
+        '/api/news': async () => {
+          await until;
+          return jsonResponse(
+            makeNewsResponse({
+              posts: [
+                {
+                  id: 7,
+                  section,
+                  time: '2026-12-15T10:00:00Z',
+                  titles: names('Strike at airports'),
+                  bodies: names('Text'),
+                  url
+                }
+              ]
+            })
+          );
+        }
+      });
+      return open(`/new?news=${id}`, queryClient);
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('starts with the title, the link and the section of the same name', async () => {
+      openNews('travel', 'https://example.com/strike');
+      const text = await screen.findByRole('textbox', { name: 'Text' });
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Strike at airports');
+      expect(text).toHaveValue('\n\nhttps://example.com/strike');
+      expect(screen.getByRole('radio', { name: 'Travel' })).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      await title('Title of one');
+      expect(api.addThread).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Strike at airports', topic: 'travel' })
+      );
+    });
+
+    it('leaves the choice of a section that the forum does not have', async () => {
+      openNews('app', null);
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Strike at airports'
+      );
+      expect(screen.getByRole('radio', { name: 'Travel' })).not.toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(await screen.findByText('Choose a section')).toBeVisible();
+    });
+
+    it('stays with what is written when the sections or the news fail and load again', async () => {
+      vi.mocked(api.loadSections).mockRejectedValue(new peopleApi.PeopleError(400, 'x'));
+      mockFetch({ '/api/news': () => jsonResponse({}, 404) });
+      const { queryClient } = open('/new?news=7');
+      const field = await screen.findByRole('textbox', { name: 'Title' });
+      await userEvent.type(field, 'My words');
+      const retry = await screen.findByRole('button', { name: /try again/i });
+      vi.mocked(api.loadSections).mockResolvedValue(SECTIONS);
+      await userEvent.click(retry);
+      expect(await screen.findByRole('radio', { name: 'Travel' })).toBeVisible();
+      await act(() => queryClient.refetchQueries({ queryKey: ['news'] }));
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('My words');
+    });
+
+    it('waits for the fresh list when the saved one does not have the news', async () => {
+      const queryClient = createTestQueryClient();
+      queryClient.setQueryData(['news'], makeNewsResponse({ posts: [] }), { updatedAt: 1 });
+      let answer = () => {};
+      openNews('travel', null, { queryClient, until: new Promise(resolve => (answer = resolve)) });
+      await waitFor(() => expect(api.loadSections).toHaveBeenCalled());
+      // Long enough for a form that doesn't wait.
+      await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+      expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+      answer();
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Strike at airports'
+      );
+    });
+
+    it('is empty when the news is gone', async () => {
+      openNews('travel', null, { id: 8 });
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('');
     });
   });
 

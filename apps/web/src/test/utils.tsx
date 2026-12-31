@@ -7,6 +7,8 @@ interface RenderOptions {
   route?: string;
   /** Route pattern the element is mounted at, e.g. "/search/:id". */
   path?: string;
+  /** One that already has data, as from an earlier visit. */
+  queryClient?: QueryClient;
 }
 
 export function createTestQueryClient(): QueryClient {
@@ -17,9 +19,8 @@ export function createTestQueryClient(): QueryClient {
 
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', path }: RenderOptions = {}
+  { route = '/', path, queryClient = createTestQueryClient() }: RenderOptions = {}
 ): RenderResult & { queryClient: QueryClient } {
-  const queryClient = createTestQueryClient();
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
