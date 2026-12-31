@@ -44,6 +44,17 @@ describe('Footer', () => {
     expect(violations).toEqual([]);
   });
 
+  it('is short on the account pages', () => {
+    renderWithProviders(<Footer isShort />);
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+      '/about',
+      '/privacy',
+      '/terms',
+      'https://open-meteo.com/',
+      'https://www.geonames.org/'
+    ]);
+  });
+
   it('does not lead to a hidden forum', () => {
     vi.stubEnv('VITE_FORUM_HIDDEN', 'true');
     renderWithProviders(<Footer />);

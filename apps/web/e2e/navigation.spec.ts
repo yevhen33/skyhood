@@ -52,3 +52,27 @@ test('the bar at the bottom hides neither the focus nor the start of a list', as
   await bar.getByRole('link', { name: 'News' }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test('the bar at the bottom makes way for the keyboard, every time it opens', async ({ page }) => {
+  // The test browser makes the screen as small as the window; a phone doesn't.
+  const size = page.viewportSize() ?? { width: 390, height: 844 };
+  await page.addInitScript(({ width, height }) => {
+    Object.defineProperty(window, 'screen', { value: { width, height } });
+  }, size);
+  await page.goto('/about');
+  const bar = page.locator('[data-tab-bar]');
+  await expect(bar).toBeVisible();
+  // The forms are folded.
+  await page.evaluate(() => {
+    const field = document.createElement('textarea');
+    document.querySelector('main')?.prepend(field);
+    field.focus();
+  });
+  await expect(bar).toBeHidden();
+  await page.setViewportSize({ ...size, height: size.height - 300 });
+  await expect(bar).toBeHidden();
+  await page.setViewportSize(size);
+  await expect(bar).toBeVisible();
+  await page.setViewportSize({ ...size, height: size.height - 300 });
+  await expect(bar).toBeHidden();
+});

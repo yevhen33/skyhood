@@ -47,10 +47,60 @@ function OutsideLink({ href, isInline, children }: OutsideLinkProps): ReactEleme
 }
 
 interface FooterProps {
+  /** The account pages: one quiet line instead of the whole map of the site. */
+  isShort?: boolean;
   className?: string;
 }
 
-export default function Footer({ className }: FooterProps): ReactElement {
+function DataSources(): ReactElement {
+  const t = useT().layout;
+  return (
+    <p>
+      {t.weatherDataBy}{' '}
+      <OutsideLink isInline href="https://open-meteo.com/">
+        Open-Meteo.com
+      </OutsideLink>
+      , {t.placesDataBy}{' '}
+      <OutsideLink isInline href="https://www.geonames.org/">
+        GeoNames
+      </OutsideLink>
+    </p>
+  );
+}
+
+function ShortFooter(): ReactElement {
+  const t = useT().layout;
+  return (
+    <footer className="border-t border-border bg-bg font-sans text-sm text-text-muted">
+      <div className="mx-auto flex max-w-308 flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-4">
+        <nav aria-label={t.footerNav}>
+          <ul className="flex flex-wrap items-center gap-x-6">
+            <li className="max-md:hidden">{t.copyright(new Date().getFullYear())}</li>
+            {/* Wider screens have it in the header. */}
+            <li className="md:hidden">
+              <Link to="/about" className={LINK}>
+                {t.nav.about}
+              </Link>
+            </li>
+            <li>
+              <Link to="/privacy" className={LINK}>
+                {t.privacy}
+              </Link>
+            </li>
+            <li>
+              <Link to="/terms" className={LINK}>
+                {t.terms}
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <DataSources />
+      </div>
+    </footer>
+  );
+}
+
+function FullFooter({ className }: Pick<FooterProps, 'className'>): ReactElement {
   const t = useT();
   const { nav, footer: text } = t.layout;
   const hasForum = isForumEnabled();
@@ -147,16 +197,7 @@ export default function Footer({ className }: FooterProps): ReactElement {
             <Wordmark label={APP_NAME} />
           </div>
           <div className="grid gap-2 lg:col-span-2">
-            <p>
-              {t.layout.weatherDataBy}{' '}
-              <OutsideLink isInline href="https://open-meteo.com/">
-                Open-Meteo.com
-              </OutsideLink>
-              , {t.layout.placesDataBy}{' '}
-              <OutsideLink isInline href="https://www.geonames.org/">
-                GeoNames
-              </OutsideLink>
-            </p>
+            <DataSources />
             <p className="flex flex-wrap items-center gap-x-6">
               <span>{t.layout.copyright(new Date().getFullYear())}</span>
               <Link to="/terms" className={LINK}>
@@ -172,4 +213,8 @@ export default function Footer({ className }: FooterProps): ReactElement {
       </div>
     </footer>
   );
+}
+
+export default function Footer({ isShort, className }: FooterProps): ReactElement {
+  return isShort ? <ShortFooter /> : <FullFooter className={className} />;
 }

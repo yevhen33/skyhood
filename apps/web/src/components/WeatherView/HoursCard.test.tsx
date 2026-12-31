@@ -65,7 +65,7 @@ describe('HoursCard', () => {
     expect(items[2]).toHaveTextContent('20%');
   });
 
-  it('switches to the amount of rain, summed up over the two hours', async () => {
+  it('switches to the chance of rain, with the amount of the two hours', async () => {
     const items = show({
       0: { precipitation: 0 },
       1: { precipitation: 0 },
@@ -73,9 +73,10 @@ describe('HoursCard', () => {
       5: { precipitation: 0.8, precipitationProbability: 70 }
     });
     await userEvent.click(screen.getByRole('radio', { name: 'Precip.' }));
-    expect(items[0]).toHaveTextContent('0 mm');
+    expect(items[0]).toHaveTextContent('0% chance of precipitation');
+    expect(items[0]).not.toHaveTextContent('mm');
+    expect(items[2]).toHaveTextContent('70% chance of precipitation');
     expect(items[2]).toHaveTextContent('1.2 mm');
-    expect(items[2]).toHaveTextContent('70%');
   });
 
   it('switches to the wind with the stronger gusts of the two hours', async () => {

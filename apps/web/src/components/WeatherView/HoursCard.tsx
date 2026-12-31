@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Card, classNames, FOCUS_RING, SegmentedControl } from '@skyhood/ui';
 import type { CurrentWeather, HourlyForecast } from '../../api/types';
 import {
@@ -15,25 +15,28 @@ import { useUnits } from '../../store/unitsStore';
 import { useT } from '../../i18n';
 import { WeatherIcon } from '../WeatherIcon/WeatherIcon';
 
-/** One point every two hours. */
+/** One column every two hours. */
 const STEP = 2;
 
 const CHART_HEIGHT = 112;
-const LINE_TOP = 36;
-const LINE_BOTTOM = 92;
-/** Label above its point. */
+const CHART_TOP = 36;
+const CHART_BOTTOM = 104;
+/** From the label to its point. */
 const LABEL_HEIGHT = 34;
-/** Drops of rain are still a bar. */
-const MIN_BAR = 3;
+/** The highest wind in m/s that isn't drawn as high as the chart: a light one mustn't look strong. */
+const CALM_WIND = 4;
 
 type Metric = 'temperature' | 'precipitation' | 'wind';
 
 interface Point {
   hour: HourlyForecast;
-  values: Record<Metric, number | null>;
+  temperature: number | null;
+  windSpeed: number | null;
   gusts: number | null;
+  /** Rain and snow until the next point. */
+  amount: number | null;
   /** The higher chance of the hours up to the next point, so that no rain is lost. */
-  chance: number;
+  chance: number | null;
   weatherCode: number | null;
 }
 
@@ -52,35 +55,22 @@ function toPoints(hourly: HourlyForecast[], current: CurrentWeather, localNow: s
       const amounts = known(ahead.map(({ precipitation }) => precipitation));
       return {
         hour,
-        values: {
-          temperature: (isNow ? current.temperature : null) ?? hour.temperature,
-          precipitation: amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount) : null,
-          wind: (isNow ? current.windSpeed : null) ?? hour.windSpeed
-        },
+        temperature: (isNow ? current.temperature : null) ?? hour.temperature,
+        windSpeed: (isNow ? current.windSpeed : null) ?? hour.windSpeed,
+        amount: amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount) : null,
         gusts: highest([
           isNow ? current.windGusts : null,
           ...covered.map(({ windGusts }) => windGusts)
         ]),
-        chance: highest(ahead.map(({ precipitationProbability }) => precipitationProbability)) ?? 0,
+        chance: highest(ahead.map(({ precipitationProbability }) => precipitationProbability)),
         weatherCode: (isNow ? current.weatherCode : null) ?? mainHour(hour, ...covered).weatherCode
       };
     });
 }
 
-/**
- * The height of every value in the chart, null where there is none. `minRange` isn't stretched to the
- * full height: one degree would look like a jump, and drizzle like a downpour.
- */
-function toHeights(values: (number | null)[], minRange: number, isFromZero: boolean) {
-  const max = Math.max(...known(values));
-  const min = isFromZero ? 0 : Math.min(...known(values));
-  const range = Math.max(max - min, minRange);
-  // A flat line sits in the lower half, like a rise from the minimum would.
-  const bottom = isFromZero ? 0 : min - (range - (max - min)) / 2;
-  return values.map(value =>
-    value === null ? null : LINE_BOTTOM - ((value - bottom) / range) * (LINE_BOTTOM - LINE_TOP)
-  );
-}
+/** Where a value is in a chart that ends at `max`; null without a value. */
+const toY = (value: number | null, max: number): number | null =>
+  value === null ? null : CHART_BOTTOM - (value / max) * (CHART_BOTTOM - CHART_TOP);
 
 /** A smooth line through the points; x is a column, with the point in its middle. */
 function linePath(heights: (number | null)[]): string {
@@ -96,22 +86,129 @@ function linePath(heights: (number | null)[]): string {
 
 function barsPath(heights: (number | null)[]): string {
   return heights
-    .map((y, index) =>
-      y === null || y === LINE_BOTTOM
-        ? ''
-        : `M${index + 0.5} ${LINE_BOTTOM}V${Math.min(y, LINE_BOTTOM - MIN_BAR)}`
-    )
+    .map((y, index) => (y === null ? '' : `M${index + 0.5} ${CHART_BOTTOM}V${y}`))
     .join('');
 }
 
 const METRICS = ['temperature', 'precipitation', 'wind'] as const;
 
-interface Chart {
-  minRange: number;
-  /** Next to the first value. A degree sign needs none. */
-  unit?: string;
-  show: (value: number | null) => string;
-  describe: (value: number | null) => string;
+interface ChartLabelProps {
+  y: number | null | undefined;
+  children: ReactNode;
+}
+
+/** The value above its point in the chart. */
+function ChartLabel({ y, children }: ChartLabelProps): ReactElement {
+  return (
+    <p className="relative" style={{ height: CHART_HEIGHT }}>
+      <span
+        className="absolute inset-x-0 font-medium"
+        style={{ top: (y ?? CHART_BOTTOM) - LABEL_HEIGHT }}>
+        {children}
+      </span>
+    </p>
+  );
+}
+
+interface ColumnProps {
+  point: Point;
+}
+
+interface TemperatureColumnProps extends ColumnProps {
+  /** Some hour has a chance worth telling: the others keep a line for it. */
+  isRainPossible: boolean;
+}
+
+function TemperatureColumn({ point, isRainPossible }: TemperatureColumnProps): ReactElement {
+  const t = useT();
+  const unit = useUnits().temperature;
+  const { hour, temperature, weatherCode, chance } = point;
+  return (
+    <div className="grid justify-items-center gap-1 pt-3 pb-3">
+      <p className="text-lg font-medium">
+        <span aria-hidden="true">{formatTemperature(temperature)}</span>
+        <span className="sr-only">{describeTemperature(temperature, unit, t)}</span>
+      </p>
+      <WeatherIcon code={weatherCode} isDay={hour.isDay} size={24} />
+      {isRainPossible && (
+        <p className="min-h-4.5 text-xs text-accent">
+          {chance !== null && chance >= SHOWN_PROBABILITY && (
+            <>
+              <span aria-hidden="true">{formatPercent(chance)}</span>
+              <span className="sr-only">{t.daily.precipitationChance(formatPercent(chance))}</span>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface ChartColumnProps extends ColumnProps {
+  y: number | null | undefined;
+}
+
+interface RainColumnProps extends ChartColumnProps {
+  hasAmounts: boolean;
+}
+
+function RainColumn({ point, y, hasAmounts }: RainColumnProps): ReactElement {
+  const t = useT();
+  const units = useUnits();
+  const { hour, chance, amount, weatherCode } = point;
+  return (
+    <>
+      <ChartLabel y={y}>
+        <span aria-hidden="true">{formatPercent(chance)}</span>
+        <span className="sr-only">{t.daily.precipitationChance(formatPercent(chance))}</span>
+      </ChartLabel>
+      <div className="grid justify-items-center gap-1 pb-3">
+        <WeatherIcon code={weatherCode} isDay={hour.isDay} size={24} />
+        {hasAmounts && (
+          <p className="min-h-4.5 text-xs whitespace-nowrap text-text-muted">
+            {(amount ?? 0) > 0 && formatPrecipitation(amount, units, t)}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+interface WindColumnProps extends ChartColumnProps {
+  isNow: boolean;
+}
+
+function WindColumn({ point: { windSpeed, gusts }, y, isNow }: WindColumnProps): ReactElement {
+  const t = useT();
+  const units = useUnits();
+  return (
+    <>
+      <ChartLabel y={y}>
+        <span aria-hidden="true">
+          {formatNumber(windSpeed, 0, t)}
+          {/* Once is enough: twelve times would be noise. */}
+          {isNow && (
+            <span className="text-xs font-normal text-text-muted">
+              {' '}
+              {t.units.windSpeedLabels[units.windSpeed]}
+            </span>
+          )}
+        </span>
+        <span className="sr-only">{formatWindSpeed(windSpeed, units, t)}</span>
+      </ChartLabel>
+      <p className="pb-3 text-xs whitespace-nowrap text-text-muted">
+        {gusts !== null && (
+          <>
+            {/* Only the first one in words: the columns are narrow. */}
+            <span aria-hidden="true">
+              {isNow ? t.current.gusts(formatNumber(gusts, 0, t)) : formatNumber(gusts, 0, t)}
+            </span>
+            <span className="sr-only">{t.current.gusts(formatWindSpeed(gusts, units, t))}</span>
+          </>
+        )}
+      </p>
+    </>
+  );
 }
 
 interface HoursCardProps {
@@ -141,34 +238,16 @@ export function HoursCard({
   const title = t.hourly.title(UPCOMING_HOURS);
   const points = toPoints(hours, current, localNow);
   if (points.length === 0) return null;
-  const isInches = units.precipitation === 'inch';
-  const charts: Record<Metric, Chart> = {
-    temperature: {
-      minRange: 4,
-      show: formatTemperature,
-      describe: value => describeTemperature(value, units.temperature, t)
-    },
-    precipitation: {
-      minRange: isInches ? 0.1 : 2,
-      unit: t.units.precipitationLabels[units.precipitation],
-      show: value => formatNumber(value, isInches ? 2 : 1, t),
-      describe: value => formatPrecipitation(value, units, t)
-    },
-    wind: {
-      minRange: fromMetresPerSecond(4, units.windSpeed),
-      unit: t.units.windSpeedLabels[units.windSpeed],
-      show: value => formatNumber(value, 0, t),
-      describe: value => formatWindSpeed(value, units, t)
-    }
-  };
-  const chart = charts[metric];
-  const isBars = metric === 'precipitation';
-  const heights = toHeights(
-    points.map(({ values }) => values[metric]),
-    chart.minRange,
-    metric !== 'temperature'
+  const isWind = metric === 'wind';
+  const windMax = Math.max(
+    fromMetresPerSecond(CALM_WIND, units.windSpeed),
+    ...known(points.map(({ windSpeed }) => windSpeed))
   );
-  const isRainPossible = points.some(({ chance }) => chance >= SHOWN_PROBABILITY);
+  const heights = points.map(({ windSpeed, chance }) =>
+    isWind ? toY(windSpeed, windMax) : toY(chance, 100)
+  );
+  const isRainPossible = points.some(({ chance }) => (chance ?? 0) >= SHOWN_PROBABILITY);
+  const hasAmounts = points.some(({ amount }) => (amount ?? 0) > 0);
 
   return (
     <Card title={title} note={note} className={className}>
@@ -189,88 +268,42 @@ export function HoursCard({
         role="region"
         aria-label={t.hourly.scrollHint(title)}>
         <div className="relative min-w-174">
-          <svg
-            viewBox={`0 0 ${points.length} ${CHART_HEIGHT}`}
-            height={CHART_HEIGHT}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            focusable="false"
-            className="absolute inset-x-0 top-0 w-full fill-none stroke-accent stroke-2">
-            <path
-              d={isBars ? barsPath(heights) : linePath(heights)}
-              vectorEffect="non-scaling-stroke"
-              strokeLinecap={isBars ? 'butt' : 'round'}
-              strokeWidth={isBars ? 16 : undefined}
-            />
-          </svg>
+          {/* Degrees speak for themselves. */}
+          {metric !== 'temperature' && (
+            <svg
+              viewBox={`0 0 ${points.length} ${CHART_HEIGHT}`}
+              height={CHART_HEIGHT}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              focusable="false"
+              className="absolute inset-x-0 top-0 w-full fill-none stroke-accent stroke-2">
+              <path
+                d={isWind ? linePath(heights) : barsPath(heights)}
+                vectorEffect="non-scaling-stroke"
+                strokeLinecap={isWind ? 'round' : 'butt'}
+                strokeWidth={isWind ? undefined : 24}
+              />
+            </svg>
+          )}
           <ol className="grid auto-cols-fr grid-flow-col text-center">
-            {points.map(({ hour, values, gusts, chance, weatherCode }, index) => {
-              const y = heights[index] ?? null;
-              return (
-                <li key={hour.time} className="relative">
-                  <p className="relative" style={{ height: CHART_HEIGHT }}>
-                    <span
-                      className="absolute inset-x-0 font-medium"
-                      style={{ top: (y ?? LINE_BOTTOM) - LABEL_HEIGHT }}>
-                      <span aria-hidden="true">
-                        {chart.show(values[metric])}
-                        {/* Once is enough: twelve times would be noise. */}
-                        {index === 0 && chart.unit && (
-                          <span className="text-xs font-normal text-text-muted"> {chart.unit}</span>
-                        )}
-                      </span>
-                      <span className="sr-only">{chart.describe(values[metric])}</span>
-                    </span>
-                    {index === 0 && y !== null && !isBars && (
-                      <span
-                        className="absolute left-1/2 size-4 -translate-1/2 rounded-full border-2 border-card bg-accent"
-                        style={{ top: y }}
-                      />
-                    )}
-                  </p>
-                  <div className="grid justify-items-center gap-1 pb-3">
-                    {metric === 'wind' ? (
-                      <p className="flex h-6 items-center text-xs whitespace-nowrap text-text-muted">
-                        {gusts !== null && (
-                          <>
-                            {/* Only the first one in words: the columns are narrow. */}
-                            <span aria-hidden="true">
-                              {index === 0
-                                ? t.current.gusts(formatNumber(gusts, 0, t))
-                                : formatNumber(gusts, 0, t)}
-                            </span>
-                            <span className="sr-only">
-                              {t.current.gusts(formatWindSpeed(gusts, units, t))}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    ) : (
-                      <WeatherIcon code={weatherCode} isDay={hour.isDay} size={24} />
-                    )}
-                    {isRainPossible && (
-                      <p className="min-h-4.5 text-xs text-accent">
-                        {metric !== 'wind' && chance >= SHOWN_PROBABILITY && (
-                          <>
-                            <span aria-hidden="true">{formatPercent(chance)}</span>
-                            <span className="sr-only">
-                              {t.daily.precipitationChance(formatPercent(chance))}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                  <p
-                    className={classNames(
-                      'border-t border-border pt-3 text-xs',
-                      index === 0 ? 'font-medium' : 'text-text-muted'
-                    )}>
-                    {index === 0 ? t.hourly.now : formatTime(hour.time)}
-                  </p>
-                </li>
-              );
-            })}
+            {points.map((point, index) => (
+              <li key={point.hour.time} className="relative">
+                {metric === 'temperature' && (
+                  <TemperatureColumn point={point} isRainPossible={isRainPossible} />
+                )}
+                {metric === 'precipitation' && (
+                  <RainColumn point={point} y={heights[index]} hasAmounts={hasAmounts} />
+                )}
+                {isWind && <WindColumn point={point} y={heights[index]} isNow={index === 0} />}
+                <p
+                  className={classNames(
+                    'border-t border-border pt-3 text-xs',
+                    index === 0 ? 'font-medium' : 'text-text-muted'
+                  )}>
+                  {index === 0 ? t.hourly.now : formatTime(point.hour.time)}
+                </p>
+              </li>
+            ))}
           </ol>
         </div>
       </div>
