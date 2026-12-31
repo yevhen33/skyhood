@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { classNames, FOCUS_RING } from '@skyhood/ui';
 import { prefetchRoute } from '../../app/routeModules';
 import { FORUM_PATH } from '../../config/forumPaths';
+import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { useT } from '../../i18n';
 import { hasAccountEntry, isForumEnabled } from '../../lib/accounts';
 import { useEntry } from '../AccountEntry/useEntry';
@@ -65,6 +66,7 @@ function ProfileTab(): ReactElement {
 export function TabBar(): ReactElement {
   const t = useT();
   const { nav } = t.layout;
+  const isKeyboardOpen = useKeyboardOpen();
 
   // What gets the focus, or is scrolled to, must not end up under the bar.
   useLayoutEffect(() => {
@@ -80,6 +82,8 @@ export function TabBar(): ReactElement {
       aria-label={t.layout.mainNav}
       // The layout makes room for it under the footer.
       data-tab-bar
+      // Some phones lift it above the keyboard, over the field. Its room stays, so nothing jumps.
+      style={isKeyboardOpen ? { visibility: 'hidden' } : undefined}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] font-sans">
       <ul className="flex">
         <Tab to="/" section="/search" label={nav.home} icon={<Icon name="cloud" />} />

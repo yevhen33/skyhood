@@ -129,7 +129,10 @@ export function Layout(): ReactElement {
         onReset={resetFailedModules}
         onError={error => reportError('Failed to show the footer', error)}>
         <Suspense fallback={null}>
-          <Footer className={isSearchPage ? 'max-md:hidden' : undefined} />
+          <Footer
+            isShort={/^\/account(\/|$)/.test(location.pathname)}
+            className={isSearchPage ? 'max-md:hidden' : undefined}
+          />
         </Suspense>
       </ErrorBoundary>
       {hasTabBar && <TabBar />}
