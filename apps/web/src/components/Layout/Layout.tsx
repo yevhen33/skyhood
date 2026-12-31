@@ -8,15 +8,18 @@ import { Spinner } from '../Spinner/Spinner';
 import { ErrorState } from '../ErrorState/ErrorState';
 import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
+import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
 import { needsReload, resetFailedModules } from '../../lib/lazyModule';
 import { dropLeftoverPush } from '../../lib/leftoverPush';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
-import { Footer } from './Footer';
 import { isFromTheTop } from './fromTheTop';
 import { Header } from './Header';
+import { TabBar } from './TabBar';
 
+// Always below the first screen, and the largest part of the frame.
+const Footer = lazy(() => import('./Footer'));
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
 const SignedInParts = lazy(() => import('../SignedInParts/SignedInParts'));
 
@@ -32,6 +35,8 @@ export function Layout(): ReactElement {
   const previousKeyRef = useRef(location.key);
   const announcement = useRouteAnnouncerStore(state => state.message);
   const isSignedInReady = useSignedInWhenIdle();
+  // The search takes the whole screen of a phone and has its own way back.
+  const hasTabBar = !useMediaQuery(DESKTOP_QUERY) && !isSearchPage;
 
   // Again at every start, in case it failed when the session ended.
   useEffect(() => {
@@ -66,7 +71,7 @@ export function Layout(): ReactElement {
   }, [location.key, location.pathname, location.hash, location.state, isSearchPage]);
 
   return (
-    // A tab bar fixed at the bottom (account pages on phones) would cover the end of the footer.
+    // The tab bar, fixed at the bottom, would cover the end of the footer.
     <div className="group/layout flex min-h-dvh flex-col has-data-tab-bar:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <a
         href="#main"
@@ -117,7 +122,12 @@ export function Layout(): ReactElement {
         </QueryErrorResetBoundary>
       </main>
 
-      <Footer className={isSearchPage ? 'max-md:hidden' : undefined} />
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <Footer className={isSearchPage ? 'max-md:hidden' : undefined} />
+        </Suspense>
+      </ErrorBoundary>
+      {hasTabBar && <TabBar />}
       <Suspense fallback={null}>
         <UndoToast />
       </Suspense>

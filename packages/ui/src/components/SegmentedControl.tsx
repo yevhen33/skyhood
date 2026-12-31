@@ -11,6 +11,8 @@ interface SegmentedOption<T extends string> {
 
 interface SegmentedControlProps<T extends string> {
   legend: string;
+  /** For screen readers only, where the options speak for themselves. */
+  isLegendHidden?: boolean;
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -19,6 +21,7 @@ interface SegmentedControlProps<T extends string> {
 /** One choice out of a few: radio buttons drawn as a single pill. Arrow keys work natively. */
 export function SegmentedControl<T extends string>({
   legend,
+  isLegendHidden,
   options,
   value,
   onChange
@@ -26,7 +29,9 @@ export function SegmentedControl<T extends string>({
   const name = useId();
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0 font-sans">
-      <legend className="mb-2 p-0 text-sm font-medium text-text">{legend}</legend>
+      <legend className={isLegendHidden ? 'sr-only' : 'mb-2 p-0 text-sm font-medium text-text'}>
+        {legend}
+      </legend>
       <div className="flex rounded-full border border-border bg-sunken p-1">
         {options.map(option => (
           <label

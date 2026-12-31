@@ -89,6 +89,13 @@ select is((select parent_id from public.forum_replies(pg_temp.thread('For everyo
 select throws_ok($$ select public.add_forum_reply(pg_temp.thread('For friends'), 'x', pg_temp.reply('first')) $$,
   'PT404', 'not_found', 'not to a reply of another conversation');
 select results_eq($$ select title, replies from public.forum_week() $$, $$ values ('For everyone', 3::bigint) $$, 'the week');
+select throws_ok($$ select * from public.forum_feed('hot') $$, 'PT400', 'invalid_scope', 'an unknown list');
+select lives_ok($$ select public.add_forum_reply(pg_temp.thread('For friends'), 'among friends') $$, 'one more reply');
+select results_eq($$ select title, replies from public.forum_feed('discussed') $$,
+  $$ values ('For everyone', 3::bigint), ('For friends', 1) $$, 'the most discussed first');
+select pg_temp.sign_in('c');
+select results_eq($$ select title from public.forum_feed('discussed') $$, array['For everyone'], 'a stranger only the open one');
+select pg_temp.sign_in('d');
 
 -- Hearts
 select lives_ok($$ select public.set_forum_heart('thread', pg_temp.thread('For everyone'), true) $$, 'a heart');

@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { Avatar, CARD, classNames, FOCUS_RING } from '@skyhood/ui';
 import { ACCOUNT_PATH, SETTINGS_PATH, type SignedIn, type SignedOut } from '../../api/account';
 import { FRIENDS_PATH } from '../../api/people';
@@ -11,7 +11,7 @@ import { useLanguage } from '../../i18n';
 import { usePageT } from '../../i18n/pages';
 import { isForumEnabled } from '../../lib/accounts';
 import { ErrorState } from '../ErrorState/ErrorState';
-import { Icon } from '../Icon/Icon';
+import { FilterLinks } from '../FilterLinks/FilterLinks';
 import { Notice } from '../Notice/Notice';
 import { TextPage } from '../TextPage/TextPage';
 import { SignIn } from './SignIn';
@@ -50,13 +50,11 @@ function useSections(me: string) {
   const { data } = useConnections(me);
   const requests = data?.filter(person => person.relation === 'request_received').length ?? 0;
   return [
-    { to: ACCOUNT_PATH, label: text.profileTitle, icon: 'user', badge: 0 },
-    { to: FRIENDS_PATH, label: text.friendsTitle, icon: 'users', badge: requests },
-    ...(isForumEnabled()
-      ? [{ to: FORUM_PATH, label: text.forumTitle, icon: 'chat', badge: 0 } as const]
-      : []),
-    { to: SETTINGS_PATH, label: text.settings.title, icon: 'settings', badge: 0 }
-  ] as const;
+    { to: ACCOUNT_PATH, label: text.profileTitle, badge: 0 },
+    { to: FRIENDS_PATH, label: text.friendsTitle, badge: requests },
+    ...(isForumEnabled() ? [{ to: FORUM_PATH, label: text.forumTitle, badge: 0 }] : []),
+    { to: SETTINGS_PATH, label: text.settings.title, badge: 0 }
+  ];
 }
 
 /** Desktop: the sections, then the signed-in person with "Sign out" at the bottom. */
@@ -115,43 +113,28 @@ function AccountSidebar({ account }: AccountSidebarProps): ReactElement {
   );
 }
 
-/** Phones and tablets: the sections as tabs at the bottom of the screen. */
-interface AccountTabBarProps {
+interface AccountLinksProps {
   me: string;
 }
 
-function AccountTabBar({ me }: AccountTabBarProps): ReactElement {
+/** Phones and tablets: the sections above the page. The forum has its own place in the main menu. */
+function AccountLinks({ me }: AccountLinksProps): ReactElement {
   const text = usePageT().account;
-  const sections = useSections(me);
-  return (
-    <nav
-      aria-label={text.sections}
-      // The layout makes room for it under the footer.
-      data-tab-bar
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] font-sans">
-      <ul className="mx-auto flex max-w-120">
-        {sections.map(section => (
-          // As wide as its word needs: "Налаштування" doesn't fit a quarter of 320 px.
-          <li key={section.to} className="flex-auto">
-            <NavLink
-              to={section.to}
-              // A conversation is still the forum; the profile is not every account page.
-              end={section.to !== FORUM_PATH}
-              className={classNames(
-                'flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-text-secondary aria-[current=page]:font-medium aria-[current=page]:text-text',
-                FOCUS_RING
-              )}>
-              <Icon name={section.icon} />
-              <span className="flex items-center gap-1">
-                {section.label}
-                <RequestsBadge count={section.badge} />
-              </span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  const { pathname } = useLocation();
+  const links = useSections(me)
+    .filter(({ to }) => to !== FORUM_PATH)
+    .map(({ to, label, badge }) => ({
+      key: to,
+      to,
+      isCurrent: pathname === to,
+      label: (
+        <>
+          {label}
+          <RequestsBadge count={badge} />
+        </>
+      )
+    }));
+  return <FilterLinks label={text.sections} links={links} />;
 }
 
 interface AccountFrameProps {
@@ -186,10 +169,13 @@ export function AccountFrame({
         {isWide && <AccountSidebar account={account} />}
         <div className={classNames('grid content-start gap-6', !wide && 'max-w-170')}>
           {!isWide && header === undefined && (
-            <AccountIdentity
-              account={account}
-              className="rounded-lg border border-border bg-card p-3"
-            />
+            <>
+              <AccountLinks me={account.id} />
+              <AccountIdentity
+                account={account}
+                className="rounded-lg border border-border bg-card p-3"
+              />
+            </>
           )}
           {header ?? (
             <div className="grid gap-3">
@@ -200,7 +186,6 @@ export function AccountFrame({
           <StatusNotice access={account.access} />
           {children(account)}
         </div>
-        {!isWide && <AccountTabBar me={account.id} />}
       </div>
     );
   }

@@ -12,10 +12,12 @@ interface FilterLink {
 interface FilterLinksProps {
   label: string;
   links: FilterLink[];
+  /** After the links. */
+  children?: ReactNode;
 }
 
 /** A row of pills that scrolls sideways when it's too long. */
-export function FilterLinks({ label, links }: FilterLinksProps): ReactElement {
+export function FilterLinks({ label, links, children }: FilterLinksProps): ReactElement {
   return (
     <nav aria-label={label} className="-mx-4 min-w-0 overflow-x-auto px-4 py-1">
       <ul className="flex gap-2">
@@ -35,6 +37,7 @@ export function FilterLinks({ label, links }: FilterLinksProps): ReactElement {
             </Link>
           </li>
         ))}
+        {children && <li className="shrink-0">{children}</li>}
       </ul>
     </nav>
   );

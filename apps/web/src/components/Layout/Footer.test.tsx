@@ -8,7 +8,7 @@ import { ru } from '../../i18n/messages/ru';
 import { uk } from '../../i18n/messages/uk';
 import { SESSION_STORAGE_KEY } from '../../lib/accounts';
 import { renderWithProviders } from '../../test/utils';
-import { Footer } from './Footer';
+import Footer from './Footer';
 
 const MESSAGES = { en, uk, ru };
 

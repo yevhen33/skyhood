@@ -41,6 +41,7 @@ export const lazyModules = {
   settingsSheet: () => import('../components/SettingsMenu/SettingsSheet'),
   loadedWeather: () => import('../components/WeatherView/LoadedWeather'),
   nearbyNews: () => withPageMessages(import('../components/NearbyNews/NearbyNews')),
+  forumWeek: () => withPageMessages(import('../components/WeekCard/WeekCard')),
   otherCities: () => withPageMessages(import('../components/OtherCities/OtherCities')),
   allCities: () => withPageMessages(import('../components/OtherCities/AllCities')),
   rainMap: () => withPageMessages(import('../components/RainMap/RainMap')),

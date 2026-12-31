@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { Avatar, labelWithInitials } from '@skyhood/ui';
 import { useAccount } from '../../hooks/useAccount';
 import { useKeepPushAddress } from '../../hooks/useAlerts';
+import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useT } from '../../i18n';
-import type { EntryProfile } from './AccountEntry';
+import type { EntryProfile } from './useEntry';
 
-interface SignedInProfileProps {
+export interface SignedInProfileProps {
   /** Null: the stored session has ended. */
   onChange: (profile: EntryProfile | null) => void;
 }
@@ -14,6 +15,7 @@ interface SignedInProfileProps {
 export default function SignedInProfile({ onChange }: SignedInProfileProps): null {
   const { data } = useAccount();
   const t = useT().accountEntry;
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   useKeepPushAddress(data?.signedIn ? data.id : null);
   useEffect(() => {
     if (!data) return;
@@ -26,11 +28,8 @@ export default function SignedInProfile({ onChange }: SignedInProfileProps): nul
     onChange({
       name,
       label: labelWithInitials(t.open(name), { avatar, name }),
-      picture: {
-        sm: <Avatar value={avatar} name={name} size="sm" />,
-        md: <Avatar value={avatar} name={name} size="md" />
-      }
+      picture: <Avatar value={avatar} name={name} size={isDesktop ? 'md' : 'sm'} />
     });
-  }, [data, onChange, t]);
+  }, [data, isDesktop, onChange, t]);
   return null;
 }

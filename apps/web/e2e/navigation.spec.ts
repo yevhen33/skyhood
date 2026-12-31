@@ -17,13 +17,19 @@ test('a new page starts at the top, with the header in view', async ({ page }) =
   await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('on phones News is in the header and Home is not', async ({ page }) => {
+test('phones have the main sections at the bottom', async ({ page }) => {
   await page.goto('/privacy');
-  const nav = page.getByRole('banner').getByRole('navigation');
-  await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'About', exact: true })).toBeHidden();
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav).toBeInViewport({ ratio: 1 });
 
   await nav.getByRole('link', { name: 'News' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'World news' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'News' })).toHaveAttribute('aria-current', 'page');
+
+  // It doesn't cover the end of the page, except for its own border.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const end = await page.getByRole('contentinfo').boundingBox();
+  const bar = await nav.boundingBox();
+  expect((end?.y ?? 0) + (end?.height ?? 0)).toBeLessThanOrEqual((bar?.y ?? 0) + 1);
 });

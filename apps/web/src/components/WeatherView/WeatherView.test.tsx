@@ -342,7 +342,7 @@ describe('WeatherView', () => {
 describe('details', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows wind, humidity, pressure, visibility and UV with their notes', async () => {
+  it('shows the measurements with their notes', async () => {
     mockFetch({ 'v1/forecast': () => jsonResponse(makeForecastResponse(3)) });
     renderWithProviders(<WeatherView place={kyivPlace} />);
     await screen.findByRole('heading', { name: 'Kyiv' });
@@ -350,7 +350,8 @@ describe('details', () => {
     expect(stat('Wind')).toHaveTextContent('1.8 m/sWNW, gusts 4');
     expect(stat('Humidity')).toHaveTextContent('94%dew point -3°');
     expect(stat('Pressure')).toHaveTextContent('1019 hPafalling');
-    expect(stat('Visibility')).toHaveTextContent('12.4 kmcloud cover 96%');
+    expect(stat('Visibility')).toHaveTextContent('12.4 km');
+    expect(stat('Cloud cover')).toHaveTextContent('96%');
     expect(stat('UV index')).toHaveTextContent('0low');
   });
 });

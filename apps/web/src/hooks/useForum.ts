@@ -56,6 +56,8 @@ export function useFeed(scope: Scope, topic: string | null) {
     queryFn: ({ pageParam }) => loadFeed(scope, topic, pageParam),
     initialPageParam: START,
     getNextPageParam: (page): Cursor | null => {
+      // The most discussed ones are a single page.
+      if (scope === 'discussed') return null;
       const last = page.at(-1);
       return last && page.length === THREADS_PER_PAGE
         ? { time: last.last_activity_at, id: last.id }

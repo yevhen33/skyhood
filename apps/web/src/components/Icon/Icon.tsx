@@ -121,6 +121,7 @@ const PATHS = {
   attach: (
     <path d="M18.5 10.5 10 19a4 4 0 0 1-5.7-5.7l9-9a2.7 2.7 0 0 1 3.8 3.8l-9 9a1.4 1.4 0 0 1-2-2l8.3-8.3" />
   ),
+  news: <path d="M4 5h12.500v14H4zM16.500 9H20v10h-3.500M7 9h6.500M7 12h6.500M7 15h4" />,
   chat: <path d="M4 5.5h16v10H10l-4 3.5v-3.5H4z" />,
   // Round caps turn the zero-length lines into dots.
   more: <path d="M5.5 12h0M12 12h0M18.5 12h0" strokeWidth={3} />

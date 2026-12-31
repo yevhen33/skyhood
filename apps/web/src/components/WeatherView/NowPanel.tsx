@@ -89,9 +89,9 @@ export function NowPanel({
           </div>
         </div>
         {advice && (
-          <div className="flex min-h-25 flex-[1_1_18rem] items-center justify-between gap-4 rounded-md border border-border bg-sunken px-4 py-3 backdrop-blur-md md:max-w-82.5">
+          <div className="flex flex-[1_1_18rem] items-center justify-between gap-4 rounded-md border border-border bg-sunken px-4 py-2 backdrop-blur-md md:min-h-25 md:max-w-82.5">
             <div>
-              <h3 className="font-sans text-xs">{t.advice.title}</h3>
+              <h3 className="font-sans text-xs max-md:sr-only">{t.advice.title}</h3>
               <p className="mt-0.5 font-medium">{t.advice.clothing[advice.clothing]}</p>
               <p className="mt-0.5 text-sm">{t.advice.hints[advice.hint]}</p>
             </div>

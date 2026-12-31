@@ -12,11 +12,11 @@ import { Icon } from '../Icon/Icon';
 import { SearchBox } from '../SearchBox/SearchBox';
 import { SettingsMenu } from '../SettingsMenu/SettingsMenu';
 
-// No Home: the wordmark leads there. News is the one item that stays on phones.
+// No Home: the wordmark leads there.
 const NAV_ITEMS = [
-  { to: '/news', key: 'news', phone: true },
-  { to: FORUM_PATH, key: 'forum', phone: false },
-  { to: '/about', key: 'about', phone: false }
+  { to: '/news', key: 'news' },
+  { to: FORUM_PATH, key: 'forum' },
+  { to: '/about', key: 'about' }
 ] as const;
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -69,22 +69,24 @@ export function Header(): ReactElement {
           <Link to="/" className={classNames('rounded-sm', FOCUS_RING)}>
             <Wordmark label={APP_NAME} />
           </Link>
-          {/* The narrowest phones have no room for it: there it is in the footer. */}
-          <nav aria-label={t.layout.mainNav} className="max-[22.4rem]:hidden">
-            <ul className="flex gap-4 lg:gap-8">
-              {NAV_ITEMS.filter(({ key }) => key !== 'forum' || isForumEnabled()).map(item => (
-                <li key={item.to} className={item.phone ? undefined : 'max-md:hidden'}>
-                  <NavLink
-                    to={item.to}
-                    className={navLinkClass}
-                    onPointerEnter={() => prefetchRoute(item.to)}
-                    onFocus={() => prefetchRoute(item.to)}>
-                    {t.layout.nav[item.key]}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {/* Phones have the tab bar. */}
+          {isDesktop && (
+            <nav aria-label={t.layout.mainNav}>
+              <ul className="flex gap-4 lg:gap-8">
+                {NAV_ITEMS.filter(({ key }) => key !== 'forum' || isForumEnabled()).map(item => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      className={navLinkClass}
+                      onPointerEnter={() => prefetchRoute(item.to)}
+                      onFocus={() => prefetchRoute(item.to)}>
+                      {t.layout.nav[item.key]}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
         </div>
         <div className="flex items-center max-md:-mr-2 md:gap-x-2">
           {isDesktop
@@ -95,7 +97,7 @@ export function Header(): ReactElement {
                 </Link>
               )}
           <SettingsMenu />
-          {hasAccountEntry() && <AccountButton />}
+          {isDesktop && hasAccountEntry() && <AccountButton />}
         </div>
       </div>
     </header>

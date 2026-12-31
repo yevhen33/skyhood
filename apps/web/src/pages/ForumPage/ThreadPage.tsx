@@ -62,7 +62,6 @@ function Thread({ me, id, hasUsername }: ThreadProps): ReactElement | null {
       <ThreadCard
         thread={thread}
         weather={thread.place_id === null ? undefined : weather.get(thread.place_id)}
-        isOpen
         menu={
           me !== null && (
             <ContentMenu

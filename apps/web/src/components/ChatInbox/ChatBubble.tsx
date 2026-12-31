@@ -1,8 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { useLocation } from 'react-router';
 import { FOCUS_RING } from '@skyhood/ui';
-import { isForumPath } from '../../config/forumPaths';
-import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { usePageT } from '../../i18n/pages';
 import { useChatStore } from '../../store/chatStore';
 import { Icon } from '../Icon/Icon';
@@ -19,10 +16,6 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
   const t = usePageT().chat;
   const messages = useChatStore(state => state.messages);
   const restore = useChatStore(state => state.restore);
-  // The account pages and the forum have their tabs at the bottom there (AccountFrame).
-  const { pathname } = useLocation();
-  const isAboveTabs = pathname.startsWith('/account') || isForumPath(pathname);
-  const isWide = useMediaQuery(WIDE_QUERY);
 
   const lastIncoming = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -78,12 +71,8 @@ export function ChatBubble({ friendName }: { friendName: string }): ReactElement
     <div
       ref={areaRef}
       aria-live="polite"
-      style={
-        isAboveTabs && !isWide
-          ? { bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }
-          : undefined
-      }
-      className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+      // Above the tab bar on phones.
+      className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-30 flex flex-col items-end gap-2">
       {preview && (
         <button
           type="button"

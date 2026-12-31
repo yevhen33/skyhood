@@ -9,7 +9,8 @@ function getArea(): HTMLElement {
   const area = document.createElement('div');
   area.id = AREA_ID;
   area.className =
-    'pointer-events-none fixed inset-x-4 bottom-4 z-30 flex flex-col items-center font-sans text-text';
+    // Above the tab bar on phones.
+    'pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-30 flex flex-col items-center font-sans text-text';
   document.body.append(area);
   return area;
 }

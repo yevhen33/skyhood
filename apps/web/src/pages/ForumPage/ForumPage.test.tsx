@@ -115,6 +115,14 @@ const account = (username: string | null): accountApi.Account => ({
   access: { status: 'active', suspended_until: null }
 });
 const open = (path = '') => renderWithProviders(<AppRoutes />, { route: `/forum${path}` });
+/** Wide enough for the column next to the list. */
+const stubWide = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.startsWith('(min-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  }));
 const title = (name: string) => screen.findByRole('heading', { name });
 
 async function expectAccessible(container: HTMLElement) {
@@ -196,7 +204,8 @@ describe('forum feed', () => {
     expect(screen.queryByRole('link', { name: /Old section/ })).not.toBeInTheDocument();
   });
 
-  it('shows topics with their numbers and the week', async () => {
+  it('shows topics with their numbers and, where there is room, the week', async () => {
+    stubWide();
     open();
     expect(await screen.findByRole('link', { name: /Hot one/ })).toHaveAttribute(
       'href',
@@ -206,6 +215,20 @@ describe('forum feed', () => {
     await waitFor(() => expect(api.loadFeed).toHaveBeenLastCalledWith('all', 'weather', null));
     await userEvent.click(screen.getByRole('link', { name: 'Mine' }));
     await waitFor(() => expect(api.loadFeed).toHaveBeenLastCalledWith('mine', 'weather', null));
+    vi.unstubAllGlobals();
+  });
+
+  it('has a single page of the most discussed', async () => {
+    const page = Array.from({ length: api.THREADS_PER_PAGE }, (_, index) => thread(`t${index}`));
+    vi.mocked(api.loadFeed).mockResolvedValue(page);
+    open();
+    expect(await screen.findByRole('button', { name: 'Show more' })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Discussed' }));
+    await waitFor(() => expect(api.loadFeed).toHaveBeenLastCalledWith('discussed', null, null));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+    );
+    expect(document.querySelector('meta[name="robots"]')).not.toBeNull();
   });
 
   it('says when there is nothing', async () => {
@@ -263,11 +286,10 @@ it('keeps a heart when an older answer of the server arrives late', async () => 
   expect(screen.queryByRole('button', { name: 'Like, 1 like' })).not.toBeInTheDocument();
 });
 
-it('makes no links of the shortened texts in the feed', async () => {
-  vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { body: 'https://a.com/cut-o' })]);
+it('says in the feed who can read a closed conversation', async () => {
+  vi.mocked(api.loadFeed).mockResolvedValue([thread('one', { audience: 'friends' })]);
   open();
-  expect(await screen.findByText('https://a.com/cut-o')).toBeVisible();
-  expect(screen.getByText('https://a.com/cut-o').closest('a')).toBeNull();
+  expect(await screen.findByText(/^Ann · .* · For friends$/)).toBeVisible();
 });
 
 describe('a conversation', () => {
@@ -565,6 +587,12 @@ describe('without an account', () => {
     expect(api.loadLostReplies).not.toHaveBeenCalled();
   });
 
+  it('opens the most discussed ones', async () => {
+    open('?scope=discussed');
+    await title('Title of one');
+    expect(api.loadFeed).toHaveBeenCalledWith('discussed', null, null);
+  });
+
   it('shows a conversation without a menu, under its own title', async () => {
     const { container } = open('/one');
     await screen.findByText('Text of r1');
@@ -578,7 +606,7 @@ describe('without an account', () => {
   it.each([
     ['a heart', 'Like, 1 like'],
     ['a suggestion', 'Suggest a section'],
-    ['writing', 'Sign in']
+    ['writing', 'Write']
   ])('offers to sign in for %s', async (_, name) => {
     open();
     await title('Title of one');

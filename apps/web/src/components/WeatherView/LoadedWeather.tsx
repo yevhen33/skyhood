@@ -8,6 +8,7 @@ import { useMediaQuery, WIDE_QUERY } from '../../hooks/useMediaQuery';
 import { useNews } from '../../hooks/useNews';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useUsualTemperature } from '../../hooks/useUsualTemperature';
+import { isForumEnabled } from '../../lib/accounts';
 import { getAdvice } from '../../lib/advice';
 import { conditionsAt } from '../../lib/conditions';
 import { formatTime, formatTimeAgo, localDateTimeInTimeZone } from '../../lib/format';
@@ -39,6 +40,7 @@ import { SunCard } from './SunCard';
 import { WeatherTop } from './WeatherTop';
 
 const NearbyNews = lazy(lazyModules.nearbyNews);
+const ForumWeek = lazy(lazyModules.forumWeek);
 const OtherCities = lazy(lazyModules.otherCities);
 
 interface FreshnessProps {
@@ -228,6 +230,16 @@ export default function LoadedWeather({
           today={today}
           className="lg:order-4 lg:self-start"
         />
+        {isForumEnabled() && (
+          // Without the forum the forecast still stands.
+          <ErrorBoundary
+            fallback={null}
+            onError={error => reportError('Failed to show the forum', error)}>
+            <Suspense fallback={null}>
+              <ForumWeek isOutside className="lg:order-3 lg:col-span-2" />
+            </Suspense>
+          </ErrorBoundary>
+        )}
         {!isWide && rainMap}
         <div className="grid gap-4 md:gap-6 lg:order-5 lg:self-start">
           <AirCard place={place} />

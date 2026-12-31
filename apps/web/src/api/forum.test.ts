@@ -15,6 +15,7 @@ import {
   deleteSuggestion,
   suggestSection
 } from './forum';
+import { SESSION_STORAGE_KEY } from '../lib/accounts';
 import { getSupabase } from './supabase';
 
 vi.mock('./supabase', () => ({ getSupabase: vi.fn() }));
@@ -30,6 +31,12 @@ function mockRpc(data: unknown = null, error: { message: string } | null = null,
   >);
   return rpc;
 }
+
+afterEach(() => {
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe('forum', () => {
   it('asks for a page after the last conversation', async () => {
@@ -68,7 +75,24 @@ describe('forum', () => {
     expect(await loadSections()).toEqual([section]);
     const week = [{ id: ID, title: 'Title', replies: 3 }];
     mockRpc(week);
+    localStorage.setItem(SESSION_STORAGE_KEY, '{}');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
     expect(await loadWeek()).toEqual(week);
+  });
+
+  it('gets the week for a guest without supabase-js', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable');
+    vi.mocked(getSupabase).mockClear();
+    const week = [{ id: ID, title: 'Title', replies: 3 }];
+    const fetchMock = vi.fn(async (..._args: unknown[]) => Response.json(week));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await loadWeek()).toEqual(week);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://project.supabase.co/rest/v1/rpc/forum_week');
+    expect(getSupabase).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await expect(loadWeek()).rejects.toMatchObject({ status: 503 });
   });
 
   it('sends only the known fields of a city', async () => {
