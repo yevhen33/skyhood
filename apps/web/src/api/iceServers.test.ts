@@ -5,7 +5,7 @@ vi.mock('./supabase', () => ({
     })
 }));
 
-const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
+const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 
 describe('iceServers', () => {
   beforeEach(() => {

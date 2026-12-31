@@ -8,7 +8,7 @@ export const enPages = {
     request: {
       title: (name: string) => `${name} wants to chat`,
       text: 'Only the two of you see this chat, and nothing is saved.',
-      address: 'You connect directly, so your friend can learn your IP address.',
+      address: 'You usually connect directly, so your friend can learn your IP address.',
       accept: 'Accept',
       decline: 'Decline'
     },
@@ -98,7 +98,7 @@ export const enPages = {
     },
     chat: {
       title: 'Chat with friends',
-      text: 'Write to a friend who is online right now. Messages go directly between your devices, and nothing is stored.'
+      text: 'Write to a friend who is online right now. Only the two of you can read the messages, and nothing is stored.'
     },
     faq: {
       title: 'Questions and answers',
@@ -853,9 +853,9 @@ export const enPages = {
     chat: {
       title: 'Chat with friends',
       messages:
-        'Messages and photos go encrypted straight from your browser to your friend’s. They don’t pass through our server and we never store them: they are gone when either of you ends the chat or closes the tab. The location and other hidden details are removed from a photo before it is sent. Your friend can still copy or photograph what they see.',
+        'Messages and photos go encrypted from your browser to your friend’s, and only the two of you can read them. They don’t pass through our server and we never store them: they are gone when either of you ends the chat or closes the tab. The location and other hidden details are removed from a photo before it is sent. Your friend can still copy or photograph what they see.',
       connection:
-        'To connect the two of you directly, your friend’s browser learns your IP address, and yours learns theirs. The request to chat and the connection details, with the IP addresses, go through our database provider (Supabase) and are deleted within about ten minutes. To find out your address from outside, your browser asks a public server of Google, which sees your IP address but not who you chat with.'
+        'To connect the two of you directly, your friend’s browser learns your IP address, and yours learns theirs. The request to chat and the connection details, with the IP addresses, go through our database provider (Supabase) and are deleted within about ten minutes. Cloudflare helps with the connection: its server tells your browser its address on the internet, and where a direct connection fails, or if you hide your IP address, it passes the encrypted messages on. It sees both IP addresses and when you are connected, but can’t read anything.'
     },
     ownerTitle: 'Who is responsible',
     ownerBefore: 'Skyhood is run by ',
