@@ -65,9 +65,11 @@ describe('startPeerSession', () => {
   });
 
   it.each([
-    ['soon after the relay has given an address', 'relay', 300],
-    ['after a while when no relay answers', 'srflx', 4000]
-  ])('sends the offer %s, though a network keeps silent', async (_, type, wait) => {
+    ['soon with a direct address and one on the relay', ['srflx', 'relay', 'relay'], false, 300],
+    ['soon with the relay when the address is hidden', ['relay'], true, 300],
+    ['later when a direct address is missing', ['relay', 'relay'], false, 1500],
+    ['after a while when no relay answers', ['srflx'], false, 4000]
+  ])('sends the offer %s, though a network keeps silent', async (_, types, relayOnly, wait) => {
     vi.useFakeTimers();
     try {
       const events = new EventTarget();
@@ -82,10 +84,13 @@ describe('startPeerSession', () => {
         send,
         onStatus: vi.fn(),
         onChannel: vi.fn(),
+        relayOnly,
         createConnection: () => pc as unknown as RTCPeerConnection
       });
       await vi.advanceTimersByTimeAsync(0);
-      events.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { type } }));
+      for (const type of types) {
+        events.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { type } }));
+      }
       await vi.advanceTimersByTimeAsync(wait - 1);
       expect(send).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
