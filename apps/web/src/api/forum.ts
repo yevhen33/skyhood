@@ -12,6 +12,7 @@ import {
   type Suggestion,
   type WeekThread
 } from '../lib/forumSchema';
+import { hasStoredSession } from '../lib/accounts';
 import type { Place } from './types';
 import { PeopleError, unwrap, type ReportReason } from './people';
 import { getSupabase } from './supabase';
@@ -101,9 +102,22 @@ export async function deleteSuggestion(suggestion: number): Promise<void> {
   unwrap(await supabase.rpc('delete_forum_suggestion', { suggestion }));
 }
 
+/** On the weather page too, so guests get it without downloading supabase-js. */
 export async function loadWeek(): Promise<WeekThread[]> {
-  const supabase = await getSupabase();
-  return weekSchema.parse(unwrap(await supabase.rpc('forum_week')));
+  if (hasStoredSession()) {
+    const supabase = await getSupabase();
+    return weekSchema.parse(unwrap(await supabase.rpc('forum_week')));
+  }
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/forum_week`, {
+    method: 'POST',
+    headers: {
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '',
+      'Content-Type': 'application/json'
+    },
+    body: '{}'
+  });
+  if (!response.ok) throw new PeopleError(response.status, 'failed');
+  return weekSchema.parse(await response.json());
 }
 
 /** One's own replies in conversations that this person can't open any more. */

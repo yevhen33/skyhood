@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   Avatar,
@@ -11,39 +11,40 @@ import {
 } from '@skyhood/ui';
 import type { SignedIn } from '../../api/account';
 import { ErrorState } from '../../components/ErrorState/ErrorState';
+import { FilterLinks } from '../../components/FilterLinks/FilterLinks';
+import WeekCard from '../../components/WeekCard/WeekCard';
 import { NEW_THREAD_PATH } from '../../config/forumPaths';
 import { useFeed, useThreadWeather } from '../../hooks/useForum';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { usePageT } from '../../i18n/pages';
-import { SCOPES, type ForumThread } from '../../lib/forumSchema';
+import {
+  isOpenScope,
+  OPEN_SCOPES,
+  SCOPES,
+  type ForumThread,
+  type Scope
+} from '../../lib/forumSchema';
 import { isNotActive, peopleErrorText } from '../FriendsPage/peopleErrorText';
-import { FilterLinks } from './FilterLinks';
-import { SectionsCard, WeekCard } from './ForumAside';
-import { ForumFrame, SignInCard } from './ForumFrame';
+import { SectionsCard } from './ForumAside';
+import { ForumFrame } from './ForumFrame';
 import { filterPath, parseFilter, type FeedFilter } from './forumParams';
 import { LostReplies } from './LostReplies';
 import { MySuggestions } from './MySuggestions';
+import { useSignInPrompt } from './signInPrompt';
 import { SuggestSection } from './SuggestSection';
 import { useShownSections } from './useShownSections';
-import { ThreadCard } from './ThreadCard';
+import { ThreadRow } from './ThreadCard';
 
 /** Tailwind's `xl`: room for a column next to the list, besides the menu of the account. */
 const ASIDE_QUERY = '(min-width: 80rem)';
 /** `lg`: without an account there is no menu. */
 const GUEST_ASIDE_QUERY = '(min-width: 64rem)';
-/** Without that column, the week comes after this many conversations. */
-const WEEK_AFTER = 3;
-
 const QUIET_CLOUD = formatAvatar({ character: 'calm', color: 'blue' });
 
 const NO_THREADS: ForumThread[] = [];
 
-interface FeedProps extends FeedFilter {
-  hasAside: boolean;
-}
-
-function Feed({ scope, topic, hasAside }: FeedProps): ReactElement | null {
+function Feed({ scope, topic }: FeedFilter): ReactElement | null {
   const t = usePageT();
   const text = t.forum;
   const feed = useFeed(scope, topic);
@@ -78,15 +79,15 @@ function Feed({ scope, topic, hasAside }: FeedProps): ReactElement | null {
   }
   return (
     <>
-      {threads.map((thread, index) => (
-        <Fragment key={thread.id}>
-          <ThreadCard
+      <ul className={classNames(CARD, 'divide-y divide-border px-4 md:px-6')}>
+        {threads.map(thread => (
+          <ThreadRow
+            key={thread.id}
             thread={thread}
             weather={thread.place_id === null ? undefined : weather.get(thread.place_id)}
           />
-          {!hasAside && index === Math.min(WEEK_AFTER, threads.length) - 1 && <WeekCard />}
-        </Fragment>
-      ))}
+        ))}
+      </ul>
       {feed.hasNextPage && (
         <Button
           variant="secondary"
@@ -100,23 +101,50 @@ function Feed({ scope, topic, hasAside }: FeedProps): ReactElement | null {
   );
 }
 
-interface AskCardProps {
-  account: SignedIn;
+interface ForumHeaderProps {
+  filter: FeedFilter;
+  scopes: readonly Scope[];
 }
 
-/** Looks like a field, opens the form. */
-function AskCard({ account: { profile, email } }: AskCardProps): ReactElement {
+function ForumHeader({ filter, scopes }: ForumHeaderProps): ReactElement {
   const text = usePageT().forum;
+  const askToSignIn = useSignInPrompt();
   return (
-    <Link
-      to={NEW_THREAD_PATH}
-      className={classNames(CARD, 'flex items-center gap-3 p-3 hover:border-text', FOCUS_RING)}>
-      <Avatar value={profile.avatar} name={profile.display_name ?? profile.username ?? email} />
-      <span className="min-w-0 flex-1 text-text-muted">{text.ask}</span>
-      <span aria-hidden="true" className={buttonClassName('primary', 'max-sm:hidden')}>
-        {text.write}
-      </span>
-    </Link>
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between gap-6">
+        <h1 className="text-2xl">{text.title}</h1>
+        {askToSignIn ? (
+          <Button onClick={askToSignIn}>{text.write}</Button>
+        ) : (
+          <Link to={NEW_THREAD_PATH} className={buttonClassName('primary')}>
+            {text.write}
+          </Link>
+        )}
+      </div>
+      <nav aria-label={text.scopesTitle} className="-mx-4 overflow-x-auto px-4">
+        <ul className="flex gap-6">
+          {scopes.map(scope => {
+            const isCurrent = scope === filter.scope;
+            return (
+              <li key={scope} className="shrink-0">
+                <Link
+                  to={filterPath({ ...filter, scope })}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className={classNames(
+                    'flex min-h-11 items-center border-b-2',
+                    isCurrent
+                      ? 'border-text font-medium text-text'
+                      : 'border-transparent text-text-secondary hover:text-text',
+                    FOCUS_RING
+                  )}>
+                  {text.scopes[scope]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 }
 
@@ -124,31 +152,29 @@ function SectionPills({ scope, topic: current }: FeedFilter): ReactElement {
   const text = usePageT().forum;
   const sections = useShownSections(current);
   return (
-    <div>
-      <FilterLinks
-        label={text.topicsTitle}
-        links={[
-          {
-            key: '',
-            to: filterPath({ scope, topic: null }),
-            isCurrent: current === null,
-            label: text.allTopics
-          },
-          ...sections.map(({ slug, name, threads }) => ({
-            key: slug,
-            to: filterPath({ scope, topic: slug }),
-            isCurrent: slug === current,
-            label: (
-              <>
-                {name}
-                {threads > 0 && <span className="opacity-70">{threads}</span>}
-              </>
-            )
-          }))
-        ]}
-      />
+    <FilterLinks
+      label={text.topicsTitle}
+      links={[
+        {
+          key: '',
+          to: filterPath({ scope, topic: null }),
+          isCurrent: current === null,
+          label: text.allTopics
+        },
+        ...sections.map(({ slug, name, threads }) => ({
+          key: slug,
+          to: filterPath({ scope, topic: slug }),
+          isCurrent: slug === current,
+          label: (
+            <>
+              {name}
+              {threads > 0 && <span className="opacity-70">{threads}</span>}
+            </>
+          )
+        }))
+      ]}>
       <SuggestSection />
-    </div>
+    </FilterLinks>
   );
 }
 
@@ -159,17 +185,18 @@ interface ForumContentProps {
 }
 
 function ForumContent({ account, filter: { scope, topic } }: ForumContentProps): ReactElement {
-  const text = usePageT().forum;
   const hasAside = useMediaQuery(account ? ASIDE_QUERY : GUEST_ASIDE_QUERY);
   // An address with "Mine" that was sent to somebody without an account.
-  const filter: FeedFilter = { scope: account ? scope : 'all', topic };
+  const filter: FeedFilter = {
+    scope: account || isOpenScope(scope) ? scope : 'all',
+    topic
+  };
   return (
     <div className="flex items-start gap-6">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
         {!hasAside && <SectionPills {...filter} />}
-        {account ? <AskCard account={account} /> : <SignInCard text={text.guest.list} />}
         {account && scope === 'mine' && !topic && <MySuggestions me={account.id} />}
-        <Feed {...filter} hasAside={hasAside} />
+        <Feed {...filter} />
         {account && scope === 'mine' && !topic && <LostReplies me={account.id} />}
       </div>
       {hasAside && (
@@ -187,28 +214,14 @@ export default function ForumPage(): ReactElement {
   const [params] = useSearchParams();
   const filter = parseFilter(params);
   usePageMeta(text.meta.title, text.meta.description, { noIndex: filter.scope !== 'all' });
-  const title = <h1 className="text-2xl">{text.title}</h1>;
   return (
     <ForumFrame
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          {title}
-          <FilterLinks
-            label={text.scopesTitle}
-            links={SCOPES.map(scope => ({
-              key: scope,
-              to: filterPath({ ...filter, scope }),
-              isCurrent: scope === filter.scope,
-              label: text.scopes[scope]
-            }))}
-          />
-        </div>
-      }
+      header={<ForumHeader filter={filter} scopes={SCOPES} />}
       guestHeader={
-        <div className="grid gap-3">
-          {title}
-          <p className="text-text-secondary">{text.lead}</p>
-        </div>
+        <ForumHeader
+          filter={isOpenScope(filter.scope) ? filter : { ...filter, scope: 'all' }}
+          scopes={OPEN_SCOPES}
+        />
       }>
       {account => <ForumContent account={account} filter={filter} />}
     </ForumFrame>

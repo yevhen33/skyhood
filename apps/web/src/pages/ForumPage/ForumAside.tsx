@@ -1,8 +1,6 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Card, classNames, FOCUS_RING } from '@skyhood/ui';
-import { threadPath } from '../../config/forumPaths';
-import { useWeek } from '../../hooks/useForum';
 import { usePageT } from '../../i18n/pages';
 import { filterPath, type FeedFilter } from './forumParams';
 import { SuggestSection } from './SuggestSection';
@@ -37,30 +35,7 @@ export function SectionsCard({ scope, topic: current }: FeedFilter): ReactElemen
         {current && link(null, text.allTopics)}
         {sections.map(({ slug, name, threads }) => link(slug, name, threads))}
       </ul>
-      <SuggestSection />
-    </Card>
-  );
-}
-
-/** Nothing when the week was quiet. */
-export function WeekCard(): ReactElement | null {
-  const text = usePageT().forum;
-  const { data: threads } = useWeek();
-  if (!threads || threads.length === 0) return null;
-  return (
-    <Card title={text.weekTitle}>
-      <ul className="mt-3 grid gap-4">
-        {threads.map(thread => (
-          <li key={thread.id}>
-            <Link
-              to={threadPath(thread.id)}
-              className={classNames('rounded-md wrap-anywhere hover:text-accent', FOCUS_RING)}>
-              {thread.title}
-            </Link>
-            <p className="text-sm text-text-muted">{text.repliesCount(thread.replies)}</p>
-          </li>
-        ))}
-      </ul>
+      <SuggestSection className="-ml-3 justify-self-start" />
     </Card>
   );
 }

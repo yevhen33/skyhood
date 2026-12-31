@@ -78,6 +78,11 @@ async function mockApis(page: Page): Promise<string[]> {
     route.fulfill(json(makeSpaceWeatherResponse()))
   );
 
+  // Only a build with a Supabase project asks for it: .env.local has one, CI doesn't.
+  await page.route('**/rest/v1/rpc/forum_week', route =>
+    route.fulfill(json([{ id: 'week', title: 'Unbreakable'.repeat(10), replies: 3 }]))
+  );
+
   await page.route('**/api/rain-map', route => route.fulfill(json(makeRainMapResponse())));
   await page.route('**/api/rain-tile?**', route =>
     route.fulfill({ status: 200, contentType: 'image/png', path: 'public/pwa-64x64.png' })

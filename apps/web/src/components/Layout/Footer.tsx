@@ -50,7 +50,7 @@ interface FooterProps {
   className?: string;
 }
 
-export function Footer({ className }: FooterProps): ReactElement {
+export default function Footer({ className }: FooterProps): ReactElement {
   const t = useT();
   const { nav, footer: text } = t.layout;
   const hasForum = isForumEnabled();

@@ -79,10 +79,10 @@ describe('the way to the account', () => {
     expect(screen.getByRole('link', { name: 'Account' })).toBeInTheDocument();
   });
 
-  it('is in the header on phones too, and not in the settings', async () => {
+  it('is not in the header on phones, nor in the settings', async () => {
     stubPhone();
     renderWithProviders(<Header />);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const settings = await screen.findByRole('dialog');
     expect(within(settings).queryByRole('link', { name: 'Sign in' })).toBeNull();

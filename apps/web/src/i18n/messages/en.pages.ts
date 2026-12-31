@@ -526,15 +526,16 @@ export const enPages = {
     lead: 'Ask for advice or tell others about the weather where you are.',
     loading: 'Loading the forum…',
     scopesTitle: 'Whose conversations',
-    scopes: { all: 'All', friends: 'From friends', mine: 'Mine' },
+    scopes: { all: 'Recent', discussed: 'Discussed', friends: 'From friends', mine: 'Mine' },
     topicsTitle: 'Sections',
     allTopics: 'All sections',
     weekTitle: 'Discussed this week',
-    ask: 'What would you like to talk about?',
+    toForum: 'All conversations',
     write: 'Write',
     empty: {
       title: 'It is quiet here',
       all: 'Start the first conversation',
+      discussed: 'No replies in the last 30 days',
       friends: 'Your friends have not started a conversation yet',
       mine: 'You have not started a conversation yet'
     },
@@ -575,7 +576,6 @@ export const enPages = {
     audiences: { everyone: 'Everyone', friends: 'Friends', invited: 'By invitation' },
     noFriends: 'You have no friends to invite yet.',
     guest: {
-      list: 'Everyone can read. To write, sign in.',
       reply: 'Have something to say?',
       signIn: 'Sign in'
     },
@@ -832,7 +832,7 @@ export const enPages = {
       reports:
         'If you report someone, we store the reason and the details you write, for our moderators. The reported person is not told who reported them. If you delete your account, your reports stay without your name. Moderation decisions (what was decided, when and why) are kept in a log that no one can edit; if an account is deleted, they stay without it. Moderators and admins see when you last signed in and how many reports and friends you have; only admins see your email address.',
       forum:
-        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Conversations “for everyone” and the replies in them are public: anyone on the internet can read them without an account, and search engines and AI services can index and copy them. People without an account see your name and avatar next to your words, but not your username or profile. People with an account also see your username, whatever your profile settings say, except people you have blocked or hidden your profile from; without signing in they can still read what is public. Conversations for friends and by invitation are seen only by those people. If you suggest a section, admins see your suggestion and username; the suggestion stays until you delete it or your account. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations.',
+        'On the forum we store what you write, who can see it, the city you attach, whom you invite, your hearts and when all of this happened. Conversations “for everyone” and the replies in them are public: anyone on the internet can read them without an account, and search engines and AI services can index and copy them. People without an account see your name and avatar next to your words, but not your username or profile. People with an account also see your username, whatever your profile settings say, except people you have blocked or hidden your profile from; without signing in they can still read what is public. Conversations for friends and by invitation are seen only by those people. If you suggest a section, admins see your suggestion and username; the suggestion stays until you delete it or your account. If somebody reports your words, moderators get a copy of them, and it stays with the report even if you change or delete the original. You can delete what you wrote at any time, except while your account is suspended or blocked. Deleting your account deletes all of it, with the replies in your conversations. The weather page shows the most discussed public conversations: for that your browser asks our database provider (Supabase), which sees your IP address.',
       signIn:
         'Google learns that you sign in to Skyhood. Each sign-in is recorded with its time, IP address and browser, to protect your account.',
       emailsBefore:

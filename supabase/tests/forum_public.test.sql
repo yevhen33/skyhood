@@ -63,6 +63,9 @@ select throws_ok($$ select * from public.forum_feed('friends') $$, 'PT403', 'acc
 select results_eq($$ select slug, threads from public.forum_section_list() $$,
   $$ values ('weather', 1::bigint), ('travel', 1), ('skyhood', 0) $$, 'the numbers count only the open ones');
 select results_eq($$ select title, replies from public.forum_week() $$, $$ values ('Open', 1::bigint) $$, 'so does the week');
+select results_eq($$ select title, replies from public.forum_feed('discussed') $$, $$ values ('Open', 1::bigint) $$,
+  'and the discussed ones, without those that have no replies');
+select is_empty($$ select title from public.forum_feed('discussed', 'travel') $$, 'also by section');
 select results_eq($$ select id from public.forum_sitemap() order by id $$,
   $$ select id from public.forum_feed() order by id $$, 'and the sitemap');
 

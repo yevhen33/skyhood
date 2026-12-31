@@ -2,7 +2,10 @@ import * as z from 'zod/mini';
 import type { Language } from '../i18n/languages.js';
 
 export const AUDIENCES = ['everyone', 'friends', 'invited'] as const;
-export const SCOPES = ['all', 'friends', 'mine'] as const;
+/** `all` has the latest activity first, `discussed` the most answered of the last 30 days. */
+export const SCOPES = ['all', 'discussed', 'friends', 'mine'] as const;
+/** The lists that don't need an account. */
+export const OPEN_SCOPES = ['all', 'discussed'] as const;
 
 // The same limits as the checks in supabase/migrations.
 export const TITLE_LENGTH = { min: 3, max: 120 };
@@ -84,6 +87,11 @@ export type ForumSection = z.output<typeof sectionsSchema>[number];
 export type Suggestion = z.output<typeof suggestionsSchema>[number];
 export type Audience = (typeof AUDIENCES)[number];
 export type Scope = (typeof SCOPES)[number];
+
+export function isOpenScope(scope: Scope): scope is (typeof OPEN_SCOPES)[number] {
+  return OPEN_SCOPES.some(open => open === scope);
+}
+
 export type ForumThread = z.output<typeof threadsSchema>[number];
 export type ForumReply = z.output<typeof repliesSchema>[number];
 export type WeekThread = z.output<typeof weekSchema>[number];

@@ -1,12 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Avatar } from '@skyhood/ui';
-import { useNow } from '../../hooks/useNow';
-import { useLanguage, useT } from '../../i18n';
+import { useWrittenAt } from '../../hooks/useWrittenAt';
 import { usePageT } from '../../i18n/pages';
 import { authorName, type ForumAuthor, type ForumReply } from '../../lib/forumSchema';
-import { formatTimeAgo } from '../../lib/format';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface AuthorLineProps {
   content: ForumAuthor & Pick<ForumReply, 'created_at' | 'edited_at'>;
@@ -17,15 +13,8 @@ interface AuthorLineProps {
 }
 
 export function AuthorLine({ content, before, children }: AuthorLineProps): ReactElement {
-  const t = useT();
   const text = usePageT().forum;
-  const language = useLanguage();
-  const now = useNow();
-  const written = new Date(content.created_at);
-  const isRecent = now.getTime() - written.getTime() < DAY_MS;
-  const time = isRecent
-    ? formatTimeAgo(written.getTime(), now.getTime(), t)
-    : written.toLocaleDateString(language, { dateStyle: 'medium' });
+  const time = useWrittenAt(content.created_at);
   const name = authorName(content, text.nameless);
   return (
     <div className="flex items-center gap-3">

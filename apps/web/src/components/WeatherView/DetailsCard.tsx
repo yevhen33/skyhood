@@ -57,33 +57,35 @@ export function DetailsCard({ current, className }: DetailsCardProps): ReactElem
       note: trend && t.pressureTrend[trend]
     },
     {
-      icon: 'eye',
-      label: text.visibility,
-      value: formatVisibility(current.visibility, units, t),
-      note: current.cloudCover !== null && text.cloudCover(formatPercent(current.cloudCover))
-    },
-    {
       icon: 'uv',
       label: text.uvIndex,
       value: formatNumber(current.uvIndex, 0, t),
       note:
         current.uvIndex !== null && uvLevel(current.uvIndex, t).label.toLocaleLowerCase(t.locale)
+    },
+    {
+      icon: 'eye',
+      label: text.visibility,
+      value: formatVisibility(current.visibility, units, t)
+    },
+    {
+      icon: 'cloud',
+      label: text.cloudCover,
+      value: formatPercent(current.cloudCover)
     }
   ];
 
   return (
-    <section aria-label={text.details} className={classNames(CARD, className)}>
-      <dl className="grid h-full auto-rows-fr divide-y divide-border">
+    <section aria-label={text.details} className={className}>
+      <dl className="grid h-full grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-2">
         {details.map(detail => (
-          <div
-            key={detail.label}
-            className="flex min-h-14 items-center justify-between gap-4 px-5 py-1 md:px-6">
-            <dt className="flex items-center gap-4 text-text-secondary">
-              <Icon name={detail.icon} size={20} className="shrink-0" />
+          <div key={detail.label} className={classNames(CARD, 'p-3 md:px-4')}>
+            <dt className="flex items-center gap-2 text-sm text-text-secondary">
+              <Icon name={detail.icon} size={16} className="shrink-0" />
               {detail.label}
             </dt>
-            <dd className="text-right">
-              <span className="block font-medium">{detail.value}</span>
+            <dd>
+              <span className="block text-lg font-medium">{detail.value}</span>
               {detail.note && <span className="block text-xs text-text-muted">{detail.note}</span>}
             </dd>
           </div>

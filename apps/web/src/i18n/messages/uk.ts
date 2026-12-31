@@ -44,7 +44,13 @@ export const uk: Messages = {
     skipToContent: 'Перейти до вмісту',
     mainNav: 'Основна навігація',
     footerNav: 'Навігація внизу сторінки',
-    nav: { home: 'Погода', news: 'Новини', forum: 'Форум', about: 'Про проєкт' },
+    nav: {
+      home: 'Погода',
+      news: 'Новини',
+      forum: 'Форум',
+      about: 'Про проєкт',
+      profile: 'Профіль'
+    },
     copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Конфіденційність',
     terms: 'Умови',
@@ -285,11 +291,13 @@ export const uk: Messages = {
     dewPoint: (temperature: string) => `точка роси ${temperature}`,
     pressure: 'Тиск',
     visibility: 'Видимість',
-    cloudCover: (percent: string) => `хмарність ${percent}`,
+    cloudCover: 'Хмарність',
     uvIndex: 'УФ-індекс'
   },
 
   hourly: {
+    show: 'Показати',
+    metrics: { temperature: 'Температура', precipitation: 'Опади', wind: 'Вітер' },
     title: (hours: number) =>
       `${hours} ${plural(LOCALE, hours, { one: 'година', few: 'години', other: 'годин' })}`,
     scrollHint: (title: string) => `${title}, прокрутіть по горизонталі, щоб побачити більше`,

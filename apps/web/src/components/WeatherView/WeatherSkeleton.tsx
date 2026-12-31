@@ -43,24 +43,22 @@ export function WeatherSkeleton({ label }: { label: string }): ReactElement {
       </p>
       <div
         aria-hidden="true"
-        className={classNames(CARD, 'flex min-h-78 flex-col gap-4 p-5 md:min-h-70.5 md:p-6')}>
+        className={classNames(CARD, 'flex min-h-74 flex-col gap-4 p-5 md:min-h-70.5 md:p-6')}>
         <Bone className="h-8 w-40 rounded-sm" />
-        <Bone className="h-4 w-55 max-w-full" />
-        <Bone className="mt-auto h-18 w-30 rounded-sm" />
-        <Bone className="h-4 w-50 max-w-full" />
+        <Bone className="h-4 w-40" />
+        <Bone className="mt-auto h-15 w-30 rounded-sm" />
+        <Bone className="h-4 w-40" />
       </div>
-      <div
-        aria-hidden="true"
-        className={classNames(CARD, 'flex flex-col justify-between p-6 max-lg:hidden')}>
-        {times(5).map(index => (
-          <div key={index} className="flex justify-between">
-            <Bone className="h-4 w-30" />
-            <Bone className="h-4 w-16" />
+      <div aria-hidden="true" className="grid grid-cols-2 gap-3 max-lg:hidden">
+        {times(6).map(index => (
+          <div key={index} className={classNames(CARD, 'grid content-start gap-2 p-3')}>
+            <Bone className="h-4 w-18" />
+            <Bone className="h-4 w-10" />
           </div>
         ))}
       </div>
       <Card title={t.hourly.title(UPCOMING_HOURS)} className="lg:col-span-2" aria-busy="true">
-        <div aria-hidden="true" className="mt-4 flex h-57 justify-between overflow-hidden">
+        <div aria-hidden="true" className="mt-4 flex h-67.5 justify-between overflow-hidden">
           {times(12).map(index => (
             <div
               key={index}

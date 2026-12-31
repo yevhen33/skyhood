@@ -58,8 +58,12 @@ function SuggestForm({ onSent }: SuggestFormProps): ReactElement {
   );
 }
 
+interface SuggestSectionProps {
+  className?: string;
+}
+
 /** The button with its dialog. */
-export function SuggestSection(): ReactElement {
+export function SuggestSection({ className }: SuggestSectionProps): ReactElement {
   const t = usePageT();
   const text = t.forum.suggest;
   const askToSignIn = useSignInPrompt();
@@ -69,7 +73,7 @@ export function SuggestSection(): ReactElement {
     <>
       <Button
         variant="text"
-        className="-ml-3 justify-self-start"
+        className={className}
         onClick={askToSignIn ?? (() => setState('open'))}>
         {text.open}
       </Button>

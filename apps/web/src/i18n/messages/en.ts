@@ -35,7 +35,7 @@ export const en = {
     skipToContent: 'Skip to content',
     mainNav: 'Main',
     footerNav: 'Footer',
-    nav: { home: 'Weather', news: 'News', forum: 'Forum', about: 'About' },
+    nav: { home: 'Weather', news: 'News', forum: 'Forum', about: 'About', profile: 'Profile' },
     copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Privacy',
     terms: 'Terms',
@@ -280,11 +280,13 @@ export const en = {
     dewPoint: (temperature: string) => `dew point ${temperature}`,
     pressure: 'Pressure',
     visibility: 'Visibility',
-    cloudCover: (percent: string) => `cloud cover ${percent}`,
+    cloudCover: 'Cloud cover',
     uvIndex: 'UV index'
   },
 
   hourly: {
+    show: 'Show',
+    metrics: { temperature: 'Temperature', precipitation: 'Precip.', wind: 'Wind' },
     title: (hours: number) => `${hours} hours`,
     scrollHint: (title: string) => `${title}, scroll horizontally for more hours`,
     now: 'Now'

@@ -44,7 +44,13 @@ export const ru: Messages = {
     skipToContent: 'Перейти к содержимому',
     mainNav: 'Основная навигация',
     footerNav: 'Навигация внизу страницы',
-    nav: { home: 'Погода', news: 'Новости', forum: 'Форум', about: 'О проекте' },
+    nav: {
+      home: 'Погода',
+      news: 'Новости',
+      forum: 'Форум',
+      about: 'О проекте',
+      profile: 'Профиль'
+    },
     copyright: (year: number) => `© ${year} Skyhood`,
     privacy: 'Конфиденциальность',
     terms: 'Условия',
@@ -285,11 +291,13 @@ export const ru: Messages = {
     dewPoint: (temperature: string) => `точка росы ${temperature}`,
     pressure: 'Давление',
     visibility: 'Видимость',
-    cloudCover: (percent: string) => `облачность ${percent}`,
+    cloudCover: 'Облачность',
     uvIndex: 'УФ-индекс'
   },
 
   hourly: {
+    show: 'Показать',
+    metrics: { temperature: 'Температура', precipitation: 'Осадки', wind: 'Ветер' },
     title: (hours: number) =>
       `${hours} ${plural(LOCALE, hours, { one: 'час', few: 'часа', other: 'часов' })}`,
     scrollHint: (title: string) => `${title}, прокрутите по горизонтали, чтобы увидеть больше`,
