@@ -257,23 +257,32 @@ function NewsThread({ me, postId }: NewsThreadProps): ReactElement {
   const language = useLanguage();
   const news = useNews();
   const sections = useSections();
-  if (news.isLoading || sections.isLoading) {
-    return (
-      <p role="status" className="text-text-muted">
-        {text.loading}
-      </p>
+  // Once: when the data loads again, the form must stay, with what the person has written.
+  const [start, setStart] = useState<ThreadStart | 'none'>();
+  if (start) return <ThreadForm me={me} start={start === 'none' ? undefined : start} />;
+
+  const post = news.data?.posts?.find(({ id }) => String(id) === postId);
+  // The browser may still have the list from yesterday, without this news.
+  const isReady = !sections.isLoading && (post !== undefined || !news.isFetching);
+  if (isReady) {
+    // The forum may have a section with the same address, such as "travel".
+    const section = sections.data?.find(({ slug, closed }) => slug === post?.section && !closed);
+    setStart(
+      post
+        ? {
+            title: post.titles[language],
+            // The person's own words go above the link.
+            body: post.url ? `\n\n${post.url}` : '',
+            topic: section?.slug
+          }
+        : 'none'
     );
   }
-  const post = news.data?.posts?.find(({ id }) => String(id) === postId);
-  // The forum may have a section with the same address, such as "travel".
-  const section = sections.data?.find(({ slug, closed }) => slug === post?.section && !closed);
-  const start = post && {
-    title: post.titles[language],
-    // The person's own words go above the link.
-    body: post.url ? `\n\n${post.url}` : '',
-    topic: section?.slug
-  };
-  return <ThreadForm me={me} start={start} />;
+  return (
+    <p role="status" className="text-text-muted">
+      {text.loading}
+    </p>
+  );
 }
 
 function EditThread({ me, id }: { me: string; id: string }): ReactElement | null {

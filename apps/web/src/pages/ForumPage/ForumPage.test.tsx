@@ -1,6 +1,7 @@
 import axe from 'axe-core';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { QueryClient } from '@tanstack/react-query';
 import * as accountApi from '../../api/account';
 import * as api from '../../api/forum';
 import * as weatherApi from '../../api/openMeteo';
@@ -11,7 +12,12 @@ import { LANGUAGES } from '../../i18n/languages';
 import type { ForumReply, ForumSection, ForumThread, Suggestion } from '../../lib/forumSchema';
 import { useLanguageStore } from '../../store/languageStore';
 import { makeNewsResponse } from '../../test/fixtures';
-import { jsonResponse, mockFetch, renderWithProviders } from '../../test/utils';
+import {
+  createTestQueryClient,
+  jsonResponse,
+  mockFetch,
+  renderWithProviders
+} from '../../test/utils';
 
 vi.mock('../../api/account', async importOriginal => ({
   ...(await importOriginal<typeof accountApi>()),
@@ -115,7 +121,8 @@ const account = (username: string | null): accountApi.Account => ({
   profile: { username, display_name: 'Me', avatar: null, visibility: 'everyone' },
   access: { status: 'active', suspended_until: null }
 });
-const open = (path = '') => renderWithProviders(<AppRoutes />, { route: `/forum${path}` });
+const open = (path = '', queryClient?: QueryClient) =>
+  renderWithProviders(<AppRoutes />, { route: `/forum${path}`, queryClient });
 /** Wide enough for the column next to the list. */
 const stubWide = () =>
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -481,7 +488,7 @@ describe('the form', () => {
 
   describe('about news', () => {
     const names = (name: string) => ({ en: name, uk: `${name} uk`, ru: `${name} ru` });
-    const openNews = (section: string, url: string | null, id = 7) => {
+    const openNews = (section: string, url: string | null, id = 7, client?: QueryClient) => {
       mockFetch({
         '/api/news': () =>
           jsonResponse(
@@ -499,7 +506,7 @@ describe('the form', () => {
             })
           )
       });
-      return open(`/new?news=${id}`);
+      return open(`/new?news=${id}`, client);
     };
     afterEach(() => vi.unstubAllGlobals());
 
@@ -524,6 +531,30 @@ describe('the form', () => {
       expect(screen.getByRole('radio', { name: 'Travel' })).not.toBeChecked();
       await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
       expect(await screen.findByText('Choose a section')).toBeVisible();
+    });
+
+    it('stays with what is written when the sections or the news fail and load again', async () => {
+      vi.mocked(api.loadSections).mockRejectedValue(new peopleApi.PeopleError(400, 'x'));
+      mockFetch({ '/api/news': () => jsonResponse({}, 404) });
+      const { queryClient } = open('/new?news=7');
+      const field = await screen.findByRole('textbox', { name: 'Title' });
+      await userEvent.type(field, 'My words');
+      const retry = await screen.findByRole('button', { name: /try again/i });
+      vi.mocked(api.loadSections).mockResolvedValue(SECTIONS);
+      await userEvent.click(retry);
+      expect(await screen.findByRole('radio', { name: 'Travel' })).toBeVisible();
+      await act(() => queryClient.refetchQueries({ queryKey: ['news'] }));
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('My words');
+    });
+
+    it('waits for the fresh list when the saved one does not have the news', async () => {
+      const queryClient = createTestQueryClient();
+      queryClient.setQueryData(['news'], makeNewsResponse({ posts: [] }), { updatedAt: 1 });
+      openNews('travel', null, 7, queryClient);
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Strike at airports'
+      );
     });
 
     it('is empty when the news is gone', async () => {
