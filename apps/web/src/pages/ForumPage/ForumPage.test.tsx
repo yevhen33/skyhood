@@ -487,11 +487,23 @@ describe('the form', () => {
   });
 
   describe('about news', () => {
+    interface NewsOptions {
+      id?: number;
+      /** With data from an earlier visit. */
+      queryClient?: QueryClient;
+      /** The server answers only then. */
+      until?: Promise<void>;
+    }
     const names = (name: string) => ({ en: name, uk: `${name} uk`, ru: `${name} ru` });
-    const openNews = (section: string, url: string | null, id = 7, client?: QueryClient) => {
+    const openNews = (
+      section: string,
+      url: string | null,
+      { id = 7, queryClient, until }: NewsOptions = {}
+    ) => {
       mockFetch({
-        '/api/news': () =>
-          jsonResponse(
+        '/api/news': async () => {
+          await until;
+          return jsonResponse(
             makeNewsResponse({
               posts: [
                 {
@@ -504,9 +516,10 @@ describe('the form', () => {
                 }
               ]
             })
-          )
+          );
+        }
       });
-      return open(`/new?news=${id}`, client);
+      return open(`/new?news=${id}`, queryClient);
     };
     afterEach(() => vi.unstubAllGlobals());
 
@@ -551,14 +564,20 @@ describe('the form', () => {
     it('waits for the fresh list when the saved one does not have the news', async () => {
       const queryClient = createTestQueryClient();
       queryClient.setQueryData(['news'], makeNewsResponse({ posts: [] }), { updatedAt: 1 });
-      openNews('travel', null, 7, queryClient);
+      let answer = () => {};
+      openNews('travel', null, { queryClient, until: new Promise(resolve => (answer = resolve)) });
+      await waitFor(() => expect(api.loadSections).toHaveBeenCalled());
+      // Long enough for a form that doesn't wait.
+      await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+      expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+      answer();
       expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
         'Strike at airports'
       );
     });
 
     it('is empty when the news is gone', async () => {
-      openNews('travel', null, 8);
+      openNews('travel', null, { id: 8 });
       expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('');
     });
   });
