@@ -53,27 +53,35 @@ function defaultConnection(relayOnly: boolean): RTCPeerConnection {
 /** Give up waiting for ICE after this long and send whatever candidates we have. */
 const ICE_GATHER_TIMEOUT_MS = 4000;
 
+/** After the address on the relay, which is the last to come, for one that is almost there. */
+const ICE_LATE_MS = 300;
+
 /**
- * Resolves once ICE gathering has finished, so the local description carries every candidate — or
- * after a timeout, so a stalled gather (e.g. an unreachable relay) can't leave the offer unsent and
- * the chat stuck on "connecting" forever.
+ * Resolves once ICE gathering has finished, so the local description carries every candidate. A
+ * network that doesn't answer keeps it from finishing for many seconds, so with an address on the
+ * relay, which works from everywhere, there is no need to wait; and without one there is a timeout.
  */
 function iceComplete(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise(resolve => {
-    let done = false;
     const finish = (): void => {
-      if (done) return;
-      done = true;
       pc.removeEventListener('icegatheringstatechange', check);
+      pc.removeEventListener('icecandidate', onCandidate);
       clearTimeout(timer);
       resolve();
     };
     const check = (): void => {
       if (pc.iceGatheringState === 'complete') finish();
     };
-    const timer = setTimeout(finish, ICE_GATHER_TIMEOUT_MS);
+    let timer = setTimeout(finish, ICE_GATHER_TIMEOUT_MS);
+    const onCandidate = ({ candidate }: RTCPeerConnectionIceEvent): void => {
+      if (candidate?.type !== 'relay') return;
+      pc.removeEventListener('icecandidate', onCandidate);
+      clearTimeout(timer);
+      timer = setTimeout(finish, ICE_LATE_MS);
+    };
     pc.addEventListener('icegatheringstatechange', check);
+    pc.addEventListener('icecandidate', onCandidate);
   });
 }
 
