@@ -8,7 +8,7 @@ import { getSupabase } from './supabase';
  * read it without waiting; it falls back to STUN alone if the fetch fails.
  */
 
-const STUN_FALLBACK: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+const STUN_FALLBACK: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 /** Credentials are short-lived; drop the cache well before they could expire. */
 const CACHE_MS = 10 * 60 * 1000;
 
