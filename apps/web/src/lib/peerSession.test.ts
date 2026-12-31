@@ -64,6 +64,42 @@ describe('startPeerSession', () => {
     expect(pc.remote).toEqual({ type: 'answer', sdp: THEIR_ANSWER });
   });
 
+  it.each([
+    ['soon with a direct address and one on the relay', ['srflx', 'relay', 'relay'], false, 300],
+    ['soon with the relay when the address is hidden', ['relay'], true, 300],
+    ['later when a direct address is missing', ['relay', 'relay'], false, 1500],
+    ['after a while when no relay answers', ['srflx'], false, 4000]
+  ])('sends the offer %s, though a network keeps silent', async (_, types, relayOnly, wait) => {
+    vi.useFakeTimers();
+    try {
+      const events = new EventTarget();
+      const pc = Object.assign(fakeConnection(), {
+        iceGatheringState: 'gathering' as RTCIceGatheringState,
+        addEventListener: events.addEventListener.bind(events),
+        removeEventListener: events.removeEventListener.bind(events)
+      });
+      const send = vi.fn();
+      startPeerSession({
+        role: 'caller',
+        send,
+        onStatus: vi.fn(),
+        onChannel: vi.fn(),
+        relayOnly,
+        createConnection: () => pc as unknown as RTCPeerConnection
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      for (const type of types) {
+        events.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { type } }));
+      }
+      await vi.advanceTimersByTimeAsync(wait - 1);
+      expect(send).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(send).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('as the callee, answers an offer and never makes its own offer', async () => {
     const pc = fakeConnection();
     const send = vi.fn();

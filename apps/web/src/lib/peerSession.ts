@@ -53,27 +53,45 @@ function defaultConnection(relayOnly: boolean): RTCPeerConnection {
 /** Give up waiting for ICE after this long and send whatever candidates we have. */
 const ICE_GATHER_TIMEOUT_MS = 4000;
 
+/** With all the kinds of address there are, for one more that is almost there. */
+const ICE_LATE_MS = 300;
+/** For the address of a direct connection after the one on the relay, whose traffic is limited. */
+const ICE_DIRECT_MS = 1500;
+
 /**
- * Resolves once ICE gathering has finished, so the local description carries every candidate — or
- * after a timeout, so a stalled gather (e.g. an unreachable relay) can't leave the offer unsent and
- * the chat stuck on "connecting" forever.
+ * Resolves once ICE gathering has finished, so the local description carries every candidate. A
+ * network that doesn't answer keeps it from finishing for many seconds, so with an address on the
+ * relay, which works from everywhere, the wait is short; and without one there is a timeout.
  */
-function iceComplete(pc: RTCPeerConnection): Promise<void> {
+function iceComplete(pc: RTCPeerConnection, relayOnly: boolean): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise(resolve => {
-    let done = false;
     const finish = (): void => {
-      if (done) return;
-      done = true;
       pc.removeEventListener('icegatheringstatechange', check);
+      pc.removeEventListener('icecandidate', onCandidate);
       clearTimeout(timer);
       resolve();
     };
     const check = (): void => {
       if (pc.iceGatheringState === 'complete') finish();
     };
-    const timer = setTimeout(finish, ICE_GATHER_TIMEOUT_MS);
+    let timer = setTimeout(finish, ICE_GATHER_TIMEOUT_MS);
+    let hasRelay = false;
+    // There is none to wait for when the address must stay hidden.
+    let hasDirect = relayOnly;
+    let wait = ICE_GATHER_TIMEOUT_MS;
+    const onCandidate = ({ candidate }: RTCPeerConnectionIceEvent): void => {
+      if (candidate?.type === 'relay') hasRelay = true;
+      else if (candidate?.type === 'srflx') hasDirect = true;
+      const next = !hasRelay ? ICE_GATHER_TIMEOUT_MS : hasDirect ? ICE_LATE_MS : ICE_DIRECT_MS;
+      // Only ever shorter: more addresses of a kind that is there must not prolong the wait.
+      if (next >= wait) return;
+      wait = next;
+      clearTimeout(timer);
+      timer = setTimeout(finish, wait);
+    };
     pc.addEventListener('icegatheringstatechange', check);
+    pc.addEventListener('icecandidate', onCandidate);
   });
 }
 
@@ -119,7 +137,7 @@ export function startPeerSession({
   };
 
   const sendLocal = async (kind: 'offer' | 'answer'): Promise<void> => {
-    await iceComplete(pc);
+    await iceComplete(pc, relayOnly);
     if (!closed && pc.localDescription) send({ kind, sdp: pc.localDescription.sdp });
   };
 
