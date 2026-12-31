@@ -4,6 +4,7 @@
 // where a direct connection fails (two phones on mobile networks), and lets a user hide their IP from
 // the other person.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
+import { createHmac } from 'node:crypto';
 import * as z from 'zod/mini';
 import { bearerToken, findCaller, isCallerRestricted } from './_caller.js';
 
@@ -17,7 +18,7 @@ const TURN_URLS = [
   'turns:turn.cloudflare.com:443?transport=tcp'
 ];
 /** A chat over the relay can't outlast them. */
-const TTL_SECONDS = 6 * 3600;
+const TTL_SECONDS = 2 * 3600;
 const TIMEOUT_MS = 4500;
 
 interface IceServer {
@@ -32,14 +33,23 @@ const relaySchema = z.object({
   )
 });
 
-async function createRelay(keyId: string, keyToken: string): Promise<IceServer> {
+/**
+ * The same for every chat of an account, so that its traffic can be told apart in Cloudflare's
+ * analytics. Only we, with the key, can tell whose it is.
+ */
+const accountCode = (keyToken: string, userId: string): string =>
+  createHmac('sha256', keyToken).update(userId).digest('hex').slice(0, 32);
+
+async function createRelay(keyId: string, keyToken: string, userId: string): Promise<IceServer> {
   const response = await fetch(
     `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${keyToken}`, 'Content-Type': 'application/json' },
-      // Nothing about the person: Cloudflare has no need to know whose chat it is.
-      body: JSON.stringify({ ttl: TTL_SECONDS }),
+      body: JSON.stringify({
+        ttl: TTL_SECONDS,
+        customIdentifier: accountCode(keyToken, userId)
+      }),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     }
   );
@@ -74,7 +84,7 @@ export async function GET(request: Request): Promise<Response> {
     const caller = await findCaller(url, publishableKey, token);
     if (!caller) return refuse('unauthorized', 401);
     if (await isCallerRestricted(url, secretKey, caller.id)) return refuse('restricted', 403);
-    const relay = await createRelay(TURN_KEY_ID, TURN_KEY_API_TOKEN);
+    const relay = await createRelay(TURN_KEY_ID, TURN_KEY_API_TOKEN, caller.id);
     return Response.json({ iceServers: [{ urls: STUN_URL }, relay] }, { headers: NO_STORE });
   } catch (error) {
     console.error('Preparing TURN credentials failed', error);

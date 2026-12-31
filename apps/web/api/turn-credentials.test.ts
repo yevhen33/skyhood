@@ -66,8 +66,15 @@ describe('GET /api/turn-credentials', () => {
     const [url, init] = relayCalls()[0] ?? [];
     expect(url).toContain('/turn/keys/key/credentials/generate-ice-servers');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer k1secret');
-    // Not a word about who asked.
-    expect(init?.body).toBe('{"ttl":21600}');
+    // The account can be told apart, but not by Cloudflare.
+    const body = String(init?.body);
+    expect(JSON.parse(body)).toEqual({
+      ttl: 7200,
+      customIdentifier: expect.stringMatching(/^[\da-f]{32}$/)
+    });
+    expect(body).not.toContain(ID);
+    await get('token');
+    expect(relayCalls()[1]?.[1]?.body).toBe(body);
   });
 
   it('gives none to a guest, a forged session or a banned person', async () => {
