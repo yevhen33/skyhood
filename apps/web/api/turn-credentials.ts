@@ -1,7 +1,8 @@
 // Vercel Function: hands the browser the ICE servers for a chat connection (#320, part of #76).
 // Always a public STUN server; and, when the credential of a Metered relay is configured, that too.
-// The browser tries a direct connection first: the relay carries the encrypted chat only where that
-// fails (two phones on mobile networks), or for a user who hides their IP from the other person.
+// The browser prefers a direct connection: the relay is asked for an address in every chat, but carries
+// the encrypted messages only where a direct one fails (two phones on mobile networks), or for a user
+// who hides their IP from the other person.
 // The `.js` extension is required: Vercel runs functions as ESM without bundling.
 import { bearerToken, findCaller, isCallerRestricted } from './_caller.js';
 
