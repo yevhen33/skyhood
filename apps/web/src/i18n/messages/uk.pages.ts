@@ -537,7 +537,7 @@ export const ukPages: PageMessages = {
     lead: 'Запитайте поради або розкажіть про погоду у вас.',
     loading: 'Завантажуємо форум…',
     scopesTitle: 'Чиї теми',
-    scopes: { all: 'Нові', discussed: 'Обговорювані', friends: 'Від друзів', mine: 'Мої' },
+    scopes: { all: 'Свіжі', discussed: 'Обговорювані', friends: 'Від друзів', mine: 'Мої' },
     topicsTitle: 'Розділи',
     allTopics: 'Усі розділи',
     weekTitle: 'Обговорюють цього тижня',

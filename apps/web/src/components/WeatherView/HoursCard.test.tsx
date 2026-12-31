@@ -81,11 +81,12 @@ describe('HoursCard', () => {
   it('switches to the wind with the stronger gusts of the two hours', async () => {
     const items = show(
       { 2: { windSpeed: 3.2, windGusts: 6 }, 3: { windGusts: 9 }, 4: { windSpeed: null } },
-      { windSpeed: 7 }
+      { windSpeed: 7, windGusts: 12 }
     );
     await userEvent.click(screen.getByRole('radio', { name: 'Wind' }));
     // The measured wind for now, as in the tiles.
     expect(items[0]).toHaveTextContent('7 m/s');
+    expect(items[0]).toHaveTextContent('gusts 12');
     expect(items[1]).toHaveTextContent('3.2 m/s');
     expect(items[1]).toHaveTextContent('gusts 9');
     expect(items[2]).toHaveTextContent('—');

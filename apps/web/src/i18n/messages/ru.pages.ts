@@ -537,7 +537,7 @@ export const ruPages: PageMessages = {
     lead: 'Спросите совета или расскажите о погоде у вас.',
     loading: 'Загружаем форум…',
     scopesTitle: 'Чьи темы',
-    scopes: { all: 'Новые', discussed: 'Обсуждаемые', friends: 'От друзей', mine: 'Мои' },
+    scopes: { all: 'Свежие', discussed: 'Обсуждаемые', friends: 'От друзей', mine: 'Мои' },
     topicsTitle: 'Разделы',
     allTopics: 'Все разделы',
     weekTitle: 'Обсуждают на этой неделе',

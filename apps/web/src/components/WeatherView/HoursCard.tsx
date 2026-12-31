@@ -57,7 +57,10 @@ function toPoints(hourly: HourlyForecast[], current: CurrentWeather, localNow: s
           precipitation: amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount) : null,
           wind: (isNow ? current.windSpeed : null) ?? hour.windSpeed
         },
-        gusts: highest(covered.map(({ windGusts }) => windGusts)),
+        gusts: highest([
+          isNow ? current.windGusts : null,
+          ...covered.map(({ windGusts }) => windGusts)
+        ]),
         chance: highest(ahead.map(({ precipitationProbability }) => precipitationProbability)) ?? 0,
         weatherCode: (isNow ? current.weatherCode : null) ?? mainHour(hour, ...covered).weatherCode
       };

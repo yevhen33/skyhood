@@ -526,7 +526,7 @@ export const enPages = {
     lead: 'Ask for advice or tell others about the weather where you are.',
     loading: 'Loading the forum…',
     scopesTitle: 'Whose conversations',
-    scopes: { all: 'New', discussed: 'Discussed', friends: 'From friends', mine: 'Mine' },
+    scopes: { all: 'Recent', discussed: 'Discussed', friends: 'From friends', mine: 'Mine' },
     topicsTitle: 'Sections',
     allTopics: 'All sections',
     weekTitle: 'Discussed this week',

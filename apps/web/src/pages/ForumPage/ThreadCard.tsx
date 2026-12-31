@@ -80,7 +80,8 @@ interface ThreadProps {
 export function ThreadRow({ thread, weather }: ThreadProps): ReactElement {
   const text = usePageT().forum;
   const sectionNameOf = useSectionName();
-  const time = useWrittenAt(thread.created_at);
+  // What the list is sorted by: an old conversation with a new reply is on top.
+  const time = useWrittenAt(thread.last_activity_at);
   const name = authorName(thread, text.nameless);
   const path = threadPath(thread.id);
   const details = [name, sectionNameOf(thread.topic)].filter(Boolean).join(' · ');
@@ -95,7 +96,7 @@ export function ThreadRow({ thread, weather }: ThreadProps): ReactElement {
             </Link>
           </h2>
           <p className="mt-0.5 text-sm wrap-anywhere text-text-muted">
-            {details} · <time dateTime={thread.created_at}>{time}</time>
+            {details} · <time dateTime={thread.last_activity_at}>{time}</time>
             {thread.audience !== 'everyone' && ` · ${text.badges[thread.audience]}`}
           </p>
           {thread.hidden && <p className="text-sm text-danger">{text.hidden}</p>}

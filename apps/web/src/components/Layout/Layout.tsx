@@ -10,7 +10,7 @@ import { OfflineNotice } from '../OfflineNotice/OfflineNotice';
 import { useSavedPlaceNames } from '../../hooks/queries';
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSignedInWhenIdle } from '../../hooks/useSignedInWhenIdle';
-import { needsReload, resetFailedModules } from '../../lib/lazyModule';
+import { lazyModule, needsReload, resetFailedModules } from '../../lib/lazyModule';
 import { dropLeftoverPush } from '../../lib/leftoverPush';
 import { toUserMessage } from '../../lib/errorMessages';
 import { useRouteAnnouncerStore } from '../../store/routeAnnouncerStore';
@@ -19,7 +19,7 @@ import { Header } from './Header';
 import { TabBar } from './TabBar';
 
 // Always below the first screen, and the largest part of the frame.
-const Footer = lazy(() => import('./Footer'));
+const Footer = lazyModule(() => import('./Footer'));
 const UndoToast = lazy(() => import('../UndoToast/UndoToast'));
 const SignedInParts = lazy(() => import('../SignedInParts/SignedInParts'));
 
@@ -122,7 +122,12 @@ export function Layout(): ReactElement {
         </QueryErrorResetBoundary>
       </main>
 
-      <ErrorBoundary fallback={null}>
+      <ErrorBoundary
+        fallback={null}
+        // The next page tries again.
+        resetKeys={[location.pathname]}
+        onReset={resetFailedModules}
+        onError={error => reportError('Failed to show the footer', error)}>
         <Suspense fallback={null}>
           <Footer className={isSearchPage ? 'max-md:hidden' : undefined} />
         </Suspense>

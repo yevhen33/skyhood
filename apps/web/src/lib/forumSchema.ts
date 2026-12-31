@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import type { Language } from '../i18n/languages.js';
 
 export const AUDIENCES = ['everyone', 'friends', 'invited'] as const;
-/** `all` has the latest first, `discussed` the most answered of the last 30 days. */
+/** `all` has the latest activity first, `discussed` the most answered of the last 30 days. */
 export const SCOPES = ['all', 'discussed', 'friends', 'mine'] as const;
 /** The lists that don't need an account. */
 export const OPEN_SCOPES = ['all', 'discussed'] as const;
