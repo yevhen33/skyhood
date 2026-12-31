@@ -10,10 +10,10 @@ import { bearerToken, findCaller, isCallerRestricted } from './_caller.js';
 const STUN_URL = 'stun:stun.l.google.com:19302';
 /** One for each kind of network. Every further one makes the browser search longer. */
 const RELAY_URLS = [
-  'turn:standard.relay.metered.ca:80',
-  'turn:standard.relay.metered.ca:80?transport=tcp',
+  'turn:global.relay.metered.ca:80',
+  'turn:global.relay.metered.ca:80?transport=tcp',
   // Looks like an ordinary website to a strict firewall.
-  'turns:standard.relay.metered.ca:443?transport=tcp'
+  'turns:global.relay.metered.ca:443?transport=tcp'
 ];
 
 const NO_STORE = { 'Cache-Control': 'no-store' };

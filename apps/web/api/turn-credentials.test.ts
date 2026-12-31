@@ -39,7 +39,7 @@ describe('GET /api/turn-credentials', () => {
       iceServers: [
         STUN,
         {
-          urls: expect.arrayContaining(['turns:standard.relay.metered.ca:443?transport=tcp']),
+          urls: expect.arrayContaining(['turns:global.relay.metered.ca:443?transport=tcp']),
           username: 'name',
           credential: 'pass'
         }
